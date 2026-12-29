@@ -38,6 +38,8 @@ function scopedVirtual(input: VirtualScope): VirtualScope {
   };
 }
 const LEASE_MS = 60_000;
+// A entrada ao vivo pode esperar um lote do histórico soltar a trava da conta.
+const INBOUND_TRANSACTION = { maxWait: 10_000, timeout: 20_000 };
 const MAX_ATTEMPTS = 3;
 const CHANNEL_MODES = ["DEMO", "EVOLUTION", "META"] as const;
 const canonicalPhone = (value: string) => /^\+[1-9]\d{7,14}$/.test(value);
@@ -367,6 +369,43 @@ const inboundSchema = z
     profileObservedAt: z.iso.datetime().optional(),
   })
   .strict();
+/** IDs das saídas do próprio Tetteo citadas no rodapé "Protocolo: SV-…". O eco
+ * delas pode chegar antes de o envio terminar; quem grava essa fala é a outbox. */
+export async function virtualServiceEchoes(
+  tx: VirtualTx,
+  accountId: string,
+  texts: string[],
+) {
+  const markers = texts.map(
+    (text) =>
+      text
+        .match(
+          /Protocolo: SV-((?:test:)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\s*$/i,
+        )?.[1]
+        ?.toLowerCase() ?? null,
+  );
+  const outboxIds = markers.filter(
+    (marker): marker is string => !!marker && !marker.startsWith("test:"),
+  );
+  const testIds = markers.flatMap((marker) =>
+    marker?.startsWith("test:") ? [marker.slice(5)] : [],
+  );
+  const known = new Set<string>();
+  if (outboxIds.length)
+    for (const row of await tx.avMessageOutbox.findMany({
+      where: { accountId, id: { in: outboxIds } },
+      select: { id: true },
+    }))
+      known.add(row.id);
+  if (testIds.length)
+    for (const row of await tx.avChannelTest.findMany({
+      where: { accountId, id: { in: testIds } },
+      select: { id: true },
+    }))
+      known.add(`test:${row.id}`);
+  return markers.map((marker) => marker !== null && known.has(marker));
+}
+
 export async function receiveVirtualInbound(
   accountId: string,
   raw: unknown,
@@ -486,7 +525,12 @@ export async function receiveVirtualInbound(
       });
       return { duplicate: false, conversationId: null };
     }
-    if (data.fromSelf || data.group || data.type !== "MESSAGE") {
+    // Só a Evolution espelha o que a equipe responde pelo próprio celular.
+    if (
+      (data.fromSelf && account.mode !== "EVOLUTION") ||
+      data.group ||
+      data.type !== "MESSAGE"
+    ) {
       await tx.avInboundEvent.update({
         where: { id: event.id },
         data: { status: "IGNORED", processedAt: new Date() },
@@ -534,10 +578,12 @@ export async function receiveVirtualInbound(
       });
       return { duplicate: false, conversationId: null };
     }
-    const imported = await tx.avMessage.findUnique({
-      where: {
-        accountId_externalId: { accountId, externalId: data.externalId },
-      },
+    // Saídas são guardadas com o ID puro do provedor, como na outbox.
+    const storedId = data.fromSelf
+      ? data.externalId.replace(/^message:/, "")
+      : data.externalId;
+    const imported = await tx.avMessage.findFirst({
+      where: { accountId, externalId: { in: [data.externalId, storedId] } },
       select: { id: true, conversationId: true },
     });
     if (imported) {
@@ -550,6 +596,21 @@ export async function receiveVirtualInbound(
         },
       });
       return { duplicate: true, conversationId: imported.conversationId };
+    }
+    if (data.fromSelf) {
+      const [echo] = await virtualServiceEchoes(tx, accountId, [data.text]);
+      if (echo) {
+        await tx.avInboundEvent.update({
+          where: { id: event.id },
+          data: {
+            status: "IGNORED",
+            error: "SERVICE_ECHO",
+            processedAt: new Date(),
+          },
+        });
+        return { duplicate: false, conversationId: null };
+      }
+      return recordPhoneReply(tx, scope, event.id, data, storedId, text);
     }
     if (account.mode !== "DEMO") {
       const recipientHash = channelRecipientHash(scope, data.senderKey);
@@ -766,7 +827,74 @@ export async function receiveVirtualInbound(
       data: { status: "PROCESSED", processedAt: now },
     });
     return { duplicate: false, conversationId: conversation.id };
+  }, INBOUND_TRANSACTION);
+}
+
+/** Resposta digitada no celular da loja: aparece na conversa na hora, sem abrir
+ * turno da IA, janela de envio, escalação ou mudança de controle/versão. */
+async function recordPhoneReply(
+  tx: VirtualTx,
+  scope: { organizationId: string; storeId: string; accountId: string },
+  eventId: string,
+  data: z.infer<typeof inboundSchema>,
+  externalId: string,
+  text: string,
+) {
+  const occurredAt = new Date(
+    Math.min(Date.now(), new Date(data.occurredAt!).getTime()),
+  );
+  const conversation = await tx.avConversation.upsert({
+    where: {
+      accountId_externalCustomerId: {
+        accountId: scope.accountId,
+        externalCustomerId: data.senderKey,
+      },
+    },
+    create: {
+      ...scope,
+      externalCustomerId: data.senderKey,
+      displayName: "Cliente do WhatsApp",
+      status: "OPEN",
+      agentEnabled: false,
+      lastMessageAt: occurredAt,
+    },
+    update: {},
   });
+  await lockVirtualConversation(tx, conversation.id);
+  await applyVirtualCustomerName(
+    tx,
+    await tx.avConversation.findUniqueOrThrow({
+      where: { id: conversation.id },
+    }),
+  );
+  await tx.avMessage.create({
+    data: {
+      ...scope,
+      conversationId: conversation.id,
+      externalId,
+      direction: "OUTBOUND",
+      author: "HUMAN",
+      text:
+        data.kind === "AUDIO"
+          ? "[Áudio enviado pelo celular]"
+          : data.kind === "IMAGE"
+            ? "[Anexo enviado pelo celular]"
+            : text || "[Mensagem sem texto enviada pelo celular]",
+      kind: data.kind,
+      transcriptionCertain: data.kind === "TEXT" && data.transcriptionCertain,
+      createdAt: occurredAt,
+      processedAt: new Date(),
+    },
+  });
+  await tx.avConversation.updateMany({
+    where: { id: conversation.id, lastMessageAt: { lt: occurredAt } },
+    data: { lastMessageAt: occurredAt },
+  });
+  await tx.avInboundEvent.update({
+    where: { id: eventId },
+    data: { status: "PROCESSED", processedAt: new Date() },
+  });
+  return { duplicate: false, conversationId: conversation.id };
 }
 export async function validateVirtualClaims(
   tx: VirtualTx,

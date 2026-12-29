@@ -552,7 +552,7 @@ test("resposta atrasada não grava mensagens nem limpa lease de outro dono; leas
   );
   await db.avChannelHistorySync.update({
     where: { accountId: f.account.id },
-    data: { leaseUntil: new Date(Date.now() - 1000) },
+    data: { leaseUntil: new Date(Date.now() - 15_000) },
   });
   f.setReader(async () => page([historical()]));
   await processVirtualHistoryQueue(f.factory);
@@ -631,7 +631,7 @@ test("três leases abandonados encerram a página sem repetir consultas indefini
     data: {
       attempts: 2,
       leaseOwner: "processo-interrompido",
-      leaseUntil: new Date(Date.now() - 1000),
+      leaseUntil: new Date(Date.now() - 15_000),
     },
   });
   await processVirtualHistoryQueue(f.factory);
@@ -724,7 +724,7 @@ test("conectar agenda histórico e atualização recente sem ativar conta; duas 
   );
   assert.equal(await db.avChannelHistorySync.count({ where: scopeOf(f) }), 1);
   const message = historical({
-    occurredAt: new Date(Date.now() - 1000).toISOString(),
+    occurredAt: new Date(Date.now() - 15_000).toISOString(),
   });
   f.setReader(async () => page([message]));
   await processVirtualHistoryQueue(f.factory);
@@ -767,7 +767,7 @@ test("atualização recente não espera backfill; etapa parcial continua automat
     if (isRecent) {
       recent++;
       return page([
-        historical({ occurredAt: new Date(Date.now() - 1000).toISOString() }),
+        historical({ occurredAt: new Date(Date.now() - 15_000).toISOString() }),
       ]);
     }
     old++;
@@ -825,7 +825,7 @@ test("automático usa somente gestor que configurou a conta e respeita revogaç�
       data: { status: "SUSPENSO" },
     });
     return page([
-      historical({ occurredAt: new Date(Date.now() - 1000).toISOString() }),
+      historical({ occurredAt: new Date(Date.now() - 15_000).toISOString() }),
     ]);
   });
   await processVirtualHistoryQueue(f.factory);
@@ -966,4 +966,168 @@ test("pareamento concluído é detectado sem navegador; lease e revisão descart
   assert.equal(stale.connectionState, "PENDING");
   assert.equal(stale.verifiedRevision, null);
   assert.equal(stale.connectLeaseOwner, "new-manager");
+});
+
+test("resposta pelo celular entra ao vivo sem abrir turno; histórico e reenvio não duplicam", async () => {
+  const f = await fixture();
+  const providerId = randomUUID();
+  const occurredAt = new Date(Date.now() - 15_000).toISOString();
+  const reply = {
+    externalId: `message:${providerId}`,
+    senderKey: sender,
+    trustedPhone: sender,
+    type: "MESSAGE",
+    text: "Resposta fictícia pelo celular",
+    fromSelf: true,
+    occurredAt,
+  };
+  const attestation = { provider: "EVOLUTION", revision: 1 } as const;
+  const first = await receiveVirtualInbound(f.account.id, reply, attestation);
+  assert.ok(first.conversationId);
+  assert.equal(
+    (await receiveVirtualInbound(f.account.id, reply, attestation)).duplicate,
+    true,
+  );
+  f.setReader(async () =>
+    page([
+      historical({
+        externalId: reply.externalId,
+        fromSelf: true,
+        text: reply.text,
+        occurredAt,
+      }),
+    ]),
+  );
+  await f.start();
+  await processVirtualHistoryQueue(f.factory);
+  const messages = await db.avMessage.findMany({ where: scopeOf(f) });
+  assert.equal(messages.length, 1);
+  assert.equal(messages[0].externalId, providerId);
+  assert.equal(messages[0].source, "LIVE");
+  assert.equal(messages[0].direction, "OUTBOUND");
+  assert.equal(messages[0].author, "HUMAN");
+  assert.ok(messages[0].processedAt);
+  const conversation = await db.avConversation.findUniqueOrThrow({
+    where: { id: first.conversationId! },
+  });
+  assert.equal(conversation.agentEnabled, false);
+  assert.equal(conversation.pendingSince, null);
+  assert.equal(conversation.lastMessageAt.toISOString(), occurredAt);
+  assert.equal(await db.avChannelWindow.count({ where: scopeOf(f) }), 0);
+  assert.equal(await db.avMessageOutbox.count({ where: scopeOf(f) }), 0);
+});
+
+test("resposta pelo celular preserva o controle da conversa existente", async () => {
+  const f = await fixture();
+  const attestation = { provider: "EVOLUTION", revision: 1 } as const;
+  const base = {
+    senderKey: sender,
+    trustedPhone: sender,
+    type: "MESSAGE",
+    occurredAt: new Date().toISOString(),
+  };
+  const inbound = await receiveVirtualInbound(
+    f.account.id,
+    { ...base, externalId: `message:${randomUUID()}`, text: "Oi" },
+    attestation,
+  );
+  const before = await db.avConversation.findUniqueOrThrow({
+    where: { id: inbound.conversationId! },
+  });
+  const reply = await receiveVirtualInbound(
+    f.account.id,
+    {
+      ...base,
+      externalId: `message:${randomUUID()}`,
+      text: "Olá",
+      fromSelf: true,
+    },
+    attestation,
+  );
+  assert.equal(reply.conversationId, before.id);
+  const current = await db.avConversation.findUniqueOrThrow({
+    where: { id: before.id },
+  });
+  assert.equal(current.version, before.version);
+  assert.equal(current.agentEnabled, before.agentEnabled);
+  assert.equal(current.status, before.status);
+  assert.equal(current.pendingSince?.getTime(), before.pendingSince?.getTime());
+});
+
+test("eco de envio do Tetteo não vira segunda fala, ao vivo nem pelo histórico", async () => {
+  const f = await fixture();
+  const conversation = await db.avConversation.create({
+    data: {
+      ...scopeOf(f),
+      externalCustomerId: sender,
+      displayName: "Cliente fictício",
+    },
+  });
+  const outgoing = await db.avMessageOutbox.create({
+    data: {
+      ...scopeOf(f),
+      conversationId: conversation.id,
+      requestId: randomUUID(),
+      version: 1,
+      author: "HUMAN",
+      text: "Resposta do painel",
+      state: "SENDING",
+    },
+  });
+  const echo = {
+    externalId: `message:${randomUUID()}`,
+    senderKey: sender,
+    trustedPhone: sender,
+    fromSelf: true,
+    text: `Resposta do painel\n\nProtocolo: SV-${outgoing.id}`,
+    occurredAt: new Date(Date.now() - 15_000).toISOString(),
+  };
+  await receiveVirtualInbound(
+    f.account.id,
+    { ...echo, type: "MESSAGE" },
+    { provider: "EVOLUTION", revision: 1 },
+  );
+  assert.equal(
+    (await db.avInboundEvent.findFirstOrThrow({ where: scopeOf(f) })).error,
+    "SERVICE_ECHO",
+  );
+  f.setReader(async () => page([historical(echo)]));
+  await f.start();
+  await processVirtualHistoryQueue(f.factory);
+  assert.equal(await db.avMessage.count({ where: scopeOf(f) }), 0);
+  assert.equal((await f.result()).skippedMessages, 1);
+});
+
+test("página grande é importada em lotes e a mensagem nova entra durante a importação", async () => {
+  const f = await fixture();
+  const messages = Array.from({ length: 95 }, (_, index) =>
+    historical({
+      text: `Mensagem fictícia ${index}`,
+      senderKey: `+1202555${String(1000 + (index % 3))}`,
+      trustedPhone: `+1202555${String(1000 + (index % 3))}`,
+    }),
+  );
+  f.setReader(async () => page(messages));
+  await f.start();
+  const [, live] = await Promise.all([
+    processVirtualHistoryQueue(f.factory),
+    receiveVirtualInbound(
+      f.account.id,
+      {
+        externalId: `message:${randomUUID()}`,
+        senderKey: sender,
+        trustedPhone: sender,
+        type: "MESSAGE",
+        text: "Mensagem nova",
+        occurredAt: new Date().toISOString(),
+      },
+      { provider: "EVOLUTION", revision: 1 },
+    ),
+  ]);
+  assert.ok(live.conversationId);
+  const result = await f.result();
+  assert.equal(result.state, "COMPLETE");
+  assert.equal(result.importedMessages, 95);
+  assert.equal(result.importedConversations, 3);
+  assert.equal(await db.avMessage.count({ where: scopeOf(f) }), 96);
 });

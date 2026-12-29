@@ -25,7 +25,7 @@ export function startVirtualHistoryWorker(factory: ChannelManagementFactory) {
       if (Date.now() >= nextScheduleAt) {
         await refreshVirtualHistoryConnections(factory);
         await scheduleAutomaticVirtualHistory();
-        nextScheduleAt = Date.now() + 30_000;
+        nextScheduleAt = Date.now() + 5000;
       }
       const deadline = Date.now() + 8000;
       for (let round = 0; round < 4 && Date.now() < deadline; round++) {

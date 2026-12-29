@@ -194,7 +194,9 @@ IA está pausada. Exemplos ficam somente na aba **Demonstração**. Em uma conta
 Evolution verificada, a sincronização começa automaticamente ao conectar ou
 reconectar, mesmo com a IA pausada e com o navegador fechado. O worker também
 encontra contas já conectadas ao iniciar e confere novos agendamentos a cada
-30 segundos. Um cursor independente consulta mensagens recentes a cada minuto;
+5 segundos. Um cursor independente consulta mensagens recentes 15 segundos após
+a consulta anterior (60 segundos após falha), sempre até 10 segundos atrás para
+o webhook chegar primeiro;
 outro carrega o acervo antigo. Assim, um pareamento com muito histórico não
 bloqueia a atualização recente. A tela mostra a última atualização concluída e
 eventuais falhas. **Sincronizar histórico** permanece como recuperação manual.
@@ -222,6 +224,14 @@ e lease recuperável ficam persistidos. Credenciais e conteúdo não entram na
 auditoria. Grupos não autorizados, status e remetentes ambíguos não são
 importados. Referências de áudios/imagens ficam no histórico; seus bytes são
 buscados somente quando o operador abre ou baixa o arquivo.
+
+A gravação ocorre em lotes de até 20 mensagens, cada um na própria transação.
+Entre os lotes, a trava da conta é liberada para as mensagens ao vivo.
+
+Respostas digitadas no celular da loja chegam pelo webhook com `fromMe` e entram
+na conversa como fala da equipe, sem abrir turno, janela de envio ou mudar o
+controle da IA. O eco de um envio do próprio Tetteo é reconhecido pelo rodapé
+`Protocolo: SV-…` e ignorado, pois a fila de saída já registra essa fala.
 
 O limite é o que a Evolution armazenou, e não todo o conteúdo existente no
 celular. Na versão 2.3.7, **Sync Full History** no Manager e
