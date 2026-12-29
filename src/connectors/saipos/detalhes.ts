@@ -11,6 +11,12 @@ const choice = z.object({
 export const itemSaipos = z.object({
   id_sale_item: id,
   id_store_item: id.nullish(),
+  // Tamanho/variação. Formato inesperado não pode bloquear a venda inteira.
+  id_store_variation: z
+    .union([id, z.string().regex(/^\d+$/).max(40)])
+    .transform(String)
+    .nullish()
+    .catch(undefined),
   desc_sale_item: z.string().max(500),
   // A API real também devolve o código PDV como número inteiro.
   integration_code: z
@@ -70,9 +76,12 @@ export function produtosVendidos(
     if (!parsed.success) continue;
     for (const item of parsed.data) {
       if (item.deleted === "Y" || item.id_sale_to) continue;
-      const key = String(
-        item.id_store_item ?? item.integration_code ?? item.desc_sale_item,
-      );
+      // Sem variação gravada (importação antiga), o nome separa os tamanhos.
+      const key = `${item.id_store_item ?? item.integration_code ?? item.desc_sale_item}:${
+        item.id_store_variation === undefined
+          ? item.desc_sale_item
+          : (item.id_store_variation ?? "")
+      }`;
       const product = produtos.get(key) ?? {
         nome: item.desc_sale_item,
         quantidade: 0,

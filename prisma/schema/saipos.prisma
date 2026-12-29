@@ -29,6 +29,15 @@ model SaiposVinculo {
   detalhesErro String?
   detalhesDono String?
   detalhesAte DateTime?
+  relatoriosCursor String? @db.VarChar(19)
+  relatoriosTentativaEm DateTime?
+  relatoriosSucessoEm DateTime?
+  relatoriosDono String?
+  relatoriosAte DateTime?
+  relatoriosPausaAte DateTime?
+  complementos SaiposVendaComplemento[]
+  lancamentos SaiposLancamento[]
+  periodos SaiposPeriodo[]
   @@unique([organizacaoId, unidadeId])
   @@map("saipos_vinculo")
 }
@@ -56,6 +65,7 @@ model SaiposVenda {
   detalhesEm DateTime?
   itensAtualizadosEm DateTime?
   historicoAtualizadoEm DateTime?
+  complemento SaiposVendaComplemento?
   @@unique([organizacaoId, unidadeId, vendaExternaId])
   @@index([organizacaoId, unidadeId, dataTurno, cancelada])
   @@unique([unidadeId, id])
@@ -103,4 +113,128 @@ model SaiposOperacao {
   @@unique([organizacaoId, unidadeId, ambiente, tipo, chave])
   @@index([organizacaoId, unidadeId, ambiente, tipo, criadoEm])
   @@map("saipos_operacao")
+}
+
+// Taxas, entrega, mesa e pagamentos de uma venda. Campo nulo = não informado
+// pela API; zero = informado como zero. Não guarda rua, número, telefone,
+// documento, NSU nem código de autorização.
+model SaiposVendaComplemento {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  vinculo SaiposVinculo @relation(fields: [organizacaoId, unidadeId], references: [organizacaoId, unidadeId], onDelete: Restrict)
+  vendaId String
+  venda SaiposVenda @relation(fields: [unidadeId, vendaId], references: [unidadeId, id], onDelete: Restrict)
+  versaoSaiposEm DateTime
+  numeroPedido String? @db.VarChar(40)
+  turnoNome String? @db.VarChar(120)
+  agendadaPara String? @db.VarChar(40)
+  itensCentavos Int?
+  descontoCentavos Int?
+  acrescimoCentavos Int?
+  entregaCentavos Int?
+  servicoCentavos Int?
+  entregaPor String? @db.VarChar(20)
+  bairro String? @db.VarChar(120)
+  cidade String? @db.VarChar(120)
+  entregadorId String? @db.VarChar(40)
+  entregadorNome String? @db.VarChar(120)
+  mesaId String? @db.VarChar(40)
+  comandaId String? @db.VarChar(40)
+  mesaStatus Int?
+  clientesMesa Int?
+  ficha String? @db.VarChar(40)
+  qtdPagamentos Int?
+  // Soma dos pagamentos menos o total da venda, na mesma versão.
+  diferencaPagamentos Int?
+  blocosRecusados String[]
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  pagamentos SaiposPagamento[]
+  transacoes SaiposTransacao[]
+  @@unique([unidadeId, vendaId])
+  @@index([organizacaoId, unidadeId])
+  @@map("saipos_venda_complemento")
+}
+
+// Forma lançada na venda. Não comprova que o dinheiro foi recebido.
+model SaiposPagamento {
+  id String @id @default(cuid())
+  complementoId String
+  complemento SaiposVendaComplemento @relation(fields: [complementoId], references: [id], onDelete: Cascade)
+  ordem Int
+  forma String? @db.VarChar(120)
+  valorCentavos Int
+  trocoParaCentavos Int?
+  @@unique([complementoId, ordem])
+  @@map("saipos_pagamento")
+}
+
+// Transação de maquininha (SMARTPOS) ou TEF, como registrada na Saipos.
+model SaiposTransacao {
+  id String @id @default(cuid())
+  complementoId String
+  complemento SaiposVendaComplemento @relation(fields: [complementoId], references: [id], onDelete: Cascade)
+  tipo String @db.VarChar(10)
+  ordem Int
+  valorCentavos Int
+  aprovada Boolean?
+  cancelada Boolean?
+  bandeira String? @db.VarChar(80)
+  metodo String? @db.VarChar(80)
+  @@unique([complementoId, tipo, ordem])
+  @@map("saipos_transacao")
+}
+
+// Lançamento financeiro da Saipos, separado do Financeiro do Tetteo.
+model SaiposLancamento {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  vinculo SaiposVinculo @relation(fields: [organizacaoId, unidadeId], references: [organizacaoId, unidadeId], onDelete: Restrict)
+  lancamentoExternoId String @db.VarChar(40)
+  // Número recebido da API: a documentação não declara reais ou centavos.
+  valorInformado Decimal @db.Decimal(16, 2)
+  vencimento String @db.VarChar(10)
+  pagamento String? @db.VarChar(10)
+  emissao String? @db.VarChar(10)
+  pago Boolean
+  conciliado Boolean?
+  descricao String? @db.VarChar(300)
+  categoria String? @db.VarChar(200)
+  conta String? @db.VarChar(200)
+  forma String? @db.VarChar(200)
+  fornecedor String? @db.VarChar(200)
+  versaoSaiposEm DateTime
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@unique([organizacaoId, unidadeId, lancamentoExternoId])
+  @@index([organizacaoId, unidadeId, vencimento])
+  @@map("saipos_lancamento")
+}
+
+// Fila e registro dos períodos importados. Um erro nunca vira CONCLUIDO.
+model SaiposPeriodo {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  vinculo SaiposVinculo @relation(fields: [organizacaoId, unidadeId], references: [organizacaoId, unidadeId], onDelete: Restrict)
+  // VENDAS ou FINANCEIRO
+  tipo String @db.VarChar(12)
+  // HISTORICO (pedido pelo diretor) ou RECENTE (rotina automática)
+  origem String @db.VarChar(12)
+  de String @db.VarChar(10)
+  ate String @db.VarChar(10)
+  // PENDENTE, EXECUTANDO, CONCLUIDO, INCOMPLETO ou ERRO
+  estado String @default("PENDENTE") @db.VarChar(12)
+  quantidade Int?
+  execucoes Int @default(0)
+  mensagem String?
+  iniciadoEm DateTime?
+  concluidoEm DateTime?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@unique([organizacaoId, unidadeId, tipo, origem, de, ate])
+  @@index([organizacaoId, unidadeId, estado, ate])
+  @@map("saipos_periodo")
 }

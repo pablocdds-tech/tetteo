@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { db } from "@/server/db";
 import { SaiposClient, SaiposError } from "./client";
+import type { HistoricosVendaSaipos, ItensVendaSaipos } from "./detalhes";
 import { diaDeslocado, horarioBrasilia } from "./tempo";
 
 export async function sincronizarDetalhes(
@@ -66,46 +67,7 @@ export async function sincronizarDetalhes(
           data: { detalhesCursor: ate },
         });
         if (!held.count) throw new Error("Concessão de detalhes expirou.");
-        for (const row of items)
-          await tx.saiposVenda.updateMany({
-            where: {
-              organizacaoId: vinculo.organizacaoId,
-              unidadeId: vinculo.unidadeId,
-              vendaExternaId: String(row.id_sale),
-              excluidoEm: null,
-              OR: [
-                { itensAtualizadosEm: null },
-                { itensAtualizadosEm: { lte: instante(row.updated_at) } },
-              ],
-            },
-            data: {
-              itensSaipos: JSON.parse(
-                JSON.stringify(row.items),
-              ) as Prisma.InputJsonValue,
-              detalhesEm: agora,
-              itensAtualizadosEm: instante(row.updated_at),
-            },
-          });
-        for (const row of histories)
-          await tx.saiposVenda.updateMany({
-            where: {
-              organizacaoId: vinculo.organizacaoId,
-              unidadeId: vinculo.unidadeId,
-              vendaExternaId: String(row.id_sale),
-              excluidoEm: null,
-              OR: [
-                { historicoAtualizadoEm: null },
-                { historicoAtualizadoEm: { lte: instante(row.updated_at) } },
-              ],
-            },
-            data: {
-              historicoSaipos: JSON.parse(
-                JSON.stringify(row.histories),
-              ) as Prisma.InputJsonValue,
-              detalhesEm: agora,
-              historicoAtualizadoEm: instante(row.updated_at),
-            },
-          });
+        await gravarDetalhes(tx, vinculo, items, histories, agora);
         await tx.auditoria.create({
           data: {
             organizacaoId: vinculo.organizacaoId,
@@ -146,7 +108,56 @@ export async function sincronizarDetalhes(
   }
 }
 
-function instante(value: string) {
+export async function gravarDetalhes(
+  tx: Prisma.TransactionClient,
+  vinculo: { organizacaoId: string; unidadeId: string },
+  items: ItensVendaSaipos[],
+  histories: HistoricosVendaSaipos[],
+  agora: Date,
+) {
+  for (const row of items)
+    await tx.saiposVenda.updateMany({
+      where: {
+        organizacaoId: vinculo.organizacaoId,
+        unidadeId: vinculo.unidadeId,
+        vendaExternaId: String(row.id_sale),
+        excluidoEm: null,
+        OR: [
+          { itensAtualizadosEm: null },
+          { itensAtualizadosEm: { lte: instante(row.updated_at) } },
+        ],
+      },
+      data: {
+        itensSaipos: JSON.parse(
+          JSON.stringify(row.items),
+        ) as Prisma.InputJsonValue,
+        detalhesEm: agora,
+        itensAtualizadosEm: instante(row.updated_at),
+      },
+    });
+  for (const row of histories)
+    await tx.saiposVenda.updateMany({
+      where: {
+        organizacaoId: vinculo.organizacaoId,
+        unidadeId: vinculo.unidadeId,
+        vendaExternaId: String(row.id_sale),
+        excluidoEm: null,
+        OR: [
+          { historicoAtualizadoEm: null },
+          { historicoAtualizadoEm: { lte: instante(row.updated_at) } },
+        ],
+      },
+      data: {
+        historicoSaipos: JSON.parse(
+          JSON.stringify(row.histories),
+        ) as Prisma.InputJsonValue,
+        detalhesEm: agora,
+        historicoAtualizadoEm: instante(row.updated_at),
+      },
+    });
+}
+
+export function instante(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?$/.test(value))
     throw new SaiposError(
       "format",

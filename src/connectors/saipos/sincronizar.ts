@@ -1,5 +1,7 @@
 import { normalizarVenda } from "./normalizar";
 import { randomUUID } from "node:crypto";
+import { gravarVendas } from "./gravar-vendas";
+import { sincronizarRelatorios } from "./sincronizar-relatorios";
 import { sincronizarDetalhes } from "./sincronizar-detalhes";
 import { db } from "@/server/db";
 import { SaiposClient, SaiposError, type SaiposSale } from "./client";
@@ -221,70 +223,7 @@ export async function sincronizarVendas(
             "lease",
             "Execução perdeu sua concessão; nenhuma gravação aplicada.",
           );
-        for (const registro of unicas.values()) {
-          const chave = {
-            organizacaoId: vinculo.organizacaoId,
-            unidadeId: vinculo.unidadeId,
-            vendaExternaId: registro.vendaExternaId,
-          };
-          const anterior = await tx.saiposVenda.findUnique({
-            where: { organizacaoId_unidadeId_vendaExternaId: chave },
-          });
-          if (
-            anterior &&
-            anterior.alteradaNoSaiposEm > registro.alteradaNoSaiposEm
-          )
-            continue;
-          const mesmaVersao =
-            anterior?.alteradaNoSaiposEm.getTime() ===
-            registro.alteradaNoSaiposEm.getTime();
-          if (
-            mesmaVersao &&
-            (!registro.canalImportado ||
-              (anterior.canalImportado &&
-                anterior.modalidade === registro.modalidade &&
-                anterior.origem === registro.origem))
-          )
-            continue;
-          const atualizacao = mesmaVersao
-            ? {
-                modalidade: registro.modalidade,
-                origem: registro.origem,
-                canalImportado: registro.canalImportado,
-              }
-            : registro;
-          const salvo = await tx.saiposVenda.upsert({
-            where: { organizacaoId_unidadeId_vendaExternaId: chave },
-            create: { ...chave, ...registro },
-            update: atualizacao,
-          });
-          const resumir = (r: {
-            totalCentavos: number;
-            cancelada: boolean;
-            dataTurno: string;
-            modalidade?: number | null;
-            origem?: string | null;
-            canalImportado?: boolean;
-          }) => ({
-            totalCentavos: r.totalCentavos,
-            cancelada: r.cancelada,
-            dataTurno: r.dataTurno,
-            modalidade: r.modalidade ?? null,
-            origem: r.origem ?? null,
-            canalImportado: r.canalImportado ?? false,
-          });
-          await tx.auditoria.create({
-            data: {
-              organizacaoId: vinculo.organizacaoId,
-              unidadeId: vinculo.unidadeId,
-              entidade: "SaiposVenda",
-              entidadeId: salvo.id,
-              acao: anterior ? "ALTEROU" : "CRIOU",
-              valoresAntes: anterior ? resumir(anterior) : undefined,
-              valoresDepois: resumir(salvo),
-            },
-          });
-        }
+        await gravarVendas(tx, vinculo, unicas.values());
         await tx.auditoria.create({
           data: {
             organizacaoId: vinculo.organizacaoId,
@@ -350,6 +289,8 @@ export function iniciarRelogioSaipos() {
       }
       if (process.env.SAIPOS_DETAILS_ENABLED === "true")
         await sincronizarDetalhes(vinculo.id);
+      if (process.env.SAIPOS_REPORTS_ENABLED === "true")
+        await sincronizarRelatorios(vinculo.id);
     } catch {
       console.error(
         "[saipos] Sincronização não concluída; verifique configuração e estado da integração.",

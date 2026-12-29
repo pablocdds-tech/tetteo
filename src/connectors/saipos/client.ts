@@ -46,6 +46,25 @@ const saleSchema = z.object({
 export type SaiposSale = z.infer<typeof saleSchema>;
 const crmSaleSchema = saleSchema.extend({ customer: customerSchema });
 export type SaiposCrmSale = z.infer<typeof crmSaleSchema>;
+// Blocos opcionais chegam sem validação aqui: relatorios.ts lê cada um
+// isoladamente, para que um bloco inesperado não derrube a venda inteira.
+const completeSaleSchema = saleSchema.extend({
+  sale_number: z.unknown().optional(),
+  totals: z.unknown().optional(),
+  total_discount: z.unknown().optional(),
+  total_increase: z.unknown().optional(),
+  total_amount_items: z.unknown().optional(),
+  store_shift: z.unknown().optional(),
+  schedule: z.unknown().optional(),
+  delivery: z.unknown().optional(),
+  delivery_man: z.unknown().optional(),
+  table_order: z.unknown().optional(),
+  ticket: z.unknown().optional(),
+  payments: z.unknown().optional(),
+  payment_transaction_smartpos: z.unknown().optional(),
+  payment_transaction_tef: z.unknown().optional(),
+});
+export type SaiposCompleteSale = z.infer<typeof completeSaleSchema>;
 const financialSchema = z.object({
   id_store: z.number().int(),
   id_store_fin_transaction: z.number().int(),
@@ -56,6 +75,18 @@ const financialSchema = z.object({
   updated_at: z.string(),
 });
 export type SaiposFinancial = z.infer<typeof financialSchema>;
+const textoFinanceiro = z.string().nullish().catch(null);
+const financialEntrySchema = financialSchema.extend({
+  payment_date: textoFinanceiro,
+  issuance_date: textoFinanceiro,
+  conciliated: z.enum(["Y", "N"]).nullish().catch(null),
+  desc_store_fin_transaction: textoFinanceiro,
+  desc_store_category_financial: textoFinanceiro,
+  desc_store_bank_account: textoFinanceiro,
+  desc_store_payment_method: textoFinanceiro,
+  provider_trade_name: textoFinanceiro,
+});
+export type SaiposFinancialEntry = z.infer<typeof financialEntrySchema>;
 export interface Period {
   start: string;
   end: string;
@@ -238,22 +269,54 @@ export class SaiposClient {
     throw new SaiposError("temporary", "Consulta não concluída.");
   }
   async sales(period: Period, storeId: number): Promise<SaiposSale[]> {
-    return this.readSales(period, storeId, false);
+    return this.readSales(period, storeId, saleSchema, TAMANHO_PAGINA);
   }
   async salesForCrm(period: Period, storeId: number): Promise<SaiposCrmSale[]> {
-    return this.readSales(period, storeId, true);
+    return this.readSales(period, storeId, crmSaleSchema, 100);
   }
-  private async readSales(
+  /** Vendas com taxas, entrega, mesa e pagamentos, para os relatórios. */
+  async completeSales(
     period: Period,
     storeId: number,
-    customers: boolean,
-  ): Promise<SaiposCrmSale[]> {
+  ): Promise<SaiposCompleteSale[]> {
+    return this.readSales(period, storeId, completeSaleSchema, 300);
+  }
+  /** Uma única página, sem guardar nada: só conta o que o token enxerga. */
+  async checkAccess(
+    day: string,
+    storeId: number,
+  ): Promise<{ total: number; daLoja: number }> {
+    const raw = await this.request(
+      "search_sales",
+      {
+        start: `${day}T00:00:00`,
+        end: `${day}T23:59:59`,
+        column: "shift_date",
+      },
+      0,
+      300,
+    );
+    const parsed = z
+      .array(z.object({ id_store: z.number().int() }))
+      .safeParse(raw === null ? [] : raw);
+    if (!parsed.success)
+      throw new SaiposError("format", "Formato de vendas não reconhecido.");
+    return {
+      total: parsed.data.length,
+      daLoja: parsed.data.filter((s) => s.id_store === storeId).length,
+    };
+  }
+  private async readSales<T extends SaiposSale>(
+    period: Period,
+    storeId: number,
+    schema: z.ZodType<T>,
+    pageSize: number,
+  ): Promise<T[]> {
     if (!Number.isSafeInteger(storeId) || storeId <= 0)
       throw new SaiposError("store", "Informe a loja Saipos autorizada.");
     if (!["shift_date", "created_at", "updated_at"].includes(period.column))
       throw new SaiposError("period", "Filtro inválido para vendas.");
-    const records = new Map<string, SaiposCrmSale>();
-    const pageSize = customers ? 100 : TAMANHO_PAGINA;
+    const records = new Map<string, T>();
     for (const window of windows(period)) {
       let previousPage = "";
       for (let page = 0; ; page++) {
@@ -270,9 +333,7 @@ export class SaiposClient {
         );
         // Consulta real sem vendas em 25/10/2026 retornou HTTP 200 com null.
         // Somente esse valor equivale à página vazia; objetos inválidos falham.
-        const parsed = z
-          .array(customers ? crmSaleSchema : saleSchema)
-          .safeParse(raw === null ? [] : raw);
+        const parsed = z.array(schema).safeParse(raw === null ? [] : raw);
         if (!parsed.success)
           throw new SaiposError(
             "format",
@@ -311,6 +372,19 @@ export class SaiposClient {
     };
   }
   async financial(period: Period, storeId: number): Promise<SaiposFinancial[]> {
+    return this.readFinancial(period, storeId, financialSchema);
+  }
+  async financialEntries(
+    period: Period,
+    storeId: number,
+  ): Promise<SaiposFinancialEntry[]> {
+    return this.readFinancial(period, storeId, financialEntrySchema);
+  }
+  private async readFinancial<T extends SaiposFinancial>(
+    period: Period,
+    storeId: number,
+    schema: z.ZodType<T>,
+  ): Promise<T[]> {
     if (!Number.isSafeInteger(storeId) || storeId <= 0)
       throw new SaiposError("store", "Informe a loja Saipos autorizada.");
     if (
@@ -323,7 +397,7 @@ export class SaiposClient {
       ].includes(period.column)
     )
       throw new SaiposError("period", "Filtro inválido para financeiro.");
-    const records = new Map<string, SaiposFinancial>();
+    const records = new Map<string, T>();
     for (const window of windows(period)) {
       let previousPage = "";
       for (let page = 0; ; page++) {
@@ -338,9 +412,7 @@ export class SaiposClient {
           page * TAMANHO_PAGINA,
         );
         // HTTP 200 null confirmado em consulta financeira vazia real.
-        const parsed = z
-          .array(financialSchema)
-          .safeParse(raw === null ? [] : raw);
+        const parsed = z.array(schema).safeParse(raw === null ? [] : raw);
         if (!parsed.success)
           throw new SaiposError(
             "format",

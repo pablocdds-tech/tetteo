@@ -174,3 +174,16 @@ e ferramentas de teste foram separados; o contexto foi confirmado pelo usuário.
 local aprovados. O teste de integração cobre FK entre organizações, concorrência,
 deduplicação, cifra, callback, cancelamento e preservação de cursor em falha.
 Homologação real e confirmação dos controles do proxy continuam pendentes.
+
+## Relatórios e histórico — 29/12/2026
+
+- Novos dados: bairro, cidade, nome do entregador, pagamentos e lançamentos
+  financeiros. Endereço completo, contato, documento, NSU e autorização são
+  descartados no normalizador (`relatorios.ts`), com teste dedicado.
+- Leitura exige `analytics.ver` e escopo de unidade; lançamentos exigem também
+  `financeiro.ver`. Testar, importar e reprocessar exigem diretor e unidade ativa,
+  verificados no servidor. A loja Saipos vem do vínculo, nunca do navegador.
+- Erros exibidos usam mensagens próprias; corpo do fornecedor e token não saem do
+  servidor. Pedidos de importação e reprocessamento são auditados.
+- Risco residual: contrato real dos blocos opcionais ainda não conferido. A rotina
+  nasce desligada (`SAIPOS_REPORTS_ENABLED`) e isolada da importação de vendas.

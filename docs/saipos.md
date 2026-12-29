@@ -1,5 +1,8 @@
 # Vendas Saipos na Matriz
 
+Taxas, pagamentos, entrega, salão, financeiro e histórico por data:
+[relatórios Saipos](saipos-relatorios.md).
+
 ## Escopo
 
 Implementação para o Business OS Next.js da branch main publicada na VPS.

@@ -7,7 +7,11 @@ export const manifestoAnalytics: ManifestoDoApp = {
   cor: { fundo: "#7C3AED", frente: "#FFFFFF" },
   area: "gestao",
   rota: "/analytics",
-  navegacao: [{ rota: "/analytics/vendas", nome: "Vendas" }],
+  navegacao: [
+    { rota: "/analytics/vendas", nome: "Vendas" },
+    { rota: "/analytics/relatorios", nome: "Relatórios" },
+    { rota: "/analytics/sincronizacao", nome: "Sincronização" },
+  ],
   permissaoParaVer: "analytics.ver",
   permissoes: [
     { chave: "analytics.ver", descricao: "Ver indicadores e relatórios" },
