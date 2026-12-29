@@ -94,6 +94,20 @@ export async function listarRegrasDeRateio(ctx: ContextoSessao) {
   });
 }
 
+/** Os centros ativos da unidade — para popular selects do cadastro da regra. */
+export async function listarCentrosAtivosParaRateio(ctx: ContextoSessao) {
+  const unidade = await escopo(ctx);
+  return db.centroCustoFinanceiro.findMany({
+    where: {
+      unidadeId: unidade.id,
+      organizacaoId: ctx.organizacao.id,
+      ativo: true,
+    },
+    orderBy: { nome: "asc" },
+    select: { id: true, nome: true },
+  });
+}
+
 /**
  * Cria ou edita uma regra. As linhas são substituídas por inteiro na edição
  * — mesclar por id seria um convite a regras parcialmente mudadas e a soma

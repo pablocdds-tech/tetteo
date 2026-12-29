@@ -24,6 +24,7 @@ export const manifestoFinanceiro: ManifestoDoApp = {
     },
     { rota: "/financeiro/transferencias", nome: "Transferências" },
     { rota: "/financeiro/centros", nome: "Centros de custo" },
+    { rota: "/financeiro/rateios", nome: "Regras de rateio" },
     {
       rota: "/financeiro/integracoes",
       nome: "Integrações bancárias",

@@ -46,6 +46,9 @@ export const lancamentoIntegrado = z
     pessoaId: opcional,
     categoriaId: id,
     centroCustoId: opcional,
+    /// Alternativa ao centro único: aplica uma regra de rateio.
+    /// Mutex com centroCustoId checada no service (serviços/integrado).
+    regraRateioId: opcional,
     direcao: z.enum(["PAGAR", "RECEBER"]),
     descricao: texto(300).min(2),
     valor: dinheiroIntegrado,
