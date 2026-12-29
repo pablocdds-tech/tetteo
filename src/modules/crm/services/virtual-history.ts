@@ -11,6 +11,7 @@ import {
   authorizeVirtual,
   lockVirtualConversation,
   virtualAudit,
+  virtualServiceEchoes,
 } from "./virtual-runtime";
 
 const requestSchema = z
@@ -168,8 +169,11 @@ export async function getVirtualHistory(
         recent?.state !== "RUNNING" &&
         !(recent?.state === "FAILED" && recent.error !== PROVIDER_HISTORY_ERROR)
           ? new Date(
-              (recent?.finishedAt?.getTime() ?? Date.now() - 60_000) +
-                (recent?.state === "FAILED" ? 5 * 60_000 : 60_000),
+              (recent?.finishedAt?.getTime() ??
+                Date.now() - RECENT_INTERVAL_MS) +
+                (recent?.state === "FAILED"
+                  ? RECENT_RETRY_MS
+                  : RECENT_INTERVAL_MS),
             ).toISOString()
           : null,
       error:
@@ -317,7 +321,13 @@ export async function startVirtualHistory(
 const PROVIDER_HISTORY_ERROR =
   "Não foi possível consultar o histórico do provedor. Confira a conexão e tente novamente.";
 const HISTORY_START = new Date("2000-01-01T00:00:00.000Z");
-const RECENT_INTERVAL_MS = 60_000;
+const RECENT_INTERVAL_MS = 15_000;
+const RECENT_RETRY_MS = 60_000;
+const FULL_RETRY_MS = 5 * 60_000;
+// Lotes curtos: entre um e outro, a mensagem ao vivo passa na frente.
+const IMPORT_BATCH = 20;
+// Vantagem do webhook: uma fala importada antes dele nunca abriria turno da IA.
+const LIVE_GRACE_MS = 10_000;
 const FULL_INTERVAL_MS = 24 * 60 * 60_000;
 
 /** Detect a completed QR pairing even if the browser was closed. This only
@@ -554,7 +564,9 @@ export async function scheduleAutomaticVirtualHistory(input?: {
         const resumed = sameRevision && prior?.state === "PARTIAL";
         const interval =
           prior?.state === "FAILED"
-            ? 5 * RECENT_INTERVAL_MS
+            ? stream === "RECENT"
+              ? RECENT_RETRY_MS
+              : FULL_RETRY_MS
             : stream === "RECENT"
               ? RECENT_INTERVAL_MS
               : FULL_INTERVAL_MS;
@@ -594,7 +606,7 @@ export async function scheduleAutomaticVirtualHistory(input?: {
                   ),
                 )
               : HISTORY_START,
-          until: now,
+          until: new Date(now.getTime() - LIVE_GRACE_MS),
           importedConversations: 0,
           importedMessages: 0,
           skippedMessages: 0,
@@ -631,20 +643,22 @@ export async function scheduleAutomaticVirtualHistory(input?: {
             },
           });
         else await tx.avChannelHistorySync.upsert(args);
-        await virtualAudit(tx, scope, actorId, "HISTORY_SYNC_AUTOMATIC", {
-          accountId: account.id,
-          revision: connection.revision,
-          stream,
-          requestId: values.requestId,
-          resumed,
-          principalSource: input?.actorId
-            ? "CURRENT_MANAGER"
-            : audit
-              ? "CHANNEL_CONFIGURATION_AUDIT"
-              : recent
-                ? "PREVIOUS_MANAGER"
-                : "PREVIOUS_HISTORY_MANAGER",
-        });
+        // A repetição de rotina, a cada poucos segundos, não vira auditoria.
+        if (stream === "FULL" || !sameRevision || prior?.state !== "COMPLETE")
+          await virtualAudit(tx, scope, actorId, "HISTORY_SYNC_AUTOMATIC", {
+            accountId: account.id,
+            revision: connection.revision,
+            stream,
+            requestId: values.requestId,
+            resumed,
+            principalSource: input?.actorId
+              ? "CURRENT_MANAGER"
+              : audit
+                ? "CHANNEL_CONFIGURATION_AUDIT"
+                : recent
+                  ? "PREVIOUS_MANAGER"
+                  : "PREVIOUS_HISTORY_MANAGER",
+          });
         scheduled++;
       }
     });
@@ -854,211 +868,272 @@ async function processHistoryStream(
         messages.push(parsed.data);
       }
       await authorizedJob(job);
-      await db.$transaction(
-        async (tx) => {
-          await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`av:account:${job.accountId}`}))`;
-          const owned = await tx.$queryRaw<
-            { id: string }[]
-          >`SELECT "id" FROM ${table} WHERE "id"=${job.id} AND "organizationId"=${job.organizationId} AND "storeId"=${job.storeId} AND "accountId"=${job.accountId} AND "revision"=${job.revision} AND "requestId"=${job.requestId} AND "state"='RUNNING' AND "leaseOwner"=${owner} AND "leaseUntil">(clock_timestamp() AT TIME ZONE 'UTC') FOR UPDATE`;
-          if (!owned.length) return;
-          const connection = await tx.avChannelConnection.findFirst({
-            where: {
-              ...scopeOf(job),
-              revision: job.revision,
-              verifiedRevision: job.revision,
-              connectionState: "VERIFIED",
-              verifiedAt: { not: null },
-            },
-            select: { id: true },
-          });
-          if (!connection)
-            fail(
-              "HISTORY_REVISION_CHANGED",
-              "A configuração da conexão mudou. Confira o número antes de importar novamente.",
-            );
-          let importedConversations = 0,
-            importedMessages = 0;
-          const groups = new Map<string, typeof messages>();
-          for (const message of messages)
-            groups.set(message.senderKey, [
-              ...(groups.get(message.senderKey) ?? []),
-              message,
-            ]);
-          for (const sender of [...groups.keys()].sort()) {
-            const group: typeof messages = [];
-            for (const message of groups.get(sender)!) {
-              const providerId = message.externalId.slice(8);
-              const existing = await tx.avMessage.findFirst({
-                where: {
-                  ...scopeOf(job),
-                  externalId: { in: [message.externalId, providerId] },
-                },
-                select: { id: true },
-              });
-              if (existing) skipped++;
-              else group.push(message);
-            }
-            if (!group.length) continue;
-            let conversation = await tx.avConversation.findUnique({
-              where: {
-                accountId_externalCustomerId: {
-                  accountId: job.accountId,
-                  externalCustomerId: sender,
-                },
-              },
-            });
-            if (!conversation) {
-              const hint = group.find(
-                (message) => !message.fromSelf && message.displayName?.trim(),
-              )?.displayName;
-              const displayName = hint
-                ? maskVirtualSecrets(hint)
-                    .replace(/[\u0000-\u001f\u007f]/g, " ")
-                    .trim()
-                    .slice(0, 160)
-                : "Cliente do WhatsApp";
-              const latest = new Date(
-                Math.max(
-                  ...group.map((message) =>
-                    new Date(message.occurredAt).getTime(),
-                  ),
-                ),
-              );
-              conversation = await tx.avConversation.create({
-                data: {
-                  ...scopeOf(job),
-                  externalCustomerId: sender,
-                  displayName: displayName || "Cliente do WhatsApp",
-                  status: "OPEN",
-                  agentEnabled: false,
-                  lastMessageAt: latest,
-                },
-              });
-              importedConversations++;
-            }
-            await lockVirtualConversation(tx, conversation.id);
-            let latest = conversation.lastMessageAt;
-            for (const message of group.sort(
-              (a, b) =>
-                a.occurredAt.localeCompare(b.occurredAt) ||
-                a.externalId.localeCompare(b.externalId),
-            )) {
-              const providerId = message.externalId.slice(8),
-                externalId = message.fromSelf ? providerId : message.externalId;
-              const existing = await tx.avMessage.findFirst({
+      const idsOf = (message: (typeof messages)[number]) => [
+        message.externalId,
+        message.externalId.slice(8),
+      ];
+      const stored = new Set(
+        messages.length
+          ? (
+              await db.avMessage.findMany({
                 where: {
                   accountId: job.accountId,
-                  externalId: { in: [message.externalId, providerId] },
+                  externalId: { in: messages.flatMap(idsOf) },
                 },
-                select: { id: true },
-              });
-              if (existing) {
-                skipped++;
-                continue;
-              }
-              const occurredAt = new Date(message.occurredAt);
-              await tx.avMessage.create({
-                data: {
-                  ...scopeOf(job),
-                  conversationId: conversation.id,
-                  externalId,
-                  source: "HISTORY",
-                  direction: message.fromSelf ? "OUTBOUND" : "INBOUND",
-                  author: message.fromSelf ? "HUMAN" : "CUSTOMER",
-                  text:
-                    maskVirtualSecrets(message.text) ||
-                    (message.kind === "AUDIO"
-                      ? "[Áudio histórico sem transcrição confiável]"
-                      : "[Mensagem histórica sem texto]"),
-                  kind: message.kind,
-                  transcriptionCertain:
-                    message.kind === "TEXT" && message.transcriptionCertain,
-                  createdAt: occurredAt,
-                  processedAt: new Date(),
-                },
-              });
-              importedMessages++;
-              if (occurredAt > latest) latest = occurredAt;
-            }
-            const nameCurrent = await tx.avConversation.findUniqueOrThrow({
-              where: { id: conversation.id },
-            });
-            await applyVirtualCustomerName(tx, nameCurrent);
-            if (latest > conversation.lastMessageAt)
-              await tx.avConversation.updateMany({
-                where: {
-                  ...scopeOf(job),
-                  id: conversation.id,
-                  lastMessageAt: { lt: latest },
-                },
-                data: { lastMessageAt: latest },
-              });
-          }
-          const coverage = messages.map((message) =>
-            new Date(message.occurredAt).getTime(),
-          );
-          const from = coverage.length
-            ? new Date(
-                Math.min(
-                  ...coverage,
-                  ...(job.coverageFrom ? [job.coverageFrom.getTime()] : []),
-                ),
-              )
-            : job.coverageFrom;
-          const until = coverage.length
-            ? new Date(
-                Math.max(
-                  ...coverage,
-                  ...(job.coverageUntil ? [job.coverageUntil.getTime()] : []),
-                ),
-              )
-            : job.coverageUntil;
-          const complete = page.nextPage === null,
-            partial = !complete && job.pagesProcessed + 1 >= 1000;
-          const progress = {
-            importedConversations: { increment: importedConversations },
-            importedMessages: { increment: importedMessages },
-            skippedMessages: { increment: skipped },
-            pagesProcessed: { increment: 1 },
-            nextPage: page.nextPage ?? job.nextPage,
-            state: complete ? "COMPLETE" : partial ? "PARTIAL" : "RUNNING",
-            complete,
-            finishedAt: complete || partial ? new Date() : null,
-            limitReason: partial
-              ? "Limite de 1000 páginas nesta etapa. Continue a importação para buscar o restante."
-              : null,
-            coverageFrom: from,
-            coverageUntil: until,
-            lastPageHash: fingerprint,
-            attempts: 0,
-            error: null,
-            leaseOwner: null,
-            leaseUntil: null,
-          };
-          if (stream === "RECENT")
-            await tx.avChannelHistoryRecentSync.update({
-              where: { id: job.id },
-              data: {
-                ...progress,
-                ...(complete ? { lastSyncedAt: new Date() } : {}),
-              },
-            });
-          else
-            await tx.avChannelHistorySync.update({
-              where: { id: job.id },
-              data: progress,
-            });
-          if (complete || partial)
-            await virtualAudit(
-              tx,
-              scopeOf(job),
-              job.requestedById,
-              "HISTORY_SYNC_FINISHED",
-              { accountId: job.accountId, complete, partial, stream },
-            );
-        },
-        { timeout: 20000 },
+                select: { externalId: true },
+              })
+            ).map((message) => message.externalId)
+          : [],
       );
+      const echoes = await virtualServiceEchoes(
+        db,
+        job.accountId,
+        messages.map((message) => (message.fromSelf ? message.text : "")),
+      );
+      const fresh = messages.filter(
+        (message, index) =>
+          !echoes[index] && !idsOf(message).some((id) => stored.has(id)),
+      );
+      skipped += messages.length - fresh.length;
+      fresh.sort((a, b) => a.senderKey.localeCompare(b.senderKey));
+      const batches: (typeof messages)[] = [];
+      for (let at = 0; at < fresh.length; at += IMPORT_BATCH)
+        batches.push(fresh.slice(at, at + IMPORT_BATCH));
+      if (!batches.length) batches.push([]);
+      let importedInPage = 0;
+      for (const [index, batch] of batches.entries()) {
+        const last = index === batches.length - 1;
+        const owns = await db.$transaction(
+          async (tx) => {
+            await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`av:account:${job.accountId}`}))`;
+            const owned = await tx.$queryRaw<
+              { id: string }[]
+            >`SELECT "id" FROM ${table} WHERE "id"=${job.id} AND "organizationId"=${job.organizationId} AND "storeId"=${job.storeId} AND "accountId"=${job.accountId} AND "revision"=${job.revision} AND "requestId"=${job.requestId} AND "state"='RUNNING' AND "leaseOwner"=${owner} AND "leaseUntil">(clock_timestamp() AT TIME ZONE 'UTC') FOR UPDATE`;
+            if (!owned.length) return false;
+            const connection = await tx.avChannelConnection.findFirst({
+              where: {
+                ...scopeOf(job),
+                revision: job.revision,
+                verifiedRevision: job.revision,
+                connectionState: "VERIFIED",
+                verifiedAt: { not: null },
+              },
+              select: { id: true },
+            });
+            if (!connection)
+              fail(
+                "HISTORY_REVISION_CHANGED",
+                "A configuração da conexão mudou. Confira o número antes de importar novamente.",
+              );
+            let importedConversations = 0,
+              importedMessages = 0;
+            const groups = new Map<string, typeof messages>();
+            for (const message of batch)
+              groups.set(message.senderKey, [
+                ...(groups.get(message.senderKey) ?? []),
+                message,
+              ]);
+            for (const sender of [...groups.keys()].sort()) {
+              const group: typeof messages = [];
+              for (const message of groups.get(sender)!) {
+                const providerId = message.externalId.slice(8);
+                const existing = await tx.avMessage.findFirst({
+                  where: {
+                    ...scopeOf(job),
+                    externalId: { in: [message.externalId, providerId] },
+                  },
+                  select: { id: true },
+                });
+                if (existing) skipped++;
+                else group.push(message);
+              }
+              if (!group.length) continue;
+              let conversation = await tx.avConversation.findUnique({
+                where: {
+                  accountId_externalCustomerId: {
+                    accountId: job.accountId,
+                    externalCustomerId: sender,
+                  },
+                },
+              });
+              if (!conversation) {
+                const hint = fresh.find(
+                  (message) =>
+                    message.senderKey === sender &&
+                    !message.fromSelf &&
+                    message.displayName?.trim(),
+                )?.displayName;
+                const displayName = hint
+                  ? maskVirtualSecrets(hint)
+                      .replace(/[\u0000-\u001f\u007f]/g, " ")
+                      .trim()
+                      .slice(0, 160)
+                  : "Cliente do WhatsApp";
+                const latest = new Date(
+                  Math.max(
+                    ...group.map((message) =>
+                      new Date(message.occurredAt).getTime(),
+                    ),
+                  ),
+                );
+                conversation = await tx.avConversation.create({
+                  data: {
+                    ...scopeOf(job),
+                    externalCustomerId: sender,
+                    displayName: displayName || "Cliente do WhatsApp",
+                    status: "OPEN",
+                    agentEnabled: false,
+                    lastMessageAt: latest,
+                  },
+                });
+                importedConversations++;
+              }
+              await lockVirtualConversation(tx, conversation.id);
+              let latest = conversation.lastMessageAt;
+              for (const message of group.sort(
+                (a, b) =>
+                  a.occurredAt.localeCompare(b.occurredAt) ||
+                  a.externalId.localeCompare(b.externalId),
+              )) {
+                const providerId = message.externalId.slice(8),
+                  externalId = message.fromSelf
+                    ? providerId
+                    : message.externalId;
+                const existing = await tx.avMessage.findFirst({
+                  where: {
+                    accountId: job.accountId,
+                    externalId: { in: [message.externalId, providerId] },
+                  },
+                  select: { id: true },
+                });
+                if (existing) {
+                  skipped++;
+                  continue;
+                }
+                const occurredAt = new Date(message.occurredAt);
+                await tx.avMessage.create({
+                  data: {
+                    ...scopeOf(job),
+                    conversationId: conversation.id,
+                    externalId,
+                    source: "HISTORY",
+                    direction: message.fromSelf ? "OUTBOUND" : "INBOUND",
+                    author: message.fromSelf ? "HUMAN" : "CUSTOMER",
+                    text:
+                      maskVirtualSecrets(message.text) ||
+                      (message.kind === "AUDIO"
+                        ? "[Áudio histórico sem transcrição confiável]"
+                        : "[Mensagem histórica sem texto]"),
+                    kind: message.kind,
+                    transcriptionCertain:
+                      message.kind === "TEXT" && message.transcriptionCertain,
+                    createdAt: occurredAt,
+                    processedAt: new Date(),
+                  },
+                });
+                importedMessages++;
+                if (occurredAt > latest) latest = occurredAt;
+              }
+              const nameCurrent = await tx.avConversation.findUniqueOrThrow({
+                where: { id: conversation.id },
+              });
+              await applyVirtualCustomerName(tx, nameCurrent);
+              if (latest > conversation.lastMessageAt)
+                await tx.avConversation.updateMany({
+                  where: {
+                    ...scopeOf(job),
+                    id: conversation.id,
+                    lastMessageAt: { lt: latest },
+                  },
+                  data: { lastMessageAt: latest },
+                });
+            }
+            importedInPage += importedMessages;
+            if (!last) {
+              const partialProgress = {
+                where: { id: job.id },
+                data: {
+                  importedConversations: { increment: importedConversations },
+                  importedMessages: { increment: importedMessages },
+                  leaseUntil: new Date(Date.now() + 60_000),
+                },
+              };
+              if (stream === "RECENT")
+                await tx.avChannelHistoryRecentSync.update(partialProgress);
+              else await tx.avChannelHistorySync.update(partialProgress);
+              return true;
+            }
+            const coverage = messages.map((message) =>
+              new Date(message.occurredAt).getTime(),
+            );
+            const from = coverage.length
+              ? new Date(
+                  Math.min(
+                    ...coverage,
+                    ...(job.coverageFrom ? [job.coverageFrom.getTime()] : []),
+                  ),
+                )
+              : job.coverageFrom;
+            const until = coverage.length
+              ? new Date(
+                  Math.max(
+                    ...coverage,
+                    ...(job.coverageUntil ? [job.coverageUntil.getTime()] : []),
+                  ),
+                )
+              : job.coverageUntil;
+            const complete = page.nextPage === null,
+              partial = !complete && job.pagesProcessed + 1 >= 1000;
+            const progress = {
+              importedConversations: { increment: importedConversations },
+              importedMessages: { increment: importedMessages },
+              skippedMessages: { increment: skipped },
+              pagesProcessed: { increment: 1 },
+              nextPage: page.nextPage ?? job.nextPage,
+              state: complete ? "COMPLETE" : partial ? "PARTIAL" : "RUNNING",
+              complete,
+              finishedAt: complete || partial ? new Date() : null,
+              limitReason: partial
+                ? "Limite de 1000 páginas nesta etapa. Continue a importação para buscar o restante."
+                : null,
+              coverageFrom: from,
+              coverageUntil: until,
+              lastPageHash: fingerprint,
+              attempts: 0,
+              error: null,
+              leaseOwner: null,
+              leaseUntil: null,
+            };
+            if (stream === "RECENT")
+              await tx.avChannelHistoryRecentSync.update({
+                where: { id: job.id },
+                data: {
+                  ...progress,
+                  ...(complete ? { lastSyncedAt: new Date() } : {}),
+                },
+              });
+            else
+              await tx.avChannelHistorySync.update({
+                where: { id: job.id },
+                data: progress,
+              });
+            if (
+              (complete || partial) &&
+              (stream === "FULL" || job.importedMessages + importedInPage > 0)
+            )
+              await virtualAudit(
+                tx,
+                scopeOf(job),
+                job.requestedById,
+                "HISTORY_SYNC_FINISHED",
+                { accountId: job.accountId, complete, partial, stream },
+              );
+            return true;
+          },
+          { timeout: 20000 },
+        );
+        if (!owns) break;
+      }
       processed++;
     } catch (error) {
       await failJob(job, owner, error, stream);

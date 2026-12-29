@@ -316,9 +316,9 @@ export default function VirtualHistory({
           <p>
             {automatic.enabled ? (
               <>
-                O sistema verifica mensagens recentes a cada minuto. As
-                primeiras podem aparecer em instantes, enquanto o histórico
-                antigo continua em segundo plano.
+                As mensagens entram ao vivo, e o sistema confere as recentes a
+                cada poucos segundos. As primeiras podem aparecer em instantes,
+                enquanto o histórico antigo continua em segundo plano.
               </>
             ) : (
               <>
