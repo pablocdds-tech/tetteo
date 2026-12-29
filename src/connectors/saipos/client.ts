@@ -152,6 +152,10 @@ export class SaiposClient {
         "Configure SAIPOS_TOKEN no ambiente privado do backend.",
       );
   }
+  /** A pausa vale para todas as consultas: qualquer chamada agora falharia. */
+  emPausa(agora = Date.now()): boolean {
+    return this.controle.bloqueada(agora) || this.controle.indisponivel(agora);
+  }
   private async request(
     path: string,
     period: Period,

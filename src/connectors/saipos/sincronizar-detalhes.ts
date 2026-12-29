@@ -10,6 +10,9 @@ export async function sincronizarDetalhes(
   client = new SaiposClient(),
   repo = db,
 ) {
+  // Outra consulta abriu a pausa: tentar agora falharia sem chegar à Saipos e
+  // só haveria nova chance em 30 minutos. A próxima rodada verifica de novo.
+  if (client.emPausa()) return;
   const agora = new Date(),
     dono = randomUUID();
   const claimed = await repo.saiposVinculo.updateMany({

@@ -44,6 +44,7 @@ function api(lojaId: number) {
     lancamentos: [] as ({ date: string } & Record<string, unknown>)[],
     falha: null as ((p: Period, tipo: string) => Error | null) | null,
     consultas: [] as Period[],
+    pausa: false,
   };
   const dentro = (d: string, p: Period) =>
     p.column === "updated_at" ||
@@ -54,6 +55,7 @@ function api(lojaId: number) {
     if (erro) throw erro;
   };
   const cliente = {
+    emPausa: () => estado.pausa,
     completeSales: async (p: Period, id: number) => {
       assert.equal(id, lojaId);
       consultar(p, "vendas");
@@ -364,4 +366,29 @@ test("período vazio fica incompleto; limite da API pausa sem gastar tentativa; 
       .coberturaDesde,
     "2026-12-01",
   );
+});
+
+test("relatórios esperam a pausa aberta por outra consulta sem perder a vez", async () => {
+  const org = await db.organizacao.create({
+    data: { nome: "Saipos Test", slug: randomUUID() },
+  });
+  const v = await vincular(org.id);
+  const { estado, cliente } = api(v.lojaSaiposId);
+  estado.pausa = true;
+  assert.deepEqual(await sincronizarRelatorios(v.id, cliente), {
+    ignorada: true,
+  });
+  const durante = await db.saiposVinculo.findUniqueOrThrow({
+    where: { id: v.id },
+  });
+  assert.equal(estado.consultas.length, 0);
+  assert.equal(durante.relatoriosTentativaEm, null);
+  assert.equal(durante.relatoriosPausaAte, null);
+  assert.equal(durante.relatoriosDono, null, "libera a concessão");
+
+  estado.pausa = false;
+  assert.deepEqual(await sincronizarRelatorios(v.id, cliente), {
+    ignorada: false,
+  });
+  assert.ok(estado.consultas.length > 0);
 });

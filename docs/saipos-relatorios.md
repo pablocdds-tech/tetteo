@@ -56,6 +56,8 @@ A credencial da API de Pedidos ou da loja HML não serve para a API de Dados.
 - Erro comum tem três tentativas automáticas; depois, só **Reprocessar**. Token
   recusado, limite ou indisponibilidade pausam a rotina por 30 minutos sem gastar
   tentativa. O cursor não avança se vendas ou financeiro falharem.
+- Se outra consulta à Saipos abriu a pausa comum de cinco minutos, itens e
+  relatórios esperam ela terminar em vez de falhar e perder a vez de 30 minutos.
 - A cobertura dos indicadores só recua por períodos concluídos e contíguos.
 - Uma concessão no banco impede duas execuções simultâneas.
 - Gravação em lotes de 200, idempotente. Pagamentos são substituídos, nunca somados.

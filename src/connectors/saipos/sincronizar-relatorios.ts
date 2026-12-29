@@ -396,6 +396,8 @@ export async function sincronizarRelatorios(
     });
     if (!recente && !fila.length) return { ignorada: true };
     cliente ??= new SaiposClient();
+    // Sem consumir a vez: a próxima rodada do relógio verifica de novo.
+    if (cliente.emPausa()) return { ignorada: true };
 
     if (recente) {
       const seguir = await rodadaRecente(vinculo, dono, cliente, agora);
