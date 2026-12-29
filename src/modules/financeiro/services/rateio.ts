@@ -6,53 +6,27 @@
  * substituição das linhas na edição (apagar as antigas e gravar as novas
  * dentro da mesma transação, para um rateio ficar completo ou inteiro
  * desfeito, nunca pela metade).
+ *
+ * ---------------------------------------------------------------------------
+ * RLS + CENTROS DE CUSTO.
+ *
+ * `centro_custo_financeiro` tem RLS forçado pela migration
+ * 20261030223000_financeiro_inter: cada select precisa de
+ * `tetteo.financeiro_organizacao` e `tetteo.financeiro_unidade` setados
+ * na transação, ou o banco devolve vazio sem erro. `transacaoFinanceira`
+ * em [./integrado.ts] estabelece esse escopo; toda leitura/escrita que
+ * envolve centros ou regras passa por ela.
+ * ---------------------------------------------------------------------------
  */
 
 import { Prisma } from "@prisma/client";
 
-import { pode, type ContextoSessao } from "@/core/sessao/nucleo";
-import { ExigeUnidade, SemPermissao } from "@/lib/erros";
-import { db } from "@/server/db";
+import { type ContextoSessao } from "@/core/sessao/nucleo";
 
 import { regraDeRateio, type RegraDeRateio } from "../schemas/rateio";
+import { transacaoFinanceira } from "./integrado";
 
 type Cliente = Prisma.TransactionClient;
-
-async function escopo(ctx: ContextoSessao, editar = false, tx: Cliente = db) {
-  if (!pode(ctx, editar ? "financeiro.lancar" : "financeiro.ver"))
-    throw new SemPermissao(
-      editar ? "alterar regras de rateio" : "ver o financeiro",
-    );
-  if (!ctx.unidadeAtiva) throw new ExigeUnidade();
-  if (!ctx.unidadesVisiveis.some((u) => u.id === ctx.unidadeAtiva!.id))
-    throw new SemPermissao("acessar esta unidade");
-  const unidade = await tx.unidade.findFirst({
-    where: {
-      id: ctx.unidadeAtiva.id,
-      organizacaoId: ctx.organizacao.id,
-    },
-  });
-  if (!unidade) throw new SemPermissao("acessar esta unidade");
-  return unidade;
-}
-
-async function transacao<T>(operacao: (tx: Cliente) => Promise<T>): Promise<T> {
-  for (let tentativa = 0; ; tentativa += 1) {
-    try {
-      return await db.$transaction(operacao, {
-        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-      });
-    } catch (erro) {
-      if (
-        tentativa < 3 &&
-        erro instanceof Prisma.PrismaClientKnownRequestError &&
-        erro.code === "P2034"
-      )
-        continue;
-      throw erro;
-    }
-  }
-}
 
 async function auditar(
   tx: Cliente,
@@ -81,120 +55,129 @@ async function auditar(
 }
 
 export async function listarRegrasDeRateio(ctx: ContextoSessao) {
-  const unidade = await escopo(ctx);
-  return db.regraDeRateio.findMany({
-    where: { unidadeId: unidade.id, organizacaoId: ctx.organizacao.id },
-    orderBy: [{ ativa: "desc" }, { nome: "asc" }],
-    include: {
-      linhas: {
-        orderBy: { ordem: "asc" },
-        include: { centroCusto: { select: { id: true, nome: true } } },
+  return transacaoFinanceira(ctx, "financeiro.ver", async (tx, unidadeId) =>
+    tx.regraDeRateio.findMany({
+      where: { unidadeId, organizacaoId: ctx.organizacao.id },
+      orderBy: [{ ativa: "desc" }, { nome: "asc" }],
+      include: {
+        linhas: {
+          orderBy: { ordem: "asc" },
+          include: { centroCusto: { select: { id: true, nome: true } } },
+        },
       },
-    },
-  });
+    }),
+  );
 }
 
 /** Os centros ativos da unidade — para popular selects do cadastro da regra. */
 export async function listarCentrosAtivosParaRateio(ctx: ContextoSessao) {
-  const unidade = await escopo(ctx);
-  return db.centroCustoFinanceiro.findMany({
-    where: {
-      unidadeId: unidade.id,
-      organizacaoId: ctx.organizacao.id,
-      ativo: true,
-    },
-    orderBy: { nome: "asc" },
-    select: { id: true, nome: true },
-  });
+  return transacaoFinanceira(ctx, "financeiro.ver", async (tx, unidadeId) =>
+    tx.centroCustoFinanceiro.findMany({
+      where: {
+        unidadeId,
+        organizacaoId: ctx.organizacao.id,
+        ativo: true,
+      },
+      orderBy: { nome: "asc" },
+      select: { id: true, nome: true },
+    }),
+  );
 }
 
 /**
  * Cria ou edita uma regra. As linhas são substituídas por inteiro na edição
  * — mesclar por id seria um convite a regras parcialmente mudadas e a soma
  * das linhas deixando de dar 100% num estado intermediário.
+ *
+ * Toda a operação acontece dentro de `transacaoFinanceira`, que estabelece
+ * o escopo RLS: a checagem dos centros usados na regra precisa desse
+ * escopo para enxergar qualquer coisa — fora dele o banco devolve lista
+ * vazia e a regra seria sempre rejeitada por "centro inativo".
  */
 export async function salvarRegraDeRateio(
   ctx: ContextoSessao,
   entrada: unknown,
 ) {
   const dados: RegraDeRateio = regraDeRateio.parse(entrada);
-  const unidade = await escopo(ctx, true);
-
-  // Checa que todos os centros existem na unidade e estão ativos, antes de
-  // abrir a transação (erro na transação invalida o Serializable retry).
-  const centros = await db.centroCustoFinanceiro.findMany({
-    where: {
-      unidadeId: unidade.id,
-      organizacaoId: ctx.organizacao.id,
-      ativo: true,
-      id: { in: dados.linhas.map((l) => l.centroCustoId) },
-    },
-    select: { id: true },
-  });
-  if (centros.length !== dados.linhas.length) {
-    throw new Error(
-      "Um dos centros de custo da regra não está mais ativo. Atualize a página.",
-    );
-  }
-
-  return transacao(async (tx) => {
-    const antes = dados.id
-      ? await tx.regraDeRateio.findFirst({
-          where: {
-            id: dados.id,
-            unidadeId: unidade.id,
-            organizacaoId: ctx.organizacao.id,
-          },
-          include: { linhas: true },
-        })
-      : null;
-
-    if (dados.id && !antes)
-      throw new Error("Regra de rateio não encontrada nesta unidade.");
-
-    const base = {
-      nome: dados.nome,
-      ativa: dados.ativa,
-    };
-
-    const regra = antes
-      ? await tx.regraDeRateio.update({
-          where: { id: antes.id },
-          data: base,
-        })
-      : await tx.regraDeRateio.create({
-          data: {
-            ...base,
-            organizacaoId: ctx.organizacao.id,
-            unidadeId: unidade.id,
-          },
-        });
-
-    // Substituição total das linhas.
-    if (antes) {
-      await tx.linhaDeRateio.deleteMany({
-        where: { regraId: regra.id, unidadeId: unidade.id },
+  return transacaoFinanceira(
+    ctx,
+    "financeiro.lancar",
+    async (tx, unidadeId) => {
+      // Centros usados pela regra, filtrados por unidade + ativo, já sob
+      // o escopo RLS aberto por `transacaoFinanceira`.
+      const centros = await tx.centroCustoFinanceiro.findMany({
+        where: {
+          unidadeId,
+          organizacaoId: ctx.organizacao.id,
+          ativo: true,
+          id: { in: dados.linhas.map((l) => l.centroCustoId) },
+        },
+        select: { id: true },
       });
-    }
+      if (centros.length !== dados.linhas.length) {
+        throw new Error(
+          "Um dos centros de custo da regra não está mais ativo. Atualize a página.",
+        );
+      }
 
-    await tx.linhaDeRateio.createMany({
-      data: dados.linhas.map((linha, ordem) => ({
-        regraId: regra.id,
-        unidadeId: unidade.id,
-        centroCustoId: linha.centroCustoId,
-        pontosBase: linha.pontosBase,
-        ordem,
-      })),
-    });
+      const antes = dados.id
+        ? await tx.regraDeRateio.findFirst({
+            where: {
+              id: dados.id,
+              unidadeId,
+              organizacaoId: ctx.organizacao.id,
+            },
+            include: { linhas: true },
+          })
+        : null;
 
-    const depois = await tx.regraDeRateio.findUnique({
-      where: { id: regra.id },
-      include: { linhas: { orderBy: { ordem: "asc" } } },
-    });
+      if (dados.id && !antes)
+        throw new Error("Regra de rateio não encontrada nesta unidade.");
 
-    await auditar(tx, ctx, "RegraDeRateio", regra.id, antes, depois);
-    return depois!;
-  });
+      const base = {
+        nome: dados.nome,
+        ativa: dados.ativa,
+      };
+
+      const regra = antes
+        ? await tx.regraDeRateio.update({
+            where: { id: antes.id },
+            data: base,
+          })
+        : await tx.regraDeRateio.create({
+            data: {
+              ...base,
+              organizacaoId: ctx.organizacao.id,
+              unidadeId,
+            },
+          });
+
+      // Substituição total das linhas.
+      if (antes) {
+        await tx.linhaDeRateio.deleteMany({
+          where: { regraId: regra.id, unidadeId },
+        });
+      }
+
+      await tx.linhaDeRateio.createMany({
+        data: dados.linhas.map((linha, ordem) => ({
+          regraId: regra.id,
+          unidadeId,
+          centroCustoId: linha.centroCustoId,
+          pontosBase: linha.pontosBase,
+          ordem,
+        })),
+      });
+
+      const depois = await tx.regraDeRateio.findUnique({
+        where: { id: regra.id },
+        include: { linhas: { orderBy: { ordem: "asc" } } },
+      });
+
+      await auditar(tx, ctx, "RegraDeRateio", regra.id, antes, depois);
+      return depois!;
+    },
+  );
 }
 
 /**
@@ -203,23 +186,26 @@ export async function salvarRegraDeRateio(
  * atribuições.
  */
 export async function desativarRegraDeRateio(ctx: ContextoSessao, id: string) {
-  const unidade = await escopo(ctx, true);
-  return transacao(async (tx) => {
-    const antes = await tx.regraDeRateio.findFirst({
-      where: {
-        id,
-        unidadeId: unidade.id,
-        organizacaoId: ctx.organizacao.id,
-      },
-    });
-    if (!antes) throw new Error("Regra de rateio não encontrada.");
-    if (!antes.ativa) return antes;
+  return transacaoFinanceira(
+    ctx,
+    "financeiro.lancar",
+    async (tx, unidadeId) => {
+      const antes = await tx.regraDeRateio.findFirst({
+        where: {
+          id,
+          unidadeId,
+          organizacaoId: ctx.organizacao.id,
+        },
+      });
+      if (!antes) throw new Error("Regra de rateio não encontrada.");
+      if (!antes.ativa) return antes;
 
-    const depois = await tx.regraDeRateio.update({
-      where: { id },
-      data: { ativa: false },
-    });
-    await auditar(tx, ctx, "RegraDeRateio", id, antes, depois);
-    return depois;
-  });
+      const depois = await tx.regraDeRateio.update({
+        where: { id },
+        data: { ativa: false },
+      });
+      await auditar(tx, ctx, "RegraDeRateio", id, antes, depois);
+      return depois;
+    },
+  );
 }
