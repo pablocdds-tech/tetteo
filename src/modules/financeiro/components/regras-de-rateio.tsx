@@ -88,7 +88,9 @@ export function RegrasDeRateio({
   }
 
   function removerLinha(i: number) {
-    setLinhas((atual) => (atual.length <= 2 ? atual : atual.filter((_, j) => j !== i)));
+    setLinhas((atual) =>
+      atual.length <= 2 ? atual : atual.filter((_, j) => j !== i),
+    );
   }
 
   return (
@@ -164,9 +166,7 @@ export function RegrasDeRateio({
         />
 
         <div className="flex flex-col gap-2">
-          <span className="text-ink-2 text-sm font-semibold">
-            Como dividir
-          </span>
+          <span className="text-ink-2 text-sm font-semibold">Como dividir</span>
           {linhas.map((linha, i) => (
             <div key={i} className="flex items-end gap-2">
               <div className="flex-1">
@@ -239,8 +239,11 @@ export function RegrasDeRateio({
             className={`text-sm font-semibold ${totalExato ? "text-ok" : "text-warn"}`}
             aria-live="polite"
           >
-            Soma: {(pontosTotais / 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%
-            {totalExato ? " ✓" : " — precisa dar 100% exato"}
+            Soma:{" "}
+            {(pontosTotais / 100).toLocaleString("pt-BR", {
+              maximumFractionDigits: 2,
+            })}
+            %{totalExato ? " ✓" : " — precisa dar 100% exato"}
           </div>
         </div>
 

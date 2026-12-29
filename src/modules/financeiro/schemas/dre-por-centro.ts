@@ -138,8 +138,9 @@ export function totaisPorCentro(
     for (const m of expandirPorCentro(l)) {
       porCentro.set(
         m.centroCustoId,
-        Math.round(((porCentro.get(m.centroCustoId) ?? 0) + m.valor) * CENTAVO) /
-          CENTAVO,
+        Math.round(
+          ((porCentro.get(m.centroCustoId) ?? 0) + m.valor) * CENTAVO,
+        ) / CENTAVO,
       );
     }
   }

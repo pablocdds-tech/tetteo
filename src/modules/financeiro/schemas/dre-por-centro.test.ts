@@ -205,7 +205,11 @@ test("lançamento sem centro e sem regra entra no consolidado, some em qualquer 
   // Despesa sem destino identificado: aparece no total da casa, mas
   // não é da cozinha nem do salão. Contar como de algum centro
   // inflaria aquele centro silenciosamente.
-  const lancamento = despesa({ valor: 50, centroCustoId: null, regraRateio: null });
+  const lancamento = despesa({
+    valor: 50,
+    centroCustoId: null,
+    regraRateio: null,
+  });
 
   const consolidado = montarDrePorCentro([lancamento], 0);
   assert.equal(
@@ -241,10 +245,7 @@ test("DRE consolidado é idêntico ao DRE normal — rateio não reescreve o tot
 
   const dre = montarDrePorCentro(lancamentos, 30000);
   assert.equal(dre.receitaBruta, 100000);
-  assert.equal(
-    dre.despesas.find((b) => b.grupo === "OCUPACAO")?.total,
-    11000,
-  );
+  assert.equal(dre.despesas.find((b) => b.grupo === "OCUPACAO")?.total, 11000);
   assert.equal(dre.lucroBruto, 100000 - 30000);
 });
 

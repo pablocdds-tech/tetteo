@@ -7,10 +7,7 @@ import { Prisma } from "@prisma/client";
 
 import { obterContexto } from "@/core/sessao/contexto";
 
-import {
-  desativarRegraDeRateio,
-  salvarRegraDeRateio,
-} from "./services/rateio";
+import { desativarRegraDeRateio, salvarRegraDeRateio } from "./services/rateio";
 
 export type EstadoRateio = { erro?: string; ok?: string };
 
