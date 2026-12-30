@@ -137,3 +137,46 @@ export async function conexaoDaOrganizacao(
     select: CAMPOS,
   });
 }
+
+/** A conexão de que a pessoa é DONA — o Duke dela, em qualquer situação. */
+export async function conexaoDoDono(
+  usuarioId: string,
+): Promise<ConexaoDoDuke | null> {
+  return db.dukeConexaoChatgpt.findFirst({
+    where: { usuarioId },
+    orderBy: { criadoEm: "asc" },
+    select: CAMPOS,
+  });
+}
+
+/**
+ * Grava o modelo que o dono escolheu. Quem confere se o modelo existe na
+ * conta dele é o App (`modules/duke`); aqui fica só a gravação, com auditoria.
+ */
+export async function escolherModelo(d: {
+  conexaoId: string;
+  modelo: string;
+}): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const atual = await tx.dukeConexaoChatgpt.findUnique({
+      where: { id: d.conexaoId },
+      select: { organizacaoId: true, usuarioId: true, modelo: true },
+    });
+    if (!atual) throw new Error("conexão do Duke não encontrada");
+    await tx.dukeConexaoChatgpt.update({
+      where: { id: d.conexaoId },
+      data: { modelo: d.modelo },
+    });
+    await tx.auditoria.create({
+      data: {
+        organizacaoId: atual.organizacaoId,
+        usuarioId: atual.usuarioId,
+        entidade: "DukeConexaoChatgpt",
+        entidadeId: d.conexaoId,
+        acao: "ALTEROU",
+        valoresAntes: { modelo: atual.modelo },
+        valoresDepois: { modelo: d.modelo },
+      },
+    });
+  });
+}

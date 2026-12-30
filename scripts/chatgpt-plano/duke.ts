@@ -5,6 +5,8 @@
  *   npx tsx scripts/chatgpt-plano/duke.ts provar [--modelo <slug>] [--renovar-ja]
  *   npx tsx scripts/chatgpt-plano/duke.ts enviar --email <login no Tetteo>
  *   npx tsx scripts/chatgpt-plano/duke.ts situacao
+ *   npx tsx scripts/chatgpt-plano/duke.ts modelo --email <login no Tetteo> [--modelo <slug>]
+ *   npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login no Tetteo> --pergunta "<texto>" [--unidade <nome>]
  *
  * O retorno do login oficial da OpenAI é em 127.0.0.1, que só alcança o
  * computador com o navegador — por isso o login acontece aqui, e não na VPS.
@@ -40,6 +42,7 @@ import {
 import {
   argumentosDoSsh,
   destinoDoEnvio,
+  type RotaInterna,
 } from "../../src/server/ia/chatgpt-plano/envio";
 import {
   buscarDescoberta,
@@ -476,8 +479,15 @@ async function provar(
 // enviar
 // ---------------------------------------------------------------------------
 
-async function enviar(email: string): Promise<void> {
-  const registro = await credencialCompleta();
+/**
+ * Chama UMA rota interna do Duke no servidor, por `ssh … docker exec`. O corpo
+ * vai pela ENTRADA PADRÃO: nunca em argumento de comando. A saída do servidor
+ * é "<status> <resposta>".
+ */
+async function chamarServidor(
+  rota: RotaInterna,
+  corpo: unknown,
+): Promise<{ status: number; texto: string }> {
   const destino = destinoDoEnvio.safeParse(await ler("destino.json"));
   if (!destino.success) {
     throw new Error(
@@ -485,29 +495,55 @@ async function enviar(email: string): Promise<void> {
     );
   }
 
-  const saida = await new Promise<{ codigo: number; texto: string }>(
-    (resolver, rejeitar) => {
-      const processo = spawn("ssh", argumentosDoSsh(destino.data), {
-        stdio: ["pipe", "pipe", "inherit"],
-      });
-      let texto = "";
-      processo.stdout.setEncoding("utf8");
-      processo.stdout.on("data", (pedaco: string) => {
-        texto += pedaco;
-      });
-      processo.on("error", rejeitar);
-      processo.on("close", (codigo) =>
-        resolver({ codigo: codigo ?? 1, texto }),
-      );
-      // A credencial vai pela entrada padrão. Em nenhum argumento.
-      processo.stdin.end(JSON.stringify({ usuarioEmail: email, registro }));
-    },
-  );
+  const saida = await new Promise<string>((resolver, rejeitar) => {
+    const processo = spawn("ssh", argumentosDoSsh(destino.data, rota), {
+      stdio: ["pipe", "pipe", "inherit"],
+    });
+    let recebido = "";
+    processo.stdout.setEncoding("utf8");
+    processo.stdout.on("data", (pedaco: string) => {
+      recebido += pedaco;
+    });
+    processo.on("error", rejeitar);
+    processo.on("close", () => resolver(recebido.trim()));
+    processo.stdin.end(JSON.stringify(corpo));
+  });
 
-  if (saida.codigo !== 0 || !saida.texto.startsWith("200 ")) {
-    throw new Error(
-      `O servidor não aceitou a credencial: ${saida.texto.trim().slice(0, 300) || "sem resposta"}`,
-    );
+  const espaco = saida.indexOf(" ");
+  const status = Number(espaco < 0 ? saida : saida.slice(0, espaco));
+  return {
+    status: Number.isInteger(status) ? status : 0,
+    texto: espaco < 0 ? "" : saida.slice(espaco + 1),
+  };
+}
+
+function lerJson(texto: string): Record<string, unknown> | null {
+  try {
+    const lido: unknown = JSON.parse(texto);
+    return typeof lido === "object" && lido !== null
+      ? (lido as Record<string, unknown>)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/** O motivo que o servidor deu, ou o começo do que ele respondeu. */
+function motivo(resposta: { status: number; texto: string }): string {
+  const erro = lerJson(resposta.texto)?.erro;
+  if (typeof erro === "string") return erro;
+  return resposta.texto.slice(0, 300) || `sem resposta (${resposta.status})`;
+}
+
+async function enviar(email: string): Promise<void> {
+  const registro = await credencialCompleta();
+  // A credencial vai pela entrada padrão. Em nenhum argumento.
+  const resposta = await chamarServidor("importar", {
+    usuarioEmail: email,
+    registro,
+  });
+  if (resposta.status !== 200) {
+    throw new Error(`O servidor não aceitou a credencial: ${motivo(resposta)}`);
   }
 
   await gravar("credencial.json", {
@@ -522,6 +558,77 @@ async function enviar(email: string): Promise<void> {
   console.log(
     "Credencial entregue ao servidor. Os tokens foram apagados deste computador: daqui em diante só o servidor renova.",
   );
+}
+
+// ---------------------------------------------------------------------------
+// modelo e perguntar — falam com o Duke que já está no servidor
+// ---------------------------------------------------------------------------
+
+async function modelo(
+  email: string,
+  escolhido: string | undefined,
+): Promise<void> {
+  const resposta = await chamarServidor("modelo", {
+    usuarioEmail: email,
+    ...(escolhido ? { modelo: escolhido } : {}),
+  });
+  const corpo = lerJson(resposta.texto);
+
+  const disponiveis = Array.isArray(corpo?.disponiveis)
+    ? (corpo.disponiveis as { slug: string; nome: string }[])
+    : [];
+  if (disponiveis.length > 0) {
+    console.log("Modelos liberados na sua conta:");
+    for (const m of disponiveis) console.log(`  - ${m.nome}  [${m.slug}]`);
+  }
+  if (resposta.status !== 200 || corpo?.ok !== true) {
+    throw new Error(`O servidor não aceitou: ${motivo(resposta)}`);
+  }
+  console.log(
+    typeof corpo.modelo === "string"
+      ? `Modelo do Duke no servidor: ${corpo.modelo}${corpo.mudou === true ? " (gravado agora)" : ""}.`
+      : "O Duke ainda não tem modelo. Escolha um da lista com --modelo <slug>.",
+  );
+}
+
+async function perguntar(
+  email: string,
+  pergunta: string,
+  unidade: string | undefined,
+): Promise<void> {
+  const resposta = await chamarServidor("prova", {
+    usuarioEmail: email,
+    pergunta,
+    ...(unidade ? { unidade } : {}),
+  });
+  const corpo = lerJson(resposta.texto);
+  if (resposta.status !== 200 || corpo?.ok !== true) {
+    throw new Error(`O Duke não respondeu: ${motivo(resposta)}`);
+  }
+
+  console.log(`Duke: ${String(corpo.resposta)}`);
+  console.log("");
+  if (corpo.desfecho !== "resposta") {
+    console.log(
+      `(Aviso fixo do sistema, não resposta do modelo: ${String(corpo.desfecho)}.)`,
+    );
+  }
+  const consumo = corpo.consumo as { entrada: number; saida: number };
+  console.log(
+    `Modelo: ${String(corpo.modelo)} | chamadas ao modelo: ${String(corpo.chamadasAoModelo)} | tempo: ${(Number(corpo.duracaoMs) / 1000).toFixed(1)} s | tokens: ${consumo.entrada} de entrada, ${consumo.saida} de saída`,
+  );
+  const consultas = corpo.consultas as {
+    ferramenta: string;
+    argumentos: string;
+    ok: boolean;
+    caracteres: number;
+    duracaoMs: number;
+  }[];
+  for (const c of consultas) {
+    console.log(
+      `Consulta: ${c.ferramenta} ${c.argumentos} → ${c.ok ? "ok" : "recusada"} (${c.caracteres} caracteres, ${c.duracaoMs} ms)`,
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -599,12 +706,29 @@ const comandos: Record<string, () => Promise<void>> = {
     return enviar(email);
   },
   situacao,
+  modelo: () => {
+    const email = opcao("email");
+    if (!email) {
+      throw new Error("Informe --email com o seu e-mail de login no Tetteo.");
+    }
+    return modelo(email, opcao("modelo"));
+  },
+  perguntar: () => {
+    const email = opcao("email");
+    const pergunta = opcao("pergunta");
+    if (!email || !pergunta) {
+      throw new Error(
+        'Informe --email com o seu login no Tetteo e --pergunta "o que você quer saber".',
+      );
+    }
+    return perguntar(email, pergunta, opcao("unidade"));
+  },
 };
 
 const executar = comando ? comandos[comando] : undefined;
 if (!executar) {
   console.log(
-    "Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao> [--navegador <chrome|edge>] [--modelo <slug>] [--renovar-ja] [--email <login no Tetteo>]",
+    'Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao|modelo|perguntar> [--navegador <chrome|edge>] [--modelo <slug>] [--renovar-ja] [--email <login no Tetteo>] [--pergunta "<texto>"] [--unidade <nome>]',
   );
   process.exitCode = 1;
 } else {

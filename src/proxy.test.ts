@@ -86,9 +86,11 @@ describe("a exceção do assistente privado no proxy", () => {
   });
 });
 
-describe("a exceção da importação do Duke no proxy", () => {
-  test("só a rota exata fica fora do login", () => {
+describe("as exceções das rotas internas do Duke no proxy", () => {
+  test("só as três rotas exatas ficam fora do login", () => {
     assert.equal(exigeLogin("/api/duke/conexao/importar"), false);
+    assert.equal(exigeLogin("/api/duke/conexao/modelo"), false);
+    assert.equal(exigeLogin("/api/duke/prova"), false);
   });
 
   test("vizinhos e o resto do Duke continuam atrás do login", () => {
@@ -97,6 +99,11 @@ describe("a exceção da importação do Duke no proxy", () => {
       "/api/duke/conexao",
       "/api/duke/conexao/importar/x",
       "/api/duke/conexao/importar-outra",
+      "/api/duke/conexao/modelo/x",
+      "/api/duke/conexao/modelos",
+      "/api/duke/prova/x",
+      "/api/duke/provas",
+      "/api/duke/_costura/atender",
       "/api/duke/whatsapp",
       "/duke",
     ])

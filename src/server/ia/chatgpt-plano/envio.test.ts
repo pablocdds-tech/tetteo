@@ -3,10 +3,13 @@ import { describe, it } from "node:test";
 import vm from "node:vm";
 
 import {
+  ROTAS_INTERNAS,
   TRECHO_DE_IMPORTACAO,
   argumentosDoSsh,
   comandoRemoto,
   destinoDoEnvio,
+  trechoRemoto,
+  type RotaInterna,
 } from "./envio";
 
 describe("o trecho que roda dentro do contêiner", () => {
@@ -82,6 +85,53 @@ describe("o destino do envio", () => {
         filtroDoConteiner: "tetteo-app",
       }).slice(0, 3),
       ["-o", "BatchMode=yes", "root@203.0.113.7"],
+    );
+  });
+});
+
+describe("as rotas internas que o comando remoto sabe chamar", () => {
+  it("são as três do Duke, e cada trecho fala só com a sua", () => {
+    assert.deepEqual(ROTAS_INTERNAS, {
+      importar: "/api/duke/conexao/importar",
+      modelo: "/api/duke/conexao/modelo",
+      prova: "/api/duke/prova",
+    });
+    for (const rota of Object.keys(ROTAS_INTERNAS) as RotaInterna[]) {
+      const trecho = trechoRemoto(rota);
+      assert.doesNotThrow(() => new vm.Script(trecho));
+      assert.ok(trecho.includes(`"${ROTAS_INTERNAS[rota]}"`));
+      assert.ok(trecho.includes("http://127.0.0.1:"));
+      assert.ok(trecho.includes("x-duke-importacao"));
+      for (const outra of Object.values(ROTAS_INTERNAS)) {
+        if (outra !== ROTAS_INTERNAS[rota]) {
+          assert.equal(trecho.includes(`"${outra}"`), false);
+        }
+      }
+    }
+    assert.equal(trechoRemoto("importar"), TRECHO_DE_IMPORTACAO);
+  });
+
+  it("o comando e os argumentos do ssh levam o trecho da rota pedida", () => {
+    const destino = {
+      ssh: "root@203.0.113.7",
+      filtroDoConteiner: "tetteo-app",
+    };
+    for (const rota of Object.keys(ROTAS_INTERNAS) as RotaInterna[]) {
+      const comando = comandoRemoto("tetteo-app", rota);
+      const base64 = /Buffer\.from\('([A-Za-z0-9+/=]+)','base64'\)/.exec(
+        comando,
+      );
+      assert.ok(base64);
+      assert.equal(
+        Buffer.from(base64[1], "base64").toString("utf8"),
+        trechoRemoto(rota),
+      );
+      assert.equal(argumentosDoSsh(destino, rota).at(-1), comando);
+    }
+    // Sem dizer a rota, continua sendo a importação.
+    assert.equal(
+      comandoRemoto("tetteo-app"),
+      comandoRemoto("tetteo-app", "importar"),
     );
   });
 });
