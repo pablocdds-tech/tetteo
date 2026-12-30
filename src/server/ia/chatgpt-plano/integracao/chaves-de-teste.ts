@@ -1,7 +1,8 @@
 import { createSign, generateKeyPairSync, type JsonWebKey } from "node:crypto";
 
-import { EMISSOR } from "../constantes";
+import { EMISSOR, ESCOPOS } from "../constantes";
 import type { Jwks } from "../id-token";
+import type { RegistroDeCredencial } from "../registro";
 
 /**
  * CHAVES E ID TOKENS DE TESTE.
@@ -50,4 +51,25 @@ export function assinarIdToken(
     .sign(privateKey)
     .toString("base64url");
   return `${dados}.${assinatura}`;
+}
+
+/** Um registro completo e válido, com um ID token assinado pela chave de teste. */
+export function registroDeTeste(
+  sobre: Partial<RegistroDeCredencial> = {},
+): RegistroDeCredencial {
+  return {
+    email: "dono@exemplo.test",
+    issuer: EMISSOR,
+    subject: "sujeito-de-teste",
+    client_id: "oaiapp_teste",
+    ext_agent_host_id: "urn:uuid:11111111-1111-4111-8111-111111111111",
+    id_token: assinarIdToken(),
+    access_token: `acesso-${"a".repeat(40)}`,
+    refresh_token: `renovacao-${"r".repeat(40)}`,
+    token_type: "Bearer",
+    expires_in: 3600,
+    scopes: [...ESCOPOS],
+    saved_at: new Date().toISOString(),
+    ...sobre,
+  };
 }
