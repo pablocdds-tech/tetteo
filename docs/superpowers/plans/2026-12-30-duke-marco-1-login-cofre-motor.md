@@ -4643,7 +4643,11 @@ after(async () => {
 
 describe("POST /api/duke/conexao/importar", () => {
   test("sem o segredo, ou com o segredo errado: 401 e nada gravado", async () => {
-    for (const cabecalhos of [{}, { "x-duke-importacao": "a".repeat(64) }]) {
+    const tentativas: Record<string, string>[] = [
+      {},
+      { "x-duke-importacao": "a".repeat(64) },
+    ];
+    for (const cabecalhos of tentativas) {
       const r = await receberImportacao(pedido(corpoBom(), cabecalhos), deps);
       assert.equal(r.status, 401);
     }
