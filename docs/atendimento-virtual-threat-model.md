@@ -252,6 +252,19 @@ revistos e controles:
 - **Cadastro duplicado ou forjado.** O telefone vem do servidor, o corpo é estrito e
   a duplicidade é conferida nas duas formas do número sob a trava da unidade.
 
+## Respostas da equipe sem a IA — 29/12/2026
+
+- **A IA falar pela liberação da equipe.** `channelMaySend` depende do autor da saída
+  e é repetida em quatro pontos, inclusive na última porta antes da rede. O autor é
+  gravado pelo servidor; o navegador não o informa.
+- **Envio atrasado ou em massa.** Liberar e pausar descartam a fila pendente; ligar a
+  IA depois não reabre conversas do período em que só a equipe atendeu.
+- **Afrouxar a ativação.** Só deixam de ser exigidos modelo e fatos, que a resposta
+  humana não usa. Conexão, webhook, teste entregue e observado e `crm.gerenciar`
+  permanecem.
+- **Prova de entrega errada.** Aceitar o número sem o nono dígito não troca a prova:
+  ID do provedor, protocolo e janela de horário identificam o mesmo envio.
+
 ## Criticality calibration
 
 - `critical`: leitura irrestrita entre organizações ou execução remota sem autenticação. Não identificadas nesta revisão; seriam impeditivas de publicação.

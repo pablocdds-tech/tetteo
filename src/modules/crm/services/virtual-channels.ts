@@ -101,6 +101,13 @@ const operations = z.discriminatedUnion("action", [
   z
     .object({
       ...common,
+      action: z.literal("teamReplies"),
+      enabled: z.boolean(),
+    })
+    .strict(),
+  z
+    .object({
+      ...common,
       action: z.literal("sendTest"),
       recipient: z.string().regex(/^\+[1-9]\d{7,14}$/),
       confirmedTestNumber: z.literal(true),
@@ -164,6 +171,7 @@ export async function virtualChannels(ctx: ContextoSessao, storeId: string) {
           accountId: row.id,
         },
         test = row.channelTests[0],
+        teamBlockers: string[] = [],
         blockers: string[] = [];
       let credentialPresent = false,
         recipientMasked = "••••";
@@ -181,23 +189,29 @@ export async function virtualChannels(ctx: ContextoSessao, storeId: string) {
         } catch {}
       if (row.mode !== "DEMO") {
         if (!credentialPresent)
-          blockers.push("Cadastre as credenciais privadas desta conta.");
+          teamBlockers.push("Cadastre as credenciais privadas desta conta.");
         if (
           !connection ||
           connection.connectionState !== "VERIFIED" ||
           connection.verifiedRevision !== connection.revision
         )
-          blockers.push("Verifique a conexão da revisão atual.");
+          teamBlockers.push("Verifique a conexão da revisão atual.");
         if (!connection?.webhookSeenAt)
-          blockers.push("Aguardando webhook autenticado desta conta.");
+          teamBlockers.push("Aguardando webhook autenticado desta conta.");
         if (
           !test?.deliveredAt ||
           !test.observedAt ||
           test.revision !== connection?.revision
         )
-          blockers.push(
+          teamBlockers.push(
             "Envie um teste ao seu número, aguarde entrega e confirme a observação.",
           );
+        if (!channelWebhookUrl(row.mode, row.id))
+          teamBlockers.push(
+            "Configure APP_URL com o domínio HTTPS público do sistema.",
+          );
+        // A IA exige tudo o que a equipe exige, mais o modelo e os fatos.
+        blockers.push(...teamBlockers);
         if (!model.enabled)
           blockers.push("Configure, teste e ative o Gemini em Configuração.");
         const facts = await db.$transaction((tx) =>
@@ -207,10 +221,6 @@ export async function virtualChannels(ctx: ContextoSessao, storeId: string) {
           blockers.push(
             "Publique os dados reais e válidos desta conta em Configuração.",
           );
-        if (!channelWebhookUrl(row.mode, row.id))
-          blockers.push(
-            "Configure APP_URL com o domínio HTTPS público do sistema.",
-          );
       }
       return {
         id: row.id,
@@ -218,6 +228,8 @@ export async function virtualChannels(ctx: ContextoSessao, storeId: string) {
         provider: row.mode,
         mode: row.mode,
         active: row.active,
+        teamRepliesEnabled: row.teamRepliesEnabled,
+        teamBlockers,
         revision: connection?.revision ?? 0,
         credentialPresent,
         settings: connection?.settings ?? {},
@@ -271,6 +283,21 @@ async function invalidateAccount(tx: VirtualTx, accountId: string) {
   await tx.avMessageOutbox.updateMany({
     where: { accountId, state: "PENDING" },
     data: { state: "DISCARDED", error: "CHANNEL_CONFIGURATION_CHANGED" },
+  });
+}
+/**
+ * Enquanto a equipe atende sozinha, as conversas ficam esperando um turno da
+ * IA que nunca vem — inclusive as já resolvidas pelo celular. Ligar a IA sem
+ * limpar isso faria ela responder a semanas de mensagens antigas de uma vez.
+ */
+async function forgetAnsweredByTeam(tx: VirtualTx, accountId: string) {
+  await tx.avMessage.updateMany({
+    where: { accountId, direction: "INBOUND", processedAt: null },
+    data: { processedAt: new Date() },
+  });
+  await tx.avConversation.updateMany({
+    where: { accountId, pendingSince: { not: null } },
+    data: { pendingSince: null, processAfter: null },
   });
 }
 async function saveChannel(ctx: ContextoSessao, raw: unknown) {
@@ -375,7 +402,11 @@ async function saveChannel(ctx: ContextoSessao, raw: unknown) {
         await invalidateAccount(tx, id);
         await tx.avChannelAccount.update({
           where: { id },
-          data: { name: data.name, active: false },
+          data: {
+            name: data.name,
+            active: false,
+            teamRepliesEnabled: false,
+          },
         });
       } else
         await tx.avChannelAccount.create({
@@ -484,14 +515,16 @@ export async function changeVirtualChannel(
     };
   if (connection.revision !== data.revision)
     fail("REVISION_CHANGED", "A configuração mudou. Atualize a tela.");
-  if (data.action === "activate") {
+  if (data.action === "activate" || data.action === "teamReplies") {
+    const team = data.action === "teamReplies";
     if (data.enabled) {
       const status = await virtualChannels(ctx, data.storeId),
         account = status.accounts.find((a) => a.id === row.id);
-      if (!account || account.blockers.length)
+      const blockers = team ? account?.teamBlockers : account?.blockers;
+      if (!blockers || blockers.length)
         fail(
           "CHANNEL_NOT_READY",
-          account?.blockers.join(" ") ?? "Canal não está pronto.",
+          blockers?.join(" ") ?? "Canal não está pronto.",
         );
     }
     await db.$transaction(
@@ -502,16 +535,34 @@ export async function changeVirtualChannel(
         });
         if (current.revision !== data.revision)
           fail("REVISION_CHANGED", "A configuração mudou. Atualize a tela.");
+        // Também descarta respostas presas na fila: elas foram escritas para
+        // outro momento da conversa e não podem sair atrasadas.
         await invalidateAccount(tx, row.id);
+        const before = await tx.avChannelAccount.findUniqueOrThrow({
+          where: { id: row.id },
+          select: { teamRepliesEnabled: true },
+        });
+        const teamStops = team && !data.enabled,
+          aiStarts = !team && data.enabled;
+        if (before.teamRepliesEnabled && (teamStops || aiStarts))
+          await forgetAnsweredByTeam(tx, row.id);
         await tx.avChannelAccount.update({
           where: { id: row.id },
-          data: { active: data.enabled },
+          data: team
+            ? { teamRepliesEnabled: data.enabled }
+            : { active: data.enabled },
         });
-        await virtualAudit(tx, scope, ctx.usuario.id, "CHANNEL_ACTIVATION", {
-          accountId: row.id,
-          enabled: data.enabled,
-          revision: data.revision,
-        });
+        await virtualAudit(
+          tx,
+          scope,
+          ctx.usuario.id,
+          team ? "CHANNEL_TEAM_REPLIES" : "CHANNEL_ACTIVATION",
+          {
+            accountId: row.id,
+            enabled: data.enabled,
+            revision: data.revision,
+          },
+        );
       },
       { timeout: 20000 },
     );

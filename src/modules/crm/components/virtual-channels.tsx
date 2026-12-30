@@ -39,6 +39,7 @@ type ChannelAction =
   | "createInstance"
   | "webhook"
   | "activate"
+  | "teamReplies"
   | "sendTest"
   | "ackTest"
   | "reconcileTest";
@@ -719,15 +720,19 @@ function ChannelManager({
             ? extra.enabled
               ? "Atendimento automático ativado após a validação do servidor."
               : "Atendimento automático pausado."
-            : action === "sendTest"
-              ? "Teste solicitado. Aguarde a confirmação de entrega do provedor."
-              : action === "ackTest"
-                ? "Recebimento observado e registrado."
-                : action === "webhook"
-                  ? "Recebimento de mensagens configurado. Aguarde uma entrada autêntica."
-                  : action === "createInstance"
-                    ? "Instância criada. Gere o QR Code para conectar o número."
-                    : "Status atualizado pelo provedor.",
+            : action === "teamReplies"
+              ? extra.enabled
+                ? "Respostas da equipe liberadas. A IA continua como estava."
+                : "Respostas da equipe pausadas. Responda pelo celular."
+              : action === "sendTest"
+                ? "Teste solicitado. Aguarde a confirmação de entrega do provedor."
+                : action === "ackTest"
+                  ? "Recebimento observado e registrado."
+                  : action === "webhook"
+                    ? "Recebimento de mensagens configurado. Aguarde uma entrada autêntica."
+                    : action === "createInstance"
+                      ? "Instância criada. Gere o QR Code para conectar o número."
+                      : "Status atualizado pelo provedor.",
         );
       }
     } catch (failure) {
@@ -862,7 +867,7 @@ function ChannelManager({
                     {connecting
                       ? "Preparando a conexão. Aguarde o QR Code aparecer aqui."
                       : numberConnected
-                        ? "A conexão foi verificada pelo provedor. Confira o teste de entrega antes de ativar a IA."
+                        ? "A conexão foi verificada pelo provedor. O teste de entrega abaixo libera as respostas da equipe."
                         : provider === "EVOLUTION"
                           ? "Clique em Gerar QR Code. O código aparecerá aqui para você ler pelo celular."
                           : "A consulta usa as credenciais salvas. Esta opção não usa QR Code."}
@@ -904,7 +909,15 @@ function ChannelManager({
               </span>
             </li>
             <li>
-              <strong>Ativar atendimento</strong>
+              <strong>Respostas da equipe</strong>
+              <span>
+                {account.active || account.teamRepliesEnabled
+                  ? "Liberadas"
+                  : "Bloqueadas"}
+              </span>
+            </li>
+            <li>
+              <strong>Atendimento automático</strong>
               <span>{account.active ? "IA ativa" : "IA pausada"}</span>
             </li>
           </ol>
@@ -1231,7 +1244,16 @@ function ChannelManager({
               </p>
             </div>
           </details>
-          <details className={styles.disclosure}>
+          <details
+            className={styles.disclosure}
+            open={
+              numberConnected &&
+              !(
+                account.latestTest?.observedAt &&
+                account.latestTest.state === "DELIVERED"
+              )
+            }
+          >
             <summary>
               Testar entrega e confirmar recebimento
               <span className={styles.summaryState}>
@@ -1370,6 +1392,43 @@ function ChannelManager({
           </details>
           <section className={styles.activation}>
             <div>
+              <h2>Respostas da equipe</h2>
+              <p>
+                {account.teamRepliesEnabled
+                  ? "A equipe responde os clientes por Severina → Atendimentos."
+                  : account.active
+                    ? "Com a IA ativa, a equipe já pode responder ao assumir uma conversa."
+                    : "Libere para a equipe responder os clientes pelo Tetteo. Não precisa do Gemini, e a IA continua pausada."}
+              </p>
+              {!account.teamRepliesEnabled &&
+                account.teamBlockers.length > 0 && (
+                  <ul className={common.checklist}>
+                    {account.teamBlockers.map((blocker) => (
+                      <li key={blocker}>{blocker}</li>
+                    ))}
+                  </ul>
+                )}
+            </div>
+            <button
+              className={account.teamRepliesEnabled ? "btn" : "btn btn-primary"}
+              disabled={
+                blocked ||
+                (!account.teamRepliesEnabled &&
+                  (edited || account.teamBlockers.length > 0))
+              }
+              onClick={() =>
+                void act("teamReplies", {
+                  enabled: !account.teamRepliesEnabled,
+                })
+              }
+            >
+              {account.teamRepliesEnabled
+                ? "Pausar respostas da equipe"
+                : "Liberar respostas da equipe"}
+            </button>
+          </section>
+          <section className={styles.activation}>
+            <div>
               <h2>Atendimento automático</h2>
               <p>
                 {account.active
@@ -1398,7 +1457,7 @@ function ChannelManager({
               </p>
             </div>
             <button
-              className={account.active ? "btn" : "btn btn-primary"}
+              className="btn"
               disabled={blocked || (!account.active && !canActivate)}
               onClick={() => void act("activate", { enabled: !account.active })}
             >

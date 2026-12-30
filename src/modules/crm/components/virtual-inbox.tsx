@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { api } from "../client/api";
 import { useAuth } from "../client/context";
 import { useVirtualAccount } from "../client/virtual-channel-context";
@@ -477,6 +478,12 @@ function VirtualInboxForAccount({
     ? loadedPage.olderCursor
     : (currentDetail?.olderCursor ?? null);
   const conversation = currentDetail?.conversation;
+  // Com a IA desligada no número não há de quem assumir: a pessoa responde
+  // direto. Com ela ligada, responder sem assumir disputaria a conversa.
+  const canSend = Boolean(account?.active || account?.teamRepliesEnabled);
+  const needsTakeover = Boolean(account?.active && conversation?.agentEnabled);
+  const composerClosed =
+    !canSend || needsTakeover || busy || conversation?.status === "RESOLVED";
   const lastMessageId = currentDetail?.messages.at(-1)?.id;
   const activeEscalations =
     currentDetail?.escalations.filter((task) => task.status !== "RESOLVED") ??
@@ -751,7 +758,9 @@ function VirtualInboxForAccount({
           <strong>{account.name}.</strong>{" "}
           {account.active
             ? "Conversas deste WhatsApp."
-            : "A IA está pausada. Você pode acompanhar as mensagens e consultar o histórico sem ativá-la."}
+            : account.teamRepliesEnabled
+              ? "A equipe responde por aqui. A IA está pausada."
+              : "A IA está pausada. Você pode acompanhar as mensagens e consultar o histórico sem ativá-la."}
         </p>
       )}
       {!escalations && account?.provider === "EVOLUTION" && (
@@ -1129,34 +1138,43 @@ function VirtualInboxForAccount({
                             value={reply}
                             onChange={(event) => setReply(event.target.value)}
                             placeholder={
-                              conversation?.agentEnabled
-                                ? "Assuma o atendimento para responder."
-                                : conversation?.demo
-                                  ? "Escreva uma resposta de demonstração…"
-                                  : "Escreva uma resposta para o WhatsApp…"
+                              !canSend
+                                ? "Responda pelo celular por enquanto."
+                                : conversation?.status === "RESOLVED"
+                                  ? "Reabra a conversa para responder."
+                                  : needsTakeover
+                                    ? "Assuma o atendimento para responder."
+                                    : conversation?.demo
+                                      ? "Escreva uma resposta de demonstração…"
+                                      : "Escreva uma resposta para o WhatsApp…"
                             }
-                            disabled={
-                              conversation?.agentEnabled ||
-                              busy ||
-                              conversation?.status === "RESOLVED"
-                            }
+                            disabled={composerClosed}
                             maxLength={4000}
                           />
                         </label>
                         <div className={styles.actions}>
                           <button
                             className="btn btn-primary"
-                            disabled={
-                              busy ||
-                              !reply.trim() ||
-                              conversation?.agentEnabled ||
-                              conversation?.status === "RESOLVED"
-                            }
+                            disabled={composerClosed || !reply.trim()}
                           >
                             Enviar resposta
                           </button>
                           <small>
-                            O histórico mostra o estado de cada envio.
+                            {canSend ? (
+                              "O histórico mostra o estado de cada envio."
+                            ) : user.role === "MANAGER" ? (
+                              <>
+                                Este WhatsApp ainda não envia pelo Tetteo.{" "}
+                                <Link
+                                  className={styles.textLink}
+                                  href="/assistente/conectar"
+                                >
+                                  Liberar respostas da equipe
+                                </Link>
+                              </>
+                            ) : (
+                              "Este WhatsApp ainda não envia pelo Tetteo. Um gestor libera em Conectar WhatsApp."
+                            )}
                           </small>
                         </div>
                       </form>

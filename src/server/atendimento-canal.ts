@@ -21,6 +21,16 @@ export interface AtendimentoChannelAdapter {
   }): Promise<ChannelSendResult>;
   consultStatus(correlationId: string): Promise<ChannelSendResult>;
 }
+/**
+ * QUEM PODE FALAR POR ESTA CONTA.
+ *
+ * `active` liga a IA, e com ela todo envio. `teamRepliesEnabled` libera só o
+ * que uma pessoa escreveu: a loja atende pelo Tetteo sem contratar modelo.
+ */
+export const channelMaySend = (
+  account: { active: boolean; teamRepliesEnabled: boolean },
+  author: string,
+) => account.active || (account.teamRepliesEnabled && author === "HUMAN");
 export const isDemoRecipient = (value: string) =>
   /^demo:[a-z0-9_-]{1,80}$/.test(value);
 /** O adaptador informa o país; números internacionais nunca recebem +55 à força. */

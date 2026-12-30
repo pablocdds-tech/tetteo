@@ -19,7 +19,9 @@ export type VirtualChannelAccount = {
   name: string;
   provider: VirtualChannelProvider;
   mode: VirtualChannelProvider;
+  /** A IA. As respostas escritas por pessoas dependem do campo seguinte. */
   active: boolean;
+  teamRepliesEnabled: boolean;
   revision: number;
   credentialPresent: boolean;
   settings: {
@@ -42,6 +44,7 @@ export type VirtualChannelAccount = {
     error: string | null;
     createdAt: string;
   };
+  teamBlockers: string[];
   blockers: string[];
 };
 export type VirtualChannelsResult = {
@@ -66,8 +69,14 @@ const AccountContext = createContext<AccountContextValue | null>(null);
 
 const modeOf = (account: VirtualChannelAccount): AccountMode =>
   account.provider === "DEMO" ? "DEMO" : "REAL";
+// O número que a loja usa para responder abre primeiro; um antigo, ainda
+// marcado como verificado, não pode tomar o lugar dele.
 function preferredAccount(accounts: VirtualChannelAccount[]) {
   return (
+    accounts.find(
+      (item) =>
+        item.provider !== "DEMO" && (item.active || item.teamRepliesEnabled),
+    ) ??
     accounts.find(
       (item) => item.provider !== "DEMO" && item.connectionState === "VERIFIED",
     ) ??

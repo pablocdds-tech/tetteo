@@ -6,7 +6,9 @@ model AvChannelAccount {
   store Unidade @relation(fields: [organizationId, storeId], references: [organizacaoId, id], onDelete: Restrict)
   name String
   mode String @default("DEMO")
+  // Liga a IA. As respostas da equipe têm chave própria logo abaixo.
   active Boolean @default(true)
+  teamRepliesEnabled Boolean @default(false)
   timezone String @default("America/Sao_Paulo")
   debounceMs Int @default(1500)
   maxWaitMs Int @default(8000)

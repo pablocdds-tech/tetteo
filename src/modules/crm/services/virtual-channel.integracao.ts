@@ -22,6 +22,7 @@ import { changeVirtualPolicy, virtualPolicy } from "./virtual-policy";
 import { virtualQuality } from "./virtual-quality";
 import { bindVirtualCustomer } from "./virtual-identity";
 import {
+  actOnVirtualConversation,
   processVirtualQueue,
   receiveVirtualInbound,
   deliverVirtualOutbox,
@@ -626,6 +627,263 @@ test("entrega autenticada exige conta/remetente/revisão; observação humana e 
     else process.env.APP_URL = prior;
   }
 });
+
+/** Número conectado, com teste entregue e observado — sem Gemini nem fatos. */
+async function testedAccount(f: Fixture) {
+  const account = await f.save("EVOLUTION");
+  await verified(f, account);
+  const conversationId = (await f.inbound(account)).conversationId!;
+  await f.op(account, {
+    action: "sendTest",
+    recipient: phone,
+    confirmedTestNumber: true,
+    requestId: randomUUID(),
+  });
+  const row = await db.avChannelTest.findFirstOrThrow({
+    where: { accountId: account.id },
+  });
+  await recordChannelDelivery(await liveChannelConfiguration(account.id), {
+    externalId: randomUUID(),
+    providerId: row.providerId!,
+    recipient: phone,
+    correlationId: `test:${row.id}`,
+    state: "DELIVERED",
+  });
+  await assert.rejects(
+    f.op(account, { action: "teamReplies", enabled: true }),
+    /confirme a observação/,
+  );
+  await f.op(account, {
+    action: "ackTest",
+    testId: row.id,
+    confirmedObserved: true,
+  });
+  return { account, conversationId };
+}
+async function withAppUrl(run: () => Promise<void>) {
+  const prior = process.env.APP_URL;
+  process.env.APP_URL = "https://fixture.example.invalid";
+  try {
+    await run();
+  } finally {
+    if (prior === undefined) delete process.env.APP_URL;
+    else process.env.APP_URL = prior;
+  }
+}
+async function reply(f: Fixture, conversationId: string, text: string) {
+  const { version } = await db.avConversation.findUniqueOrThrow({
+    where: { id: conversationId },
+  });
+  return actOnVirtualConversation(
+    f.context,
+    conversationId,
+    {
+      storeId: f.unit.id,
+      action: "reply",
+      version,
+      requestId: randomUUID(),
+      text,
+    },
+    f.management,
+  );
+}
+
+test("equipe responde sem Gemini nem fatos, depois do teste observado, e a IA continua parada", async () =>
+  withAppUrl(async () => {
+    const f = await fixture();
+    const { account, conversationId } = await testedAccount(f);
+    const sentByTest = f.sends();
+
+    // Antes de liberar: recusa clara, e nada fica na fila à espera.
+    await assert.rejects(
+      reply(f, conversationId, "Resposta antes da hora"),
+      /ainda não envia respostas pelo Tetteo/,
+    );
+    assert.equal(
+      await db.avMessageOutbox.count({ where: { conversationId } }),
+      0,
+    );
+
+    const status = await virtualChannels(f.context, f.unit.id);
+    const listed = status.accounts.find((a) => a.id === account.id)!;
+    assert.deepEqual(listed.teamBlockers, []);
+    assert.equal(listed.blockers.length, 2);
+    await assert.rejects(
+      f.op(account, { action: "activate", enabled: true }),
+      /Gemini/,
+    );
+
+    await f.op(account, { action: "teamReplies", enabled: true });
+    const enabled = await db.avChannelAccount.findUniqueOrThrow({
+      where: { id: account.id },
+    });
+    assert.equal(enabled.teamRepliesEnabled, true);
+    assert.equal(enabled.active, false);
+
+    await reply(f, conversationId, "Oi! Já saiu para entrega.");
+    assert.equal(f.sends(), sentByTest + 1);
+    const sent = await db.avMessageOutbox.findFirstOrThrow({
+      where: { conversationId },
+    });
+    assert.equal(sent.author, "HUMAN");
+    assert.equal(sent.state, "ACCEPTED");
+
+    // Outra conversa espera um turno da IA, que não pode acontecer.
+    const other = (
+      await f.inbound(account, {
+        senderKey: "+12025550199",
+        trustedPhone: "+12025550199",
+      })
+    ).conversationId!;
+    await db.avConversation.update({
+      where: { id: other },
+      data: { processAfter: new Date(Date.now() - 1000) },
+    });
+    let called = false;
+    await processVirtualQueue(
+      async () => {
+        called = true;
+        return { text: "fixture", tokens: 0, costMicros: 0 };
+      },
+      5,
+      f.management,
+    );
+    assert.equal(called, false);
+    assert.equal(f.sends(), sentByTest + 1);
+  }));
+
+test("mensagem da IA não sai pela liberação da equipe; pausar a equipe volta a recusar", async () =>
+  withAppUrl(async () => {
+    const f = await fixture();
+    const { account, conversationId } = await testedAccount(f);
+    await f.op(account, { action: "teamReplies", enabled: true });
+    const before = f.sends();
+    const { version } = await db.avConversation.findUniqueOrThrow({
+      where: { id: conversationId },
+    });
+    const automatic = await db.avMessageOutbox.create({
+      data: {
+        ...scopeOf(f, account.id),
+        conversationId,
+        requestId: randomUUID(),
+        version,
+        author: "AGENT",
+        text: "Resposta automática indevida",
+      },
+    });
+    await deliverVirtualOutbox(20, f.management);
+    assert.equal(f.sends(), before);
+    assert.equal(
+      (
+        await db.avMessageOutbox.findUniqueOrThrow({
+          where: { id: automatic.id },
+        })
+      ).state,
+      "PENDING",
+    );
+    await f.op(account, { action: "teamReplies", enabled: false });
+    // A pausa descarta o que estava parado, em vez de guardar para depois.
+    assert.equal(
+      (
+        await db.avMessageOutbox.findUniqueOrThrow({
+          where: { id: automatic.id },
+        })
+      ).state,
+      "DISCARDED",
+    );
+    await assert.rejects(
+      reply(f, conversationId, "Depois da pausa"),
+      /ainda não envia respostas pelo Tetteo/,
+    );
+  }));
+
+test("liberar não dispara resposta antiga; ligar a IA depois não responde ao que a equipe já atendeu", async () =>
+  withAppUrl(async () => {
+    const f = await fixture();
+    const { account, conversationId } = await testedAccount(f);
+    const before = f.sends();
+    const { version } = await db.avConversation.findUniqueOrThrow({
+      where: { id: conversationId },
+    });
+    // Como ficavam as respostas escritas antes desta mudança.
+    const stuck = await db.avMessageOutbox.create({
+      data: {
+        ...scopeOf(f, account.id),
+        conversationId,
+        requestId: randomUUID(),
+        version,
+        author: "HUMAN",
+        actorId: f.actor.id,
+        text: "Resposta de dias atrás",
+      },
+    });
+    await f.op(account, { action: "teamReplies", enabled: true });
+    await deliverVirtualOutbox(20, f.management);
+    assert.equal(f.sends(), before);
+    assert.equal(
+      (await db.avMessageOutbox.findUniqueOrThrow({ where: { id: stuck.id } }))
+        .state,
+      "DISCARDED",
+    );
+
+    await model(f);
+    await facts(f, account.id);
+    await f.op(account, { action: "activate", enabled: true });
+    await db.avConversation.updateMany({
+      where: { accountId: account.id, pendingSince: { not: null } },
+      data: { processAfter: new Date(Date.now() - 1000) },
+    });
+    const turns: string[] = [];
+    const run = () =>
+      processVirtualQueue(
+        async (input) => {
+          turns.push(input.conversationId);
+          return { text: "fixture", tokens: 0, costMicros: 0 };
+        },
+        5,
+        f.management,
+      );
+    await run();
+    assert.deepEqual(turns, []);
+    // Mensagem nova, depois de ligada, volta a ser da IA.
+    await f.inbound(account, { text: "Mensagem nova" });
+    await db.avConversation.update({
+      where: { id: conversationId },
+      data: { processAfter: new Date(Date.now() - 1000) },
+    });
+    await run();
+    assert.deepEqual(turns, [conversationId]);
+  }));
+
+test("liberar respostas exige gestor da unidade e cai quando a credencial muda", async () =>
+  withAppUrl(async () => {
+    const f = await fixture();
+    const { account } = await testedAccount(f);
+    await assert.rejects(
+      changeVirtualChannel(
+        { ...f.context, permissoes: new Set(["crm.ver", "crm.editar"]) },
+        {
+          storeId: f.unit.id,
+          accountId: account.id,
+          revision: account.revision,
+          action: "teamReplies",
+          enabled: true,
+        },
+        f.management,
+      ),
+      /Sem acesso/,
+    );
+    await f.op(account, { action: "teamReplies", enabled: true });
+    const changed = await f.save("EVOLUTION", {
+      accountId: account.id,
+      ...(account.settings as object),
+    });
+    assert.equal(changed.teamRepliesEnabled, false);
+    await assert.rejects(
+      f.op(changed, { action: "teamReplies", enabled: true }),
+      /Verifique|teste/,
+    );
+  }));
 
 test("entrada real exige atestado do provedor; conta inativa retém mensagem sem executar ou enviar", async () => {
   const f = await fixture(),

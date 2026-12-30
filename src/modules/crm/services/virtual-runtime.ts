@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { pode, type ContextoSessao } from "@/core/sessao/nucleo";
 import {
+  channelMaySend,
   demoChannel,
   isDemoRecipient,
   maskVirtualSecrets,
@@ -928,7 +929,7 @@ function virtualOutboxIsStale(
     status: string;
     agentEnabled: boolean;
     optedOut: boolean;
-    account: { active: boolean };
+    account: { active: boolean; teamRepliesEnabled: boolean };
   },
 ) {
   const escalationReply =
@@ -938,7 +939,7 @@ function virtualOutboxIsStale(
       (c) => c.action === "escalar_para_humano",
     );
   return (
-    !conversation.account.active ||
+    !channelMaySend(conversation.account, out.author) ||
     out.version !== conversation.version ||
     (out.author === "AGENT" &&
       ((!conversation.agentEnabled && !escalationReply) ||
@@ -958,9 +959,15 @@ export async function deliverVirtualOutbox(
         {
           state: "PENDING",
           attempts: { lt: 4 },
+          OR: [
+            { conversation: { account: { active: true } } },
+            {
+              author: "HUMAN",
+              conversation: { account: { teamRepliesEnabled: true } },
+            },
+          ],
           conversation: {
             account: {
-              active: true,
               OR: [
                 { mode: "DEMO" },
                 {
@@ -1917,6 +1924,17 @@ export async function actOnVirtualConversation(
           "TEXT_REQUIRED",
           "Digite uma mensagem para responder.",
           400,
+        );
+      // Sem isto a resposta ficaria "Na fila" de um número que não envia, e
+      // quem atende acharia que o cliente recebeu.
+      const account = await tx.avChannelAccount.findUniqueOrThrow({
+        where: { id: conversation.accountId },
+        select: { active: true, teamRepliesEnabled: true },
+      });
+      if (!channelMaySend(account, "HUMAN"))
+        throw new CrmError(
+          "REPLIES_DISABLED",
+          "Este WhatsApp ainda não envia respostas pelo Tetteo. Responda pelo celular ou peça a um gestor para liberar as respostas da equipe em Conectar WhatsApp.",
         );
       await tx.avMessageOutbox.create({
         data: {

@@ -96,11 +96,13 @@ export default function VirtualOverview() {
                 <span key={account.id}>
                   {account.name}
                   <span
-                    className={`${common.badge} ${account.active ? common.success : common.warning}`}
+                    className={`${common.badge} ${account.active || account.teamRepliesEnabled ? common.success : common.warning}`}
                   >
                     {account.active
                       ? "Atendimento ativo"
-                      : "Configuração pendente"}
+                      : account.teamRepliesEnabled
+                        ? "Equipe respondendo"
+                        : "Configuração pendente"}
                   </span>
                 </span>
               ))}

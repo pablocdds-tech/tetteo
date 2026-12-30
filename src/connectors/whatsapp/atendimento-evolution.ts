@@ -4,6 +4,7 @@ import type {
   LiveChannelConfig,
 } from "@/server/atendimento-provedor";
 import { createHash } from "node:crypto";
+import { variantesTelefoneBrasil } from "@/lib/telefone";
 import type { ChannelSendResult } from "@/server/atendimento-canal";
 import { channelHttp, record, string } from "./atendimento-http";
 import { readEvolutionHistoryPage } from "./atendimento-evolution-historico";
@@ -55,45 +56,62 @@ export function evolutionAttendance(
           )
         )
           return { found: null, error: "RECONCILIATION_CONTEXT_REQUIRED" };
-        const result = record(
-          await api("chat/findMessages", {
-            where: {
-              key: {
-                fromMe: true,
-                remoteJid: `${context.recipient.slice(1)}@s.whatsapp.net`,
-                ...(context.providerId ? { id: context.providerId } : {}),
+        // O WhatsApp guarda celulares brasileiros antigos sem o nono dígito,
+        // mesmo quando o envio foi pedido com ele. É a mesma linha: o ID do
+        // provedor, o horário e o protocolo continuam obrigatórios.
+        const exact = context.recipient.slice(1);
+        const forms = [
+          exact,
+          ...variantesTelefoneBrasil(context.recipient).filter(
+            (form) => form !== exact,
+          ),
+        ];
+        let found: Record<string, unknown>[] = [];
+        for (const form of forms) {
+          const remoteJid = `${form}@s.whatsapp.net`;
+          const result = record(
+            await api("chat/findMessages", {
+              where: {
+                key: {
+                  fromMe: true,
+                  remoteJid,
+                  ...(context.providerId ? { id: context.providerId } : {}),
+                },
+                messageTimestamp: {
+                  gte: new Date(context.sentAt.getTime() - 60000).toISOString(),
+                  lte: new Date(
+                    context.sentAt.getTime() + 600000,
+                  ).toISOString(),
+                },
               },
-              messageTimestamp: {
-                gte: new Date(context.sentAt.getTime() - 60000).toISOString(),
-                lte: new Date(context.sentAt.getTime() + 600000).toISOString(),
-              },
-            },
-            page: 1,
-            offset: 50,
-          }),
-        );
-        const records = record(result.messages).records;
-        if (!Array.isArray(records) || records.length > 50)
-          return { found: null, error: "RECEIPT_NOT_FOUND" };
-        const found = records.map(record).filter((item) => {
-          const key = record(item.key),
-            message = record(item.message),
-            timestamp = Number(item.messageTimestamp) * 1000,
-            providerId = string(key.id);
-          return (
-            Number.isFinite(timestamp) &&
-            timestamp >= context.sentAt.getTime() - 60000 &&
-            timestamp <= context.sentAt.getTime() + 600000 &&
-            key.fromMe === true &&
-            key.remoteJid === `${context.recipient.slice(1)}@s.whatsapp.net` &&
-            /^[^\s\x00-\x1f\x7f]{1,200}$/.test(providerId) &&
-            (!context.providerId || providerId === context.providerId) &&
-            (
-              string(message.conversation) ||
-              string(record(message.extendedTextMessage).text)
-            ).endsWith(`Protocolo: SV-${correlationId}`)
+              page: 1,
+              offset: 50,
+            }),
           );
-        });
+          const records = record(result.messages).records;
+          if (!Array.isArray(records) || records.length > 50)
+            return { found: null, error: "RECEIPT_NOT_FOUND" };
+          found = records.map(record).filter((item) => {
+            const key = record(item.key),
+              message = record(item.message),
+              timestamp = Number(item.messageTimestamp) * 1000,
+              providerId = string(key.id);
+            return (
+              Number.isFinite(timestamp) &&
+              timestamp >= context.sentAt.getTime() - 60000 &&
+              timestamp <= context.sentAt.getTime() + 600000 &&
+              key.fromMe === true &&
+              key.remoteJid === remoteJid &&
+              /^[^\s\x00-\x1f\x7f]{1,200}$/.test(providerId) &&
+              (!context.providerId || providerId === context.providerId) &&
+              (
+                string(message.conversation) ||
+                string(record(message.extendedTextMessage).text)
+              ).endsWith(`Protocolo: SV-${correlationId}`)
+            );
+          });
+          if (found.length) break;
+        }
         return found.length === 1
           ? {
               found: {

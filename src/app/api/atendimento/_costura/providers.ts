@@ -1,5 +1,6 @@
 import { db } from "@/server/db";
 import {
+  channelMaySend,
   demoChannel,
   type ChannelSendResult,
 } from "@/server/atendimento-canal";
@@ -133,7 +134,7 @@ export const channelFor: VirtualChannelFactory = async (accountId) => {
       include: { connection: true },
     });
     if (
-      !current?.active ||
+      !current ||
       current.connection?.revision !== config.revision ||
       current.connection?.verifiedRevision !== config.revision ||
       current.connection?.connectionState !== "VERIFIED"
@@ -149,6 +150,8 @@ export const channelFor: VirtualChannelFactory = async (accountId) => {
     });
     if (!outgoing)
       return { state: "FAILED", error: "OUTBOX_CORRELATION_REQUIRED" };
+    if (!channelMaySend(current, outgoing.author))
+      return { state: "FAILED", error: "CHANNEL_NOT_ACTIVE" };
     if (outgoing.author !== "HUMAN") {
       const model = await privateVirtualModelConfiguration(config);
       if (!model.enabled || !model.configured)

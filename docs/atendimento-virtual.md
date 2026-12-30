@@ -226,7 +226,32 @@ Os dois adaptadores estão implementados. Credenciais e testes reais permanecem 
 4. Faça a configuração específica abaixo. Verifique a conexão da revisão atual.
 5. Envie o teste **somente para um número de teste que você controla**, marcado explicitamente no formulário. A mensagem é fixa, tem ID durável e limite de três testes/hora/conta. Na Meta, envie primeiro “oi” do telefone de teste para o número comercial para abrir a janela de 24 horas.
 6. Aguarde callback autenticado de **entrega** e confirme no painel que observou a mensagem. Aceitação HTTP isolada não habilita a ativação. Em timeout, **Consultar teste** reconcilia a mesma tentativa, sem reenviar.
-7. Ative a conta. O servidor exige revisão verificada, webhook autenticado, entrega + observação, Gemini ativo e fatos aprovados vigentes. Use **Pausar canal** para suspender sem apagar histórico; uma conversa pode continuar pausada individualmente.
+7. Para a equipe atender, clique em **Liberar respostas da equipe**. O servidor exige revisão verificada, webhook autenticado e entrega + observação; não exige Gemini nem fatos. Veja [Respostas da equipe](#respostas-da-equipe-sem-a-ia).
+8. Para a IA atender, ative também o **Atendimento automático**. Além do anterior, ele exige Gemini ativo e fatos aprovados vigentes. Pausar a IA não apaga histórico; uma conversa pode continuar pausada individualmente.
+
+### Respostas da equipe sem a IA
+
+A conta tem duas chaves independentes: `active` liga a IA, e `teamRepliesEnabled`
+libera só o que uma pessoa escreveu. Com a segunda ligada e a primeira não, nenhum
+turno do modelo é executado e uma saída de autor `AGENT` não passa: a regra é
+conferida na seleção da fila, antes de reservar o envio, antes de autorizar a rede
+e no adaptador da rota.
+
+- Sem nenhuma das duas, a API recusa a resposta com `REPLIES_DISABLED` e a tela
+  manda responder pelo celular. Antes, o texto ficava "Na fila" sem sair.
+- Liberar, pausar ou trocar credenciais descarta o que estava pendente. Uma
+  resposta escrita em outro momento não sai atrasada.
+- Trocar credenciais desliga as duas chaves e exige novo teste.
+- Pausar a equipe ou ligar a IA depois de um período com a equipe marca as
+  mensagens recebidas como já vistas. A IA começa pelas próximas, sem responder de
+  uma vez a conversas que a loja resolveu pelo celular.
+- Com a IA desligada no número, a pessoa responde direto, sem **Assumir
+  atendimento**. Só `crm.gerenciar` libera ou pausa; responder exige `crm.editar`.
+
+O WhatsApp guarda celulares brasileiros antigos sem o nono dígito, mesmo quando o
+teste é pedido com ele. A consulta de entrega aceita as duas formas do **mesmo**
+número e continua exigindo ID do provedor, horário e protocolo. Migração aditiva:
+`20261229234000_av_respostas_da_equipe`.
 
 ### Evolution
 

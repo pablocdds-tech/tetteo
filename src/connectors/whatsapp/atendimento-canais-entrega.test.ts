@@ -86,6 +86,36 @@ test("consulta Evolution prova entrega por todos os updates do outgoing correlac
   );
 });
 
+test("destinatário com nono dígito encontra o envio que o WhatsApp guardou sem ele, e só ele", async (t) => {
+  const typed = "+5584990000001";
+  const stored = "558490000001@s.whatsapp.net";
+  const asked: string[] = [];
+  let answer = row([{ status: "DELIVERY_ACK", remoteJid: "999999@lid" }]);
+  answer = { ...answer, key: { ...answer.key, remoteJid: stored } };
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string | URL | Request, init?: RequestInit) => {
+      const { remoteJid } = JSON.parse(String(init?.body)).where.key;
+      asked.push(remoteJid);
+      return response(remoteJid === stored ? [answer] : []);
+    },
+  );
+  const adapter = evolutionAttendance(config, async () => ({
+    ...context,
+    recipient: typed,
+  }));
+  const proof = await adapter.consultDelivery!(correlationId);
+  assert.equal(proof?.state, "DELIVERED");
+  // O teste foi pedido para o número digitado: o recibo volta para ele.
+  assert.equal(proof?.recipient, typed);
+  assert.deepEqual(asked, ["5584990000001@s.whatsapp.net", stored]);
+
+  // Outra mensagem do mesmo telefone não serve de prova.
+  answer = { ...answer, key: { ...answer.key, id: "outro-envio" } };
+  assert.equal(await adapter.consultDelivery!(correlationId), null);
+});
+
 test("recibos consultados são monotônicos na ordem desordenada e status desconhecido não prova entrega", async (t) => {
   const cases = [
     { updates: ["READ", "ERROR", "SERVER_ACK", "DELIVERY_ACK"], state: "READ" },

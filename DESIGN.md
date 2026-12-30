@@ -1,5 +1,16 @@
 # Design do Tetteo
 
+## Respostas da equipe — 29/12/2026
+
+Conectar WhatsApp separa duas decisões que pareciam uma: a equipe responder e a IA
+responder. "Respostas da equipe" vem antes e leva o botão principal; o atendimento
+automático fica abaixo, com botão secundário. O que falta aparece aberto, sem
+clique, e o teste de entrega já vem expandido enquanto estiver pendente.
+
+Quando o número ainda não envia, o campo de resposta fica bloqueado e diz para usar
+o celular, com o link para liberar se a pessoa for gestora. Nunca aceitar um texto
+que não vai sair.
+
 ## Cadastro ao lado da conversa — 29/12/2026
 
 A coluna direita do atendimento responde primeiro ao que quem atende pergunta:
