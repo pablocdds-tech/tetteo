@@ -1,3 +1,4 @@
+import { normalizarEntrega } from "./normalizar-entrega";
 import { z } from "zod";
 import type { AreaEntrega, EntregaEntrada } from "../entrega-types";
 import { ErroPdv } from "./erro";
@@ -32,14 +33,7 @@ export const UFS_ENTREGA = [
   "TO",
 ] as const;
 export const LIMITE_CADASTROS_ENTREGA = 200;
-export function normalizarEntrega(texto: string) {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLocaleLowerCase("pt-BR")
-    .trim()
-    .replace(/\s+/g, " ");
-}
+export { normalizarEntrega };
 const texto = (min: number, max: number) => z.string().trim().min(min).max(max);
 const uf = z.string().trim().toUpperCase().pipe(z.enum(UFS_ENTREGA));
 export const esquemaTelefoneEntrega = texto(0, 25)

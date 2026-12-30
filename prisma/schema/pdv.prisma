@@ -217,3 +217,70 @@ model PdvEntregador {
   @@index([organizacaoId, unidadeId, ativo])
   @@map("pdv_entregador")
 }
+
+/// O cardápio próprio da unidade, aberto ao cliente sem login. Uma única
+/// unidade publicada por instalação (índice parcial na migração): o endereço
+/// público é um só.
+model PdvLojaOnline {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  publicada Boolean @default(false)
+  /// Nome, contato, horários, modalidades, formas, destaques e categorias.
+  conteudo Json
+  pausadaAte DateTime?
+  /// Chaves "produto:<id>" e "opcao:<nome>" fora de venda agora.
+  emFalta Json @default("[]")
+  versao Int @default(1)
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@unique([organizacaoId, unidadeId])
+  @@map("pdv_loja_online")
+}
+
+/// Foto e descrição para o cliente. A chave por NOME do sabor faz a mesma foto
+/// servir aos três tamanhos de pizza.
+model PdvVitrine {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  chave String
+  descricao String @default("")
+  arquivoId String?
+  atualizadoEm DateTime @updatedAt
+  @@unique([organizacaoId, unidadeId, chave])
+  @@index([arquivoId])
+  @@map("pdv_vitrine")
+}
+
+/// Pedido feito pelo cliente, antes de a equipe aceitar. Só o aceite cria a
+/// venda, com caixa aberto, operador e baixa de estoque.
+model PdvPedidoOnline {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  /// SHA-256 do código que está no link de acompanhamento.
+  codigoHash String @unique
+  payloadHash String
+  status String @default("NOVO")
+  nome String
+  telefone String
+  modalidade String
+  entrega Json?
+  pagamento String
+  trocoParaCentavos Int?
+  observacao String @default("")
+  itens Json
+  subtotalCentavos Int
+  freteCentavos Int @default(0)
+  totalCentavos Int
+  vendaId String? @unique
+  motivoRecusa String?
+  decididoEm DateTime?
+  decididoPorId String?
+  decididoPor String?
+  criadoEm DateTime @default(now())
+  @@index([organizacaoId, unidadeId, status, criadoEm], map: "pdv_pedido_online_fila_idx")
+  @@index([organizacaoId, unidadeId, telefone, status], map: "pdv_pedido_online_telefone_idx")
+  @@map("pdv_pedido_online")
+}

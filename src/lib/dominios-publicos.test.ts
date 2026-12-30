@@ -2,8 +2,11 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
   ambienteDaRequisicao,
+  configurarCardapio,
   configurarDominios,
   destinoEntreAmbientes,
+  destinoNoCardapio,
+  ehCardapio,
   redirecionamentoAutenticacao,
   urlDaRequisicaoPublica,
 } from "./dominios-publicos";
@@ -320,5 +323,70 @@ describe("domínios integrados", () => {
       ),
       config.principal,
     );
+  });
+});
+
+describe("endereço público do cardápio", () => {
+  const cardapio = configurarCardapio("https://cardapio.example.com", config)!;
+  const codigo = "a".repeat(43);
+  const ir = (caminho: string, metodo = "GET") =>
+    destinoNoCardapio(caminho, metodo);
+  test("sem endereço configurado, nada muda", () => {
+    assert.equal(configurarCardapio(undefined, config), null);
+    assert.equal(ehCardapio(host("cardapio.example.com"), null), false);
+  });
+  test("não pode repetir um endereço do sistema nem usar http público", () => {
+    assert.throws(() => configurarCardapio("https://app.example.com", config));
+    assert.throws(() => configurarCardapio("https://pdv.example.com", config));
+    assert.throws(() =>
+      configurarCardapio("http://cardapio.example.com", null),
+    );
+    assert.ok(configurarCardapio("http://cardapio.localhost:3000", null));
+    assert.throws(
+      () => configurarCardapio("https://menu.example.com", config),
+      /cardapio\./,
+    );
+  });
+  test("reconhece só o próprio host, sem encaminhamento adulterado", () => {
+    assert.equal(ehCardapio(host("cardapio.example.com"), cardapio), true);
+    assert.equal(
+      ehCardapio(host("cardapio.example.com", "evil.example"), cardapio),
+      false,
+    );
+    assert.equal(ehCardapio(host("app.example.com"), cardapio), false);
+  });
+  test("abre exatamente cardápio, acompanhamento, fotos e as duas APIs", () => {
+    assert.deepEqual(ir("/"), { interno: "/pedir" });
+    assert.deepEqual(ir(`/pedido/${codigo}`), {
+      interno: `/pedir/pedido/${codigo}`,
+    });
+    assert.deepEqual(ir("/foto/cmabcdefghij0123456789abc"), {
+      interno: "/pedir/foto/cmabcdefghij0123456789abc",
+    });
+    assert.deepEqual(ir("/api/pedido", "POST"), {
+      interno: "/pedir/api/pedido",
+    });
+    assert.deepEqual(ir(`/api/pedido/${codigo}`), {
+      interno: `/pedir/api/pedido/${codigo}`,
+    });
+    assert.deepEqual(ir("/_next/static/chunks/a.js"), { passar: true });
+  });
+  test("todo o resto não existe nesse endereço", () => {
+    for (const [caminho, metodo] of [
+      ["/login"],
+      ["/pdv"],
+      ["/pedir"],
+      ["/pedir/api/pedido", "POST"],
+      ["/api/auth/session"],
+      ["/api/whatsapp/webhook", "POST"],
+      ["/api/arquivos/abc"],
+      ["/pedido/curto"],
+      ["/foto/../../segredo"],
+      ["/", "POST"],
+      ["/api/pedido"],
+      ["/_next/static/a.js", "POST"],
+      [`/api/pedido/${codigo}`, "DELETE"],
+    ])
+      assert.deepEqual(ir(caminho, metodo), { status: 404 }, caminho);
   });
 });

@@ -93,6 +93,17 @@ export async function listarAreasEntrega(
   });
   return areas.map(comoArea);
 }
+/** Áreas ativas para o cardápio público, que não tem sessão para conferir. */
+export async function listarAreasDaUnidade(
+  { organizacaoId, unidadeId }: EscopoPdv,
+  tx: Transacao = db,
+): Promise<AreaEntrega[]> {
+  const areas = await tx.pdvAreaEntrega.findMany({
+    where: { organizacaoId, unidadeId, ativa: true },
+    orderBy: { nome: "asc" },
+  });
+  return areas.map(comoArea);
+}
 export async function salvarAreaEntrega(
   ctx: ContextoSessao,
   entrada: unknown,

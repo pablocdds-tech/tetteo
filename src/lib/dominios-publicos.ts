@@ -162,3 +162,57 @@ export function redirecionamentoAutenticacao(
   }
   return base;
 }
+
+/**
+ * O ENDEREÇO DO CARDÁPIO — o único aberto a quem não tem conta.
+ *
+ * Não herda nada dos outros dois: o que não está na lista abaixo não existe
+ * ali, inclusive o login e as rotas de máquina.
+ */
+export function configurarCardapio(
+  url: string | undefined,
+  c: DominiosPublicos | null,
+  principal?: string,
+): string | null {
+  if (!url?.trim()) return null;
+  const cardapio = origem(url);
+  if (!new URL(cardapio).host.startsWith("cardapio."))
+    throw new Error("O domínio do cardápio precisa começar com cardapio.");
+  const outros = [c?.principal, c?.operacional, principal]
+    .filter((v): v is string => !!v)
+    .map((v) => new URL(v).host);
+  if (outros.includes(new URL(cardapio).host))
+    throw new Error("O cardápio precisa de um domínio só dele.");
+  return cardapio;
+}
+export function ehCardapio(h: Pick<Headers, "get">, cardapio: string | null) {
+  if (!cardapio) return false;
+  const host = h.get("host")?.toLowerCase();
+  const encaminhado = h.get("x-forwarded-host")?.toLowerCase();
+  return (
+    host === new URL(cardapio).host && (!encaminhado || encaminhado === host)
+  );
+}
+/** O mesmo critério do filtro em `src/proxy.ts`. */
+export const ehHostDeCardapio = (h: Pick<Headers, "get">) =>
+  /^cardapio\./i.test(h.get("host") ?? "");
+const LEITURA_DO_CARDAPIO = [
+  /^\/$/,
+  /^\/pedido\/[A-Za-z0-9_-]{43}$/,
+  /^\/foto\/[a-z0-9]{20,40}$/,
+  /^\/api\/pedido\/[A-Za-z0-9_-]{43}$/,
+];
+export function destinoNoCardapio(
+  caminho: string,
+  metodo: string,
+): { interno?: string; passar?: true; status?: 404 } {
+  const leitura = metodo === "GET" || metodo === "HEAD";
+  if (leitura && caminho.startsWith("/_next/static/")) return { passar: true };
+  if (
+    leitura
+      ? LEITURA_DO_CARDAPIO.some((r) => r.test(caminho))
+      : metodo === "POST" && caminho === "/api/pedido"
+  )
+    return { interno: `/pedir${caminho === "/" ? "" : caminho}` };
+  return { status: 404 };
+}

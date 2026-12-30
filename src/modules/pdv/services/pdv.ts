@@ -1,5 +1,6 @@
 import { converterAgendamento } from "../schemas/agendamento";
 import { createHash } from "node:crypto";
+import type { z } from "zod";
 import { ErroPdv } from "../schemas/erro";
 import { Prisma } from "@prisma/client";
 import { pode, type ContextoSessao } from "@/core/sessao/nucleo";
@@ -35,7 +36,7 @@ type Escopo = { organizacaoId: string; unidadeId: string };
 const json = (valor: unknown) =>
   JSON.parse(JSON.stringify(valor)) as Prisma.InputJsonValue;
 
-async function travarUnidade(tx: Transacao, escopo: Escopo) {
+export async function travarUnidade(tx: Transacao, escopo: Escopo) {
   // Uma mesma trava serializa abertura, venda, fechamento, sangria e cancelamento.
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`pdv:${escopo.organizacaoId}:${escopo.unidadeId}`},0))`;
 }
@@ -388,319 +389,320 @@ export async function finalizarVenda(ctx: ContextoSessao, entrada: unknown) {
     throw new SemPermissao("conceder descontos");
   if (dados.clienteId && !pode(ctx, "crm.ver"))
     throw new SemPermissao("consultar clientes do CRM");
+  return db.$transaction(
+    (tx) => registrarVendaNaTransacao(tx, ctx, escopo, dados),
+    { timeout: 20_000 },
+  );
+}
+/**
+ * A venda inteira dentro de uma transação já aberta. Quem chama confere as
+ * permissões e valida a entrada antes; o aceite do cardápio online usa isto
+ * para gravar a venda e a decisão juntas, ou nenhuma das duas.
+ */
+export async function registrarVendaNaTransacao(
+  tx: Transacao,
+  ctx: ContextoSessao,
+  escopo: Escopo,
+  dados: z.output<typeof esquemaFinalizar>,
+): Promise<string> {
   const payloadHash = createHash("sha256")
     .update(JSON.stringify(dados))
     .digest("hex");
-  return db.$transaction(
-    async (tx) => {
-      await travarUnidade(tx, escopo);
-      const anterior = await tx.pdvVenda.findUnique({
-        where: {
-          organizacaoId_unidadeId_chave: { ...escopo, chave: dados.chave },
-        },
-      });
-      if (anterior) {
-        if (dados.carrinhoId && anterior.usuarioId !== ctx.usuario.id)
-          throw new ErroPdv(
-            "Carrinho indisponível para este operador e unidade.",
-          );
-        if (anterior.payloadHash !== payloadHash)
-          throw new ErroPdv(
-            "Esta tentativa pertence a outro carrinho. Atualize a tela.",
-          );
-        return anterior.id;
-      }
-      if (dados.modalidade === "ENTREGA" && !dados.entrega)
-        throw new ErroPdv(
-          "Informe o endereço, o frete e o prazo da entrega antes de concluir.",
-        );
-      if (dados.modalidade !== "ENTREGA" && dados.entrega)
-        throw new ErroPdv(
-          "Dados de entrega só podem acompanhar pedidos da modalidade entrega.",
-        );
-      const agoraAgendamento = new Date();
-      const agendamento = dados.agendamento
-        ? converterAgendamento(dados.agendamento, agoraAgendamento)
-        : null;
-      const statusInicial =
-        agendamento && agendamento.iniciarPreparoEm > agoraAgendamento
-          ? "AGENDADO"
-          : "COZINHA";
-      const entrega = dados.entrega
-        ? await prepararEntrega(tx, ctx, escopo, dados.entrega, new Date())
-        : null;
-      if (entrega && agendamento)
-        entrega.previstoEm = agendamento.agendadoPara.toISOString();
-      const freteCentavos = entrega?.freteCentavos ?? 0;
-      const carrinho = dados.carrinhoId
-        ? await tx.pdvCarrinho.findFirst({
-            where: {
-              ...escopo,
-              id: dados.carrinhoId,
-              usuarioId: ctx.usuario.id,
-            },
-          })
-        : null;
-      if (dados.carrinhoId) {
-        if (!carrinho)
-          throw new ErroPdv(
-            "Carrinho indisponível para este operador e unidade.",
-          );
-        if (carrinho.status !== "ATIVO")
-          throw new ErroPdv(
-            "Este carrinho já foi concluído ou descartado. Atualize a lista.",
-          );
-        if (carrinho.versao !== dados.versaoCarrinho)
-          throw new ErroPdv(
-            "Este carrinho mudou em outra aba. Retome a versão atual antes de concluir.",
-          );
-      }
-      const caixa = await caixaAberto(tx, escopo, dados.caixaId);
-      const produtos = await catalogo(tx, escopo.organizacaoId);
-      const pedidoCalculado = calcularPedido(
-        produtos,
-        dados.itens,
-        dados.descontoCentavos,
-        dados.taxaCentavos + freteCentavos,
+  await travarUnidade(tx, escopo);
+  const anterior = await tx.pdvVenda.findUnique({
+    where: {
+      organizacaoId_unidadeId_chave: { ...escopo, chave: dados.chave },
+    },
+  });
+  if (anterior) {
+    if (dados.carrinhoId && anterior.usuarioId !== ctx.usuario.id)
+      throw new ErroPdv("Carrinho indisponível para este operador e unidade.");
+    if (anterior.payloadHash !== payloadHash)
+      throw new ErroPdv(
+        "Esta tentativa pertence a outro carrinho. Atualize a tela.",
       );
-      const resumo = {
-        ...pedidoCalculado,
-        ...(dados.pagamentoPendente === true
-          ? { trocoCentavos: 0 }
-          : conferirPagamentos(
-              pedidoCalculado.totalCentavos,
-              dados.pagamentos,
-            )),
-      };
-      const cliente = dados.clienteId
-        ? await tx.crmContact.findFirst({
-            where: {
-              id: dados.clienteId,
-              storeId: escopo.unidadeId,
-              active: true,
-              mergedIntoId: null,
-            },
-            select: { id: true, name: true },
-          })
-        : null;
-      if (dados.clienteId && !cliente)
-        throw new ErroPdv("Cliente indisponível nesta unidade.");
-      if (
-        !(await tx.localEstoque.findFirst({
-          where: {
-            id: caixa.localEstoqueId,
-            unidadeId: escopo.unidadeId,
-            ativo: true,
-          },
-        }))
-      )
-        throw new ErroPdv("O local de estoque do caixa não está ativo.");
-      const [fichas, insumos] = await Promise.all([
-        tx.fichaTecnica.findMany({
-          where: {
-            organizacaoId: escopo.organizacaoId,
-            ativo: true,
-            excluidoEm: null,
-          },
-          include: { itens: true },
-        }),
-        tx.insumo.findMany({
-          where: {
-            organizacaoId: escopo.organizacaoId,
-            ativo: true,
-            excluidoEm: null,
-          },
-        }),
-      ]);
-      const receitas = fichas.map((f) => ({
-        id: f.id,
-        nome: f.nome,
-        rendimento: Number(f.rendimento),
-        unidadeRendimento: f.unidadeRendimento,
-        itens: f.itens.map((i) => ({
-          insumoId: i.insumoId,
-          subFichaId: i.subFichaId,
-          quantidade: Number(i.quantidade),
-          unidade: i.unidade,
-          perdaPercentual: Number(i.perdaPercentual),
-        })),
-      }));
-      const ingredientes = insumos.map((i) => ({
-        id: i.id,
-        nome: i.nome,
-        unidadeMedida: i.unidadeMedida,
-        custoUnitario: i.custoMedio.toString(),
-      }));
-      const entradas = dados.itens.flatMap((item) => {
-        const produto = produtos.find((p) => p.id === item.produtoId)!;
-        const configuradas = produto.grupos.flatMap((g) => {
-          const opcoes = g.opcoes.filter((o) => item.opcoes.includes(o.id));
-          return opcoes
-            .filter((o) => o.fichaId)
-            .map((o) => ({
-              fichaId: o.fichaId!,
-              quantidade:
-                item.quantidade / (g.calculo === "MEDIA" ? opcoes.length : 1),
-            }));
-        });
-        // Decisão do dono (30/12/2026): produto sem ficha técnica preenchida
-        // vende sem baixar estoque. O catálogo e a preparação avisam quais são.
-        return [
-          { fichaId: item.produtoId, quantidade: item.quantidade },
-          ...configuradas,
-        ];
-      });
-      const consumo = calcularConsumo(entradas, receitas, ingredientes);
-      const venda = await tx.pdvVenda.create({
-        data: {
+    return anterior.id;
+  }
+  if (dados.modalidade === "ENTREGA" && !dados.entrega)
+    throw new ErroPdv(
+      "Informe o endereço, o frete e o prazo da entrega antes de concluir.",
+    );
+  if (dados.modalidade !== "ENTREGA" && dados.entrega)
+    throw new ErroPdv(
+      "Dados de entrega só podem acompanhar pedidos da modalidade entrega.",
+    );
+  const agoraAgendamento = new Date();
+  const agendamento = dados.agendamento
+    ? converterAgendamento(dados.agendamento, agoraAgendamento)
+    : null;
+  const statusInicial =
+    agendamento && agendamento.iniciarPreparoEm > agoraAgendamento
+      ? "AGENDADO"
+      : "COZINHA";
+  const entrega = dados.entrega
+    ? await prepararEntrega(tx, ctx, escopo, dados.entrega, new Date())
+    : null;
+  if (entrega && agendamento)
+    entrega.previstoEm = agendamento.agendadoPara.toISOString();
+  const freteCentavos = entrega?.freteCentavos ?? 0;
+  const carrinho = dados.carrinhoId
+    ? await tx.pdvCarrinho.findFirst({
+        where: {
           ...escopo,
-          caixaId: caixa.id,
-          chave: dados.chave,
-          payloadHash,
+          id: dados.carrinhoId,
+          usuarioId: ctx.usuario.id,
+        },
+      })
+    : null;
+  if (dados.carrinhoId) {
+    if (!carrinho)
+      throw new ErroPdv("Carrinho indisponível para este operador e unidade.");
+    if (carrinho.status !== "ATIVO")
+      throw new ErroPdv(
+        "Este carrinho já foi concluído ou descartado. Atualize a lista.",
+      );
+    if (carrinho.versao !== dados.versaoCarrinho)
+      throw new ErroPdv(
+        "Este carrinho mudou em outra aba. Retome a versão atual antes de concluir.",
+      );
+  }
+  const caixa = await caixaAberto(tx, escopo, dados.caixaId);
+  const produtos = await catalogo(tx, escopo.organizacaoId);
+  const pedidoCalculado = calcularPedido(
+    produtos,
+    dados.itens,
+    dados.descontoCentavos,
+    dados.taxaCentavos + freteCentavos,
+  );
+  const resumo = {
+    ...pedidoCalculado,
+    ...(dados.pagamentoPendente === true
+      ? { trocoCentavos: 0 }
+      : conferirPagamentos(pedidoCalculado.totalCentavos, dados.pagamentos)),
+  };
+  const cliente = dados.clienteId
+    ? await tx.crmContact.findFirst({
+        where: {
+          id: dados.clienteId,
+          storeId: escopo.unidadeId,
+          active: true,
+          mergedIntoId: null,
+        },
+        select: { id: true, name: true },
+      })
+    : null;
+  if (dados.clienteId && !cliente)
+    throw new ErroPdv("Cliente indisponível nesta unidade.");
+  if (
+    !(await tx.localEstoque.findFirst({
+      where: {
+        id: caixa.localEstoqueId,
+        unidadeId: escopo.unidadeId,
+        ativo: true,
+      },
+    }))
+  )
+    throw new ErroPdv("O local de estoque do caixa não está ativo.");
+  const [fichas, insumos] = await Promise.all([
+    tx.fichaTecnica.findMany({
+      where: {
+        organizacaoId: escopo.organizacaoId,
+        ativo: true,
+        excluidoEm: null,
+      },
+      include: { itens: true },
+    }),
+    tx.insumo.findMany({
+      where: {
+        organizacaoId: escopo.organizacaoId,
+        ativo: true,
+        excluidoEm: null,
+      },
+    }),
+  ]);
+  const receitas = fichas.map((f) => ({
+    id: f.id,
+    nome: f.nome,
+    rendimento: Number(f.rendimento),
+    unidadeRendimento: f.unidadeRendimento,
+    itens: f.itens.map((i) => ({
+      insumoId: i.insumoId,
+      subFichaId: i.subFichaId,
+      quantidade: Number(i.quantidade),
+      unidade: i.unidade,
+      perdaPercentual: Number(i.perdaPercentual),
+    })),
+  }));
+  const ingredientes = insumos.map((i) => ({
+    id: i.id,
+    nome: i.nome,
+    unidadeMedida: i.unidadeMedida,
+    custoUnitario: i.custoMedio.toString(),
+  }));
+  const entradas = dados.itens.flatMap((item) => {
+    const produto = produtos.find((p) => p.id === item.produtoId)!;
+    const configuradas = produto.grupos.flatMap((g) => {
+      const opcoes = g.opcoes.filter((o) => item.opcoes.includes(o.id));
+      return opcoes
+        .filter((o) => o.fichaId)
+        .map((o) => ({
+          fichaId: o.fichaId!,
+          quantidade:
+            item.quantidade / (g.calculo === "MEDIA" ? opcoes.length : 1),
+        }));
+    });
+    // Decisão do dono (30/12/2026): produto sem ficha técnica preenchida
+    // vende sem baixar estoque. O catálogo e a preparação avisam quais são.
+    return [
+      { fichaId: item.produtoId, quantidade: item.quantidade },
+      ...configuradas,
+    ];
+  });
+  const consumo = calcularConsumo(entradas, receitas, ingredientes);
+  const venda = await tx.pdvVenda.create({
+    data: {
+      ...escopo,
+      caixaId: caixa.id,
+      chave: dados.chave,
+      payloadHash,
+      usuarioId: ctx.usuario.id,
+      operador: ctx.usuario.nome,
+      status: dados.pagamentoPendente === true ? "PENDENTE" : "CONCLUIDA",
+      ...(dados.pagamentoPendente === true
+        ? {}
+        : {
+            caixaRecebimentoId: caixa.id,
+            recebidoEm: new Date(),
+            recebidoPorId: ctx.usuario.id,
+            recebidoPorNome: ctx.usuario.nome,
+            recebimentoChave: dados.chave,
+            recebimentoHash: payloadHash,
+          }),
+      clienteId: cliente?.id,
+      cliente: cliente?.name,
+      modalidade: dados.modalidade,
+      observacao: dados.observacao,
+      subtotalCentavos: resumo.subtotalCentavos,
+      descontoCentavos: dados.descontoCentavos,
+      taxaCentavos: dados.taxaCentavos,
+      freteCentavos,
+      ...(entrega ? { entrega: json(entrega) } : {}),
+      totalCentavos: resumo.totalCentavos,
+      trocoCentavos: resumo.trocoCentavos,
+      itens: json(resumo.itens),
+      pagamentos: json(dados.pagamentos),
+      consumo: json(consumo),
+    },
+  });
+  if (venda.status === "CONCLUIDA")
+    await publicarFatoFinanceiroPdv(
+      tx,
+      escopo,
+      venda.id,
+      "pdv.recebimento_registrado",
+      ctx.usuario.id,
+    );
+  // O número é apenas visual; autorização e rotas continuam usando id aleatório.
+  // A trava da unidade já adquirida serializa a sequência junto da venda.
+  const ultimoPedido = await tx.pdvPedido.aggregate({
+    where: escopo,
+    _max: { numero: true },
+  });
+  const pedido = await tx.pdvPedido.create({
+    data: {
+      ...escopo,
+      vendaId: venda.id,
+      numero: (ultimoPedido._max.numero ?? 0) + 1,
+      criadoEm: venda.criadaEm,
+      status: statusInicial,
+      ...(agendamento ?? {}),
+      preparoIniciadoEm: statusInicial === "COZINHA" ? agoraAgendamento : null,
+      eventos: {
+        create: {
+          de: null,
+          para: statusInicial,
+          versao: 1,
           usuarioId: ctx.usuario.id,
           operador: ctx.usuario.nome,
-          status: dados.pagamentoPendente === true ? "PENDENTE" : "CONCLUIDA",
-          ...(dados.pagamentoPendente === true
-            ? {}
-            : {
-                caixaRecebimentoId: caixa.id,
-                recebidoEm: new Date(),
-                recebidoPorId: ctx.usuario.id,
-                recebidoPorNome: ctx.usuario.nome,
-                recebimentoChave: dados.chave,
-                recebimentoHash: payloadHash,
-              }),
-          clienteId: cliente?.id,
-          cliente: cliente?.name,
-          modalidade: dados.modalidade,
-          observacao: dados.observacao,
-          subtotalCentavos: resumo.subtotalCentavos,
-          descontoCentavos: dados.descontoCentavos,
-          taxaCentavos: dados.taxaCentavos,
-          freteCentavos,
-          ...(entrega ? { entrega: json(entrega) } : {}),
-          totalCentavos: resumo.totalCentavos,
-          trocoCentavos: resumo.trocoCentavos,
-          itens: json(resumo.itens),
-          pagamentos: json(dados.pagamentos),
-          consumo: json(consumo),
         },
-      });
-      if (venda.status === "CONCLUIDA")
-        await publicarFatoFinanceiroPdv(
-          tx,
-          escopo,
-          venda.id,
-          "pdv.recebimento_registrado",
-          ctx.usuario.id,
-        );
-      // O número é apenas visual; autorização e rotas continuam usando id aleatório.
-      // A trava da unidade já adquirida serializa a sequência junto da venda.
-      const ultimoPedido = await tx.pdvPedido.aggregate({
-        where: escopo,
-        _max: { numero: true },
-      });
-      const pedido = await tx.pdvPedido.create({
-        data: {
-          ...escopo,
-          vendaId: venda.id,
-          numero: (ultimoPedido._max.numero ?? 0) + 1,
-          criadoEm: venda.criadaEm,
-          status: statusInicial,
-          ...(agendamento ?? {}),
-          preparoIniciadoEm:
-            statusInicial === "COZINHA" ? agoraAgendamento : null,
-          eventos: {
-            create: {
-              de: null,
-              para: statusInicial,
-              versao: 1,
-              usuarioId: ctx.usuario.id,
-              operador: ctx.usuario.nome,
-            },
-          },
-        },
-      });
-      await auditar(tx, ctx, escopo, "PdvPedido", pedido.id, "CRIOU", null, {
-        vendaId: venda.id,
-        numero: pedido.numero,
-        status: statusInicial,
-        versao: 1,
-        ...(agendamento
-          ? {
-              agendadoPara: agendamento.agendadoPara.toISOString(),
-              iniciarPreparoEm: agendamento.iniciarPreparoEm.toISOString(),
-              antecedenciaMinutos: agendamento.antecedenciaMinutos,
-            }
-          : {}),
-      });
-      if (carrinho) {
-        await tx.pdvCarrinho.update({
-          where: { id: carrinho.id },
-          data: {
-            status: "CONCLUIDO",
-            concluidoEm: new Date(),
-            vendaId: venda.id,
-            versao: { increment: 1 },
-          },
-        });
-        await auditar(
-          tx,
-          ctx,
-          escopo,
-          "PdvCarrinho",
-          carrinho.id,
-          "ALTEROU",
-          { status: carrinho.status, versao: carrinho.versao },
-          {
-            status: "CONCLUIDO",
-            versao: carrinho.versao + 1,
-            vendaId: venda.id,
-          },
-        );
-      }
-      // Ordem estável reduz deadlocks com outras rotinas que atualizam as posições.
-      for (const c of [...consumo].sort((a, b) =>
-        a.insumoId.localeCompare(b.insumoId),
-      )) {
-        const alteradas = await tx.posicaoEstoque.updateMany({
-          where: {
-            unidadeId: escopo.unidadeId,
-            localId: caixa.localEstoqueId,
-            insumoId: c.insumoId,
-            quantidade: { gte: new Prisma.Decimal(c.quantidade) },
-          },
-          data: { quantidade: { decrement: new Prisma.Decimal(c.quantidade) } },
-        });
-        if (alteradas.count !== 1)
-          throw new ErroPdv(
-            `Estoque insuficiente de ${c.nome} no local do caixa.`,
-          );
-        await tx.movimentoEstoque.create({
-          data: {
-            unidadeId: escopo.unidadeId,
-            localId: caixa.localEstoqueId,
-            insumoId: c.insumoId,
-            tipo: "VENDA",
-            quantidade: c.quantidade,
-            custoUnitario: c.custoUnitario,
-            motivo: `PDV ${venda.id}`,
-            registradoPorId: ctx.usuario.id,
-          },
-        });
-      }
-      await auditar(tx, ctx, escopo, "PdvVenda", venda.id, "CRIOU", null, {
-        totalCentavos: venda.totalCentavos,
-        status: venda.status,
-        versaoFinanceira: venda.versaoFinanceira,
-        caixaRecebimentoId: venda.caixaRecebimentoId,
-        caixaId: caixa.id,
-        itens: resumo.itens,
-      });
-      return venda.id;
+      },
     },
-    { timeout: 20_000 },
-  );
+  });
+  await auditar(tx, ctx, escopo, "PdvPedido", pedido.id, "CRIOU", null, {
+    vendaId: venda.id,
+    numero: pedido.numero,
+    status: statusInicial,
+    versao: 1,
+    ...(agendamento
+      ? {
+          agendadoPara: agendamento.agendadoPara.toISOString(),
+          iniciarPreparoEm: agendamento.iniciarPreparoEm.toISOString(),
+          antecedenciaMinutos: agendamento.antecedenciaMinutos,
+        }
+      : {}),
+  });
+  if (carrinho) {
+    await tx.pdvCarrinho.update({
+      where: { id: carrinho.id },
+      data: {
+        status: "CONCLUIDO",
+        concluidoEm: new Date(),
+        vendaId: venda.id,
+        versao: { increment: 1 },
+      },
+    });
+    await auditar(
+      tx,
+      ctx,
+      escopo,
+      "PdvCarrinho",
+      carrinho.id,
+      "ALTEROU",
+      { status: carrinho.status, versao: carrinho.versao },
+      {
+        status: "CONCLUIDO",
+        versao: carrinho.versao + 1,
+        vendaId: venda.id,
+      },
+    );
+  }
+  // Ordem estável reduz deadlocks com outras rotinas que atualizam as posições.
+  for (const c of [...consumo].sort((a, b) =>
+    a.insumoId.localeCompare(b.insumoId),
+  )) {
+    const alteradas = await tx.posicaoEstoque.updateMany({
+      where: {
+        unidadeId: escopo.unidadeId,
+        localId: caixa.localEstoqueId,
+        insumoId: c.insumoId,
+        quantidade: { gte: new Prisma.Decimal(c.quantidade) },
+      },
+      data: { quantidade: { decrement: new Prisma.Decimal(c.quantidade) } },
+    });
+    if (alteradas.count !== 1)
+      throw new ErroPdv(`Estoque insuficiente de ${c.nome} no local do caixa.`);
+    await tx.movimentoEstoque.create({
+      data: {
+        unidadeId: escopo.unidadeId,
+        localId: caixa.localEstoqueId,
+        insumoId: c.insumoId,
+        tipo: "VENDA",
+        quantidade: c.quantidade,
+        custoUnitario: c.custoUnitario,
+        motivo: `PDV ${venda.id}`,
+        registradoPorId: ctx.usuario.id,
+      },
+    });
+  }
+  await auditar(tx, ctx, escopo, "PdvVenda", venda.id, "CRIOU", null, {
+    totalCentavos: venda.totalCentavos,
+    status: venda.status,
+    versaoFinanceira: venda.versaoFinanceira,
+    caixaRecebimentoId: venda.caixaRecebimentoId,
+    caixaId: caixa.id,
+    itens: resumo.itens,
+  });
+  return venda.id;
 }
 export async function cancelarVenda(ctx: ContextoSessao, entrada: unknown) {
   const escopo = await exigirEscopo(ctx, "pdv.cancelar");

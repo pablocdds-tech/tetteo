@@ -7,8 +7,12 @@ import {
 } from "next/server";
 import {
   ambienteDaRequisicao,
+  configurarCardapio,
   configurarDominios,
   destinoEntreAmbientes,
+  destinoNoCardapio,
+  ehCardapio,
+  ehHostDeCardapio,
   urlDaRequisicaoPublica,
 } from "@/lib/dominios-publicos";
 
@@ -18,7 +22,8 @@ import { authConfigBase } from "@/core/auth/config-base";
  * Roda antes de qualquer página, no servidor.
  *
  * Nada no Tetteo é público: só a tela de login e os arquivos estáticos
- * passam; todo o resto exige sessão válida.
+ * passam; todo o resto exige sessão válida. A exceção é o endereço do cardápio
+ * (`APP_CARDAPIO_URL`), que mostra só o cardápio e nunca o sistema.
  *
  * (No Next.js 16 este arquivo se chamava `middleware.ts`. Foi renomeado para
  * `proxy.ts` — mesma função, nome novo.)
@@ -26,6 +31,38 @@ import { authConfigBase } from "@/core/auth/config-base";
 const { auth } = NextAuth(authConfigBase);
 // A chamada direta conserva o authorized e o redirecionamento do Auth.js.
 const verificarSessao = auth as NextMiddleware;
+
+const PAGINA_INEXISTENTE = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Página não encontrada</title><body style="font:17px/1.5 system-ui;margin:15vh auto;max-width:22rem;padding:0 1rem;text-align:center"><p>Esta página não existe.</p><p><a href="/" style="color:#a81f1f">Ver o cardápio</a></p>`;
+const naoExiste = () =>
+  new NextResponse(PAGINA_INEXISTENTE, {
+    status: 404,
+    headers: { "Content-Type": "text/html; charset=utf-8" },
+  });
+
+/** O endereço do cliente: reescreve por dentro o que existe e nega o resto. */
+function noCardapio(request: NextRequest) {
+  const { pathname } = request.nextUrl;
+  const destino = destinoNoCardapio(pathname, request.method);
+  if (destino.passar) return NextResponse.next();
+  if (!destino.interno) return naoExiste();
+  const url = request.nextUrl.clone();
+  url.pathname = destino.interno;
+  const resposta = NextResponse.rewrite(url);
+  const h = resposta.headers;
+  h.set("X-Frame-Options", "DENY");
+  h.set("X-Content-Type-Options", "nosniff");
+  h.set("Referrer-Policy", "same-origin");
+  h.set(
+    "Content-Security-Policy",
+    "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+  );
+  // O link do pedido é de uma pessoa só: nem cache, nem buscador.
+  if (pathname.includes("/pedido")) {
+    h.set("Cache-Control", "private, no-store");
+    h.set("X-Robots-Tag", "noindex, nofollow");
+  }
+  return resposta;
+}
 
 export default async function proxy(
   request: NextRequest,
@@ -36,6 +73,19 @@ export default async function proxy(
     process.env.APP_OPERACAO_URL,
     process.env.APP_OPERACAO_ROTA,
   );
+  const cardapio = configurarCardapio(
+    process.env.APP_CARDAPIO_URL,
+    config,
+    process.env.APP_URL,
+  );
+  if (ehCardapio(request.headers, cardapio)) return noCardapio(request);
+  // Host de cardápio sem configuração, e a página do cliente fora do endereço
+  // dela: nos dois casos não existe.
+  if (
+    ehHostDeCardapio(request.headers) ||
+    /^\/pedir(?:\/|$)/.test(request.nextUrl.pathname)
+  )
+    return naoExiste();
   const ambiente = ambienteDaRequisicao(request.headers, config);
   if (!ambiente)
     return new NextResponse("Domínio de acesso não reconhecido.", {
@@ -111,9 +161,17 @@ export default async function proxy(
  *                      Desativado sem segredo próprio; não é webhook WhatsApp.
  * `api/atendimento/meta|evolution/<UUID>` — somente os webhooks autenticados
  *                      de contas configuradas; outras rotas continuam privadas.
+ *
+ * O SEGUNDO filtro existe por causa das exceções acima: elas valem para o
+ * sistema, não para o cardápio. Em qualquer host `cardapio.`, o login e as
+ * rotas de máquina também passam por aqui, e recebem 404.
  */
 export const config = {
   matcher: [
     "/((?!api/auth|api/severina|api/whatsapp|api/compras/tick|api/assistente-privado/registros|api/duke/conexao/(?:importar|modelo)$|api/duke/(?:prova|canal)$|api/duke/whatsapp/[0-9a-fA-F-]{36}$|api/saipos/maquina(?:/|$)|api/cardapioweb/(?:callback|webhook)$|api/atendimento/webhook$|api/atendimento/(?:meta|evolution)/[0-9a-fA-F-]{36}$|fornecedor/|_next/static|_next/image|favicon.ico|login(?:/|$)|recuperar-senha(?:/|$)|redefinir-senha(?:/|$)|sobre$|privacidade$|termos$).*)",
+    {
+      source: "/((?!_next/static/).*)",
+      has: [{ type: "host", value: "cardapio\\..*" }],
+    },
   ],
 };
