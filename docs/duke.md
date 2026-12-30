@@ -4,7 +4,7 @@ O Duke é o agente de IA do dono, movido pela assinatura do ChatGPT dele. O
 desenho está em `docs/superpowers/specs/2026-12-30-duke-fase-1-design.md`.
 Este guia cobre o que já está no ar.
 
-## O que existe hoje (marcos 1 a 3)
+## O que existe hoje (marcos 1 a 3 e o áudio do marco 4)
 
 - O login oficial da OpenAI, feito no computador do dono.
 - A credencial cifrada no banco do Tetteo, uma por organização, com um dono.
@@ -12,10 +12,11 @@ Este guia cobre o que já está no ar.
 - O motor que chama o modelo.
 - O ciclo do agente e as cinco consultas de vendas, pedidos e caixa.
 - A conversa por texto no WhatsApp, só com o aparelho pareado do dono.
+- O áudio no WhatsApp: a fala do dono é transcrita e respondida como texto.
 - Os comandos no computador do dono: escolher o modelo, fazer uma pergunta ao
   Duke no servidor e cuidar do número de WhatsApp.
 
-Foto e áudio chegam no marco 4; a tela, no marco 5.
+A foto chega na outra parte do marco 4; a tela, no marco 5.
 
 Não existe chave de API da OpenAI em lugar nenhum. Se o limite do plano
 acabar ou o acesso cair, o Duke para e avisa; nunca troca para uma API paga.
@@ -87,6 +88,11 @@ acesso só do usuário:
 | `DUKE_CREDENTIAL_KEY`      | Chave estável do cofre (32+ caracteres). Sem ela, deriva de `AUTH_SECRET` |
 | `DUKE_RELOGIO_ENABLED`     | `false` desliga o relógio da sessão                                       |
 | `DUKE_TRABALHADOR_ENABLED` | `false` desliga o trabalhador que responde no WhatsApp                    |
+| `DUKE_TRANSCRICAO_MODELO`  | Modelo do Gemini que transcreve o áudio. Vazio usa `gemini-transcribe-1`  |
+
+O áudio usa as chaves do Gemini que o servidor já tem, em `GEMINI_API_KEYS`.
+Sem elas, o Duke responde ao áudio com um aviso fixo e o texto continua
+funcionando.
 
 Trocar `AUTH_SECRET` sem ter `DUKE_CREDENTIAL_KEY` torna a credencial
 ilegível. O efeito é o dono precisar entrar de novo; nenhum token fica
@@ -238,8 +244,45 @@ minutos e se o identificador é novo.
   gravado e não há resposta.
 - A entrada só grava a mensagem na fila e responde ao Evolution. O modelo roda
   depois, no trabalhador.
-- Foto, áudio, figurinha e outros tipos recebem um aviso fixo de que o Duke
-  ainda não lê aquilo.
+- Foto, vídeo, documento, figurinha e outros tipos recebem um aviso fixo de
+  que o Duke ainda não lê aquilo.
+- O áudio entra na fila sem conteúdo: quem ouve é o trabalhador.
+
+### O áudio
+
+O dono pode falar em vez de escrever. Vale a nota de voz e o arquivo de áudio
+em MP3, M4A ou WAV, de até 5 minutos e 12 MB.
+
+1. A entrada grava só que chegou um áudio. O arquivo não é gravado.
+2. O trabalhador pede o arquivo ao Evolution pelo identificador da mensagem,
+   confere os bytes (tipo e tamanho) e entrega ao ouvido.
+3. O ouvido é o Gemini, modelo `gemini-transcribe-1`, em português do Brasil
+   e com `store: false`, para o Google não guardar a chamada.
+4. A transcrição entra na conversa marcada como `[áudio]` e o Duke responde
+   como responderia ao texto.
+5. A resposta começa com uma linha escrita pelo sistema, `Ouvi: “…”`, com o
+   que foi entendido (até 400 caracteres). É como o dono percebe um número ou
+   uma data ouvidos errado.
+
+| Caso                             | O que acontece                                                                  |
+| -------------------------------- | ------------------------------------------------------------------------------- |
+| Texto e áudio seguidos           | Viram uma pergunta só, na ordem em que chegaram                                 |
+| "Novo assunto" falado            | Recomeça a conversa, como o escrito                                             |
+| Áudio encaminhado                | É a fala de outra pessoa: entra como `[áudio encaminhado]`, é dado e não pedido |
+| Áudio sem fala                   | O Duke pede para repetir ou escrever                                            |
+| Acima de 5 minutos ou de 12 MB   | Aviso fixo com o que é aceito. O arquivo não é ouvido                           |
+| Gemini fora do ar ou no limite   | Aviso fixo pedindo para escrever. Não há outro transcritor de reserva           |
+| O lote volta para a fila         | O que já foi ouvido não é ouvido de novo: a transcrição fica no evento          |
+| Mais de 60 segundos só de escuta | O lote termina com o aviso de que não deu para ouvir                            |
+
+**O que sai do servidor.** O áudio vai para o Google, e só ele. Na faixa
+gratuita do Gemini, o Google declara que usa o conteúdo para melhorar os
+produtos dele e que pessoas podem revisá-lo; na faixa paga, não. Passar de uma
+para a outra é trocar a chave em `GEMINI_API_KEYS`. O texto transcrito segue
+para a OpenAI como qualquer mensagem escrita.
+
+O Duke continua só consultando. Um pedido de ação falado recebe a mesma
+resposta do escrito: ele ainda não faz isso.
 
 ### Como ele responde
 
@@ -282,13 +325,14 @@ Pausado, o Duke não lê nem responde. É o que o dono usa se perder o celular.
 | --------------------- | ----------------------------------------------------------------------- |
 | `duke_canal_whatsapp` | A instância, o segredo do webhook cifrado, a pausa e a unidade padrão   |
 | `duke_pareamento`     | O telefone pareado e a assinatura do código; nunca o código             |
-| `duke_evento`         | Cada mensagem do dono e a situação dela na fila                         |
+| `duke_evento`         | Cada mensagem do dono e a situação dela na fila. Do áudio, só o texto   |
 | `duke_conversa`       | O assunto, como vai ao modelo                                           |
 | `duke_mensagem`       | O registro legível: pergunta, cada consulta, resposta, modelo e consumo |
 | `duke_saida`          | Cada envio, com a chave que impede repetição e a situação               |
 
-O log mostra `[duke] canal ligado`, `[duke] aparelho pareado` e os envios não
-confirmados. Nunca o telefone, a pergunta ou a resposta.
+O log mostra `[duke] canal ligado`, `[duke] aparelho pareado`, os envios não
+confirmados e `[duke] áudio não ouvido (motivo)`. Nunca o telefone, a
+pergunta, a transcrição ou a resposta.
 
 ## Quando algo dá errado
 
@@ -310,6 +354,25 @@ confirmados. Nunca o telefone, a pergunta ou a resposta.
 | O Duke não responde no WhatsApp                    | Rodar `canal`: conferir número conectado, mensagens chegando, aparelho e pausa |
 | O código de pareamento não funcionou               | Gerar outro com `canal --parear`; ele vale 10 minutos e 5 tentativas           |
 | Celular perdido ou roubado                         | `canal --pausar` e `canal --desparear`                                         |
+| O Duke responde que não conseguiu ouvir o áudio    | Ver no log o motivo de `[duke] áudio não ouvido`, na tabela abaixo             |
+| O Duke responde que não conseguiu abrir o áudio    | O arquivo não é nota de voz, MP3, M4A ou WAV, ou passa de 12 MB                |
+| O Duke ouviu errado um número ou um nome           | A linha `Ouvi:` mostra o que foi entendido. Repetir ou escrever                |
+
+Os motivos de `[duke] áudio não ouvido`:
+
+| Motivo                   | O que é                                                           |
+| ------------------------ | ----------------------------------------------------------------- |
+| `limite`                 | A cota do Gemini acabou naquele minuto ou naquele dia             |
+| `credencial`             | A chave em `GEMINI_API_KEYS` foi recusada                         |
+| `nao-configurado`        | Falta a chave do Gemini no ambiente                               |
+| `indisponivel`           | O Google não respondeu em 30 segundos ou respondeu fora do padrão |
+| `download-indisponivel`  | O Evolution não entregou o arquivo                                |
+| `download-formato`       | O arquivo não é o áudio que diz ser                               |
+| `download-grande-demais` | O arquivo passa do limite do download                             |
+| `audio-invalido`         | O Google não conseguiu abrir o arquivo                            |
+| `vazio`                  | Não havia fala no áudio                                           |
+| `tempo`                  | A escuta do lote passou de 60 segundos                            |
+| `sem-ouvido`             | O trabalhador subiu sem o ouvido ou sem o Evolution               |
 
 ## Consumo, limite e desconexão
 
