@@ -39,6 +39,11 @@ import {
   type OpenOrder,
   type RenderOrder,
 } from "./virtual-orders";
+import {
+  afterResize,
+  afterScroll,
+  type ScrollPosition,
+} from "./virtual-scroll";
 import historyStyles from "./virtual-history.module.css";
 import styles from "./virtual.module.css";
 
@@ -485,12 +490,19 @@ function VirtualInboxForAccount({
   const workspaceRef = useRef<HTMLDivElement>(null);
   const selectionRef = useRef("");
   const messagesRef = useRef<HTMLDivElement>(null);
-  const scrollPosition = useRef({ conversationId: "", nearBottom: true });
+  const scrollPosition = useRef<ScrollPosition>({
+    conversationId: "",
+    nearBottom: true,
+    width: 0,
+    height: 0,
+  });
   // Abrir o pedido, um aviso ou uma resposta longa encolhem as mensagens. Quem
   // lia a última continua nela.
   const attachMessages = useCallback((pane: HTMLDivElement) => {
     messagesRef.current = pane;
+    scrollPosition.current = afterResize(scrollPosition.current, pane);
     const observer = new ResizeObserver(() => {
+      scrollPosition.current = afterResize(scrollPosition.current, pane);
       if (scrollPosition.current.nearBottom) pane.scrollTop = pane.scrollHeight;
     });
     observer.observe(pane);
@@ -577,6 +589,7 @@ function VirtualInboxForAccount({
       scrollPosition.current.nearBottom
     ) {
       pane.scrollTop = pane.scrollHeight;
+      scrollPosition.current.nearBottom = true;
     }
     scrollPosition.current.conversationId = activeId;
   }, [activeId, lastMessageId]);
@@ -1194,11 +1207,10 @@ function VirtualInboxForAccount({
                     onScroll={() => {
                       const pane = messagesRef.current;
                       if (pane)
-                        scrollPosition.current.nearBottom =
-                          pane.scrollHeight -
-                            pane.scrollTop -
-                            pane.clientHeight <
-                          80;
+                        scrollPosition.current = afterScroll(
+                          scrollPosition.current,
+                          pane,
+                        );
                     }}
                     aria-label="Histórico de mensagens"
                   >
