@@ -14,6 +14,7 @@ import {
 import { CrmError } from "./campaign-domain";
 import { crmUser } from "./scope";
 import { authorizeVirtual } from "./virtual-runtime";
+import { visibleAccount } from "./virtual-visibility";
 
 /**
  * O CADASTRO AO LADO DA CONVERSA.
@@ -58,7 +59,12 @@ async function findConversation(
 ) {
   const scope = await authorizeVirtual(context, storeId, write);
   const conversation = await db.avConversation.findFirst({
-    where: { id, organizationId: scope.organizationId, storeId },
+    where: {
+      id,
+      organizationId: scope.organizationId,
+      storeId,
+      account: visibleAccount(context),
+    },
     select: {
       id: true,
       contactId: true,

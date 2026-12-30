@@ -3,6 +3,7 @@ import type { ContextoSessao } from "@/core/sessao/nucleo";
 import { db } from "@/server/db";
 import type { VirtualMessagesPage } from "../virtual-types";
 import { authorizeVirtual } from "./virtual-runtime";
+import { visibleAccount } from "./virtual-visibility";
 import { CrmError } from "./campaign-domain";
 
 const cursorSchema = z
@@ -32,6 +33,7 @@ export async function getVirtualMessagePage(
       id: conversationId,
       organizationId: scope.organizationId,
       storeId,
+      account: visibleAccount(context),
     },
     select: { accountId: true },
   });

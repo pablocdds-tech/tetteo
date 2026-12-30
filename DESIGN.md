@@ -1,5 +1,16 @@
 # Design do Tetteo
 
+## Atendimento no PDV — 30/12/2026
+
+A equipe do balcão ganhou o atendimento como aba do PDV, logo abaixo da gestão de
+pedidos. É a mesma conversa da Severina com menos em volta: título, lista, mensagens e
+o cliente ao lado. Tudo que fala de conexão, demonstração ou IA parada sai, porque ali
+só disputa espaço com o pedido. **Lançar pedido** é o botão principal do cadastro e
+abre outra aba: quem anota precisa voltar à conversa para reler o que o cliente pediu.
+
+"Quem vê este número" fica acima das respostas da equipe em Conectar WhatsApp, e o
+número particular leva "(só você vê)" no seletor, para o dono nunca ter dúvida.
+
 ## Respostas da equipe — 29/12/2026
 
 Conectar WhatsApp separa duas decisões que pareciam uma: a equipe responder e a IA

@@ -14,6 +14,7 @@ import type {
   EnderecoAtendimento,
   EnderecoClienteAtendimento,
 } from "../atendimento-types";
+import { LinkIntegrado } from "@/core/shell/link-integrado";
 import { api } from "../client/api";
 import type { VirtualCustomerRecord } from "../virtual-types";
 import VirtualCustomerBinding from "./virtual-customer-binding";
@@ -76,6 +77,7 @@ export default function VirtualCustomerPanel({
   manager,
   onBound,
   renderAddresses,
+  orderHref,
 }: {
   storeId: string;
   conversationId: string;
@@ -84,6 +86,8 @@ export default function VirtualCustomerPanel({
   manager: boolean;
   onBound: () => void;
   renderAddresses?: RenderAddresses;
+  /** Abre o pedido novo já com este cliente escolhido. */
+  orderHref?: (customerId: string) => string;
 }) {
   const [record, setRecord] = useState<VirtualCustomerRecord | null>(null);
   const [chosen, setChosen] = useState("");
@@ -149,6 +153,7 @@ export default function VirtualCustomerPanel({
               record={record}
               editable={editable}
               onAddresses={renderAddresses ? () => setEditing(true) : undefined}
+              orderHref={orderHref?.(customer.id)}
             />
             {record.candidates.length > 1 && (
               <button
@@ -236,11 +241,13 @@ function Customer({
   record,
   editable,
   onAddresses,
+  orderHref,
 }: {
   customer: ClienteAtendimento;
   record: VirtualCustomerRecord;
   editable: boolean;
   onAddresses?: () => void;
+  orderHref?: string;
 }) {
   const [main, ...others] = record.addresses;
   const { purchases } = record;
@@ -279,6 +286,18 @@ function Customer({
               ? "Ver e editar endereços"
               : "Cadastrar endereço"}
         </button>
+      )}
+      {orderHref && (
+        // Outra aba: quem lança o pedido volta à conversa para conferir o que
+        // o cliente escreveu, e ela continua onde estava.
+        <LinkIntegrado
+          className="btn btn-primary"
+          href={orderHref}
+          target="_blank"
+          rel="noopener"
+        >
+          Lançar pedido
+        </LinkIntegrado>
       )}
       {purchases && purchases.count > 0 && (
         <p className={styles.muted}>

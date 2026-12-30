@@ -18,6 +18,7 @@ import {
   receiveVirtualInbound,
   virtualAudit,
 } from "./virtual-runtime";
+import { visibleAccount } from "./virtual-visibility";
 import { ensureVirtualDemoKnowledge } from "./virtual-knowledge";
 import { safeVirtualModelStatus } from "./virtual-model";
 import { virtualMessageCursor } from "./virtual-message-page";
@@ -121,6 +122,7 @@ export async function listVirtualInbox(
     organizationId: scope.organizationId,
     storeId: data.storeId,
     ...(data.accountId ? { accountId: data.accountId } : {}),
+    account: visibleAccount(context),
   };
   if (data.search) {
     const literal = data.search.replace(/[\\%_]/g, "\\$&");
@@ -189,7 +191,12 @@ export async function getVirtualConversation(
 ): Promise<VirtualConversationDetail> {
   const scope = await authorizeVirtual(context, storeId);
   const c = await db.avConversation.findFirst({
-    where: { id, organizationId: scope.organizationId, storeId },
+    where: {
+      id,
+      organizationId: scope.organizationId,
+      storeId,
+      account: visibleAccount(context),
+    },
     include: withList,
   });
   if (!c)
@@ -363,12 +370,23 @@ export async function getVirtualHealth(
       organizationId: scope.organizationId,
       storeId,
       ...(accountId ? { id: accountId } : { mode: "DEMO" }),
+      ...visibleAccount(context),
     },
+  });
+  // Os totais sem número escolhido somam só o que esta pessoa pode ver.
+  const visible = await db.avChannelAccount.findMany({
+    where: {
+      organizationId: scope.organizationId,
+      storeId,
+      ...(accountId ? { id: accountId } : {}),
+      ...visibleAccount(context),
+    },
+    select: { id: true },
   });
   const base = {
     organizationId: scope.organizationId,
     storeId,
-    ...(accountId ? { accountId } : {}),
+    accountId: { in: visible.map((row) => row.id) },
   };
   const [
     pending,

@@ -85,6 +85,18 @@ export function urlDaRequisicaoPublica(
   }
   return publica;
 }
+/**
+ * O atendimento aberto dentro do PDV. Só o que a tela usa: ler números e
+ * conversas, responder, cadastrar cliente e abrir foto ou áudio. Conectar
+ * número, IA e regras da unidade continuam no endereço principal.
+ */
+const atendimentoNoPdv = (caminho: string, metodo: string) =>
+  caminho === "/api/atendimento/media" ||
+  (caminho === "/api/crm/virtual/channels"
+    ? metodo === "GET" || metodo === "HEAD"
+    : /^\/api\/crm\/virtual(?:\/bind-customer|\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}(?:\/(?:messages|customer))?)?$/.test(
+        caminho,
+      ));
 const comuns = [
   "/login",
   "/conta",
@@ -116,6 +128,7 @@ export function destinoEntreAmbientes(
     abaixo(caminho, c.rotaAplicativo) ||
     comuns.includes(caminho) ||
     abaixo(caminho, "/api/crm/atendimento") ||
+    atendimentoNoPdv(caminho, metodo) ||
     abaixo(caminho, "/api/arquivos")
   )
     return null;

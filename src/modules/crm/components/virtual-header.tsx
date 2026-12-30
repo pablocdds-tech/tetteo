@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { useAmbienteProprio } from "@/core/shell/link-integrado";
 import { useVirtualAccount } from "../client/virtual-channel-context";
 import styles from "./virtual.module.css";
 import navigation from "./virtual-navigation.module.css";
@@ -200,7 +201,11 @@ export function VirtualHeader({
               {visibleAccounts.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.name}
-                  {item.provider === "DEMO" ? " (demonstração)" : ""}
+                  {item.provider === "DEMO"
+                    ? " (demonstração)"
+                    : item.privateToMe
+                      ? " (só você vê)"
+                      : ""}
                 </option>
               ))}
             </select>
@@ -224,6 +229,35 @@ export function VirtualHeader({
         </div>
       )}
     </>
+  );
+}
+/** No PDV: o nome da tela e, havendo mais de um, a escolha do número. */
+export function VirtualCounterHeader() {
+  const { accounts, selectedAccountId, setSelectedAccountId } =
+    useVirtualAccount();
+  // No endereço próprio do PDV, o topo já mostra o nome da tela.
+  const titled = useAmbienteProprio();
+  if (titled && accounts.length < 2)
+    return <h1 className="sr-only">Atendimento</h1>;
+  return (
+    <header className={styles.heading}>
+      <h1 className={titled ? "sr-only" : undefined}>Atendimento</h1>
+      {accounts.length > 1 && (
+        <label className={styles.field}>
+          WhatsApp
+          <select
+            value={selectedAccountId}
+            onChange={(event) => setSelectedAccountId(event.target.value)}
+          >
+            {accounts.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </header>
   );
 }
 export function VirtualCredit() {

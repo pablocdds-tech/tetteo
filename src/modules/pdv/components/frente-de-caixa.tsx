@@ -84,6 +84,7 @@ export function FrenteDeCaixa({
   podeDesconto,
   podeConfigurar,
   carrinhos,
+  clienteInicial = "",
 }: {
   dados: DadosPdv;
   unidade: string;
@@ -94,6 +95,7 @@ export function FrenteDeCaixa({
   podeDesconto: boolean;
   podeConfigurar: boolean;
   carrinhos: ResumoCarrinho[];
+  clienteInicial?: string;
 }) {
   const router = useRouter();
   const buscaRef = useRef<HTMLInputElement>(null);
@@ -107,7 +109,7 @@ export function FrenteDeCaixa({
   const [itens, setItens] = useState<Linha[]>([]);
   const [produto, setProduto] = useState<ProdutoPdv | null>(null);
   const [itemEmEdicao, setItemEmEdicao] = useState<Linha | null>(null);
-  const [cliente, setCliente] = useState("");
+  const [cliente, setCliente] = useState(clienteInicial);
   const [clienteSelecionado, setClienteSelecionado] =
     useState<ClienteAtendimentoPdv | null>(null);
   const [seedEntrega, setSeedEntrega] = useState<SeedEntregaCliente | null>(

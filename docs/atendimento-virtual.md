@@ -65,6 +65,37 @@ o CRM não importa do PDV. A consulta é refeita a cada minuto com a aba visíve
 `GET /api/crm/virtual/:conversa/customer` consulta e `POST` cadastra. Não há
 migração de banco nesta entrega.
 
+## Número só de uma pessoa
+
+Em **Conectar WhatsApp → Quem vê este número**, quem tem acesso total pode deixar um
+número visível apenas para si. `privateToUserId` guarda a pessoa: conta, conversas,
+fotos, cadastro ao lado, histórico, saúde, qualidade e configuração somem para todos
+os outros, **inclusive outro Diretor**, e as respostas são as mesmas de um número que
+não existe. Só o dono devolve o número à equipe. Os alertas de pendência passam a ir
+para ele, porque carregam trecho da conversa.
+
+É restrição por pessoa, não por papel; por isso fica na consulta
+(`virtual-visibility.ts`), junto da unidade. `virtual-visibility.test.ts` falha se um
+serviço novo ler o atendimento sem ela. A sincronização continua em segundo plano, sem
+expor nada. Se o dono perder o acesso, a devolução exige intervenção no banco.
+Migração aditiva: `20261230010000_av_numero_particular`.
+
+## Aba Atendimento no PDV
+
+`/pdv/atendimento` abre as mesmas conversas dentro da ferramenta do dia a dia, para
+quem tem `pdv.ver` e `crm.ver` (responder e cadastrar exigem `crm.editar`). Não é
+preciso acesso à Severina. A tela mostra só números compartilhados: nem o particular
+do próprio dono aparece, porque ela fica aberta no balcão. Saem a demonstração, o
+histórico técnico e, com a IA desligada, os controles dela.
+
+**Lançar pedido** aparece para quem tem `pdv.vender` e abre `/pdv/novo-pedido` em
+outra aba com o cliente escolhido. O endereço leva só o identificador: a tela consulta
+o cadastro com a permissão de quem abriu, e a venda confere de novo no servidor.
+
+No domínio próprio do PDV, `dominios-publicos.ts` libera apenas as rotas que essa tela
+usa. Conectar número, liberar respostas, IA e informações da unidade continuam só no
+endereço principal.
+
 ## Iniciar a demonstração
 
 1. Publique a migração aditiva pelo fluxo normal do projeto e entre no sistema com uma unidade ativa.

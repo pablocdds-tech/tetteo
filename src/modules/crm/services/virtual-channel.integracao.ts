@@ -32,7 +32,21 @@ import {
   executeVirtualTool,
   newPendingReservation,
 } from "./virtual-tools";
-import { protectIdentity } from "./campaign-domain";
+import { CrmError, protectIdentity } from "./campaign-domain";
+import {
+  createVirtualCustomer,
+  getVirtualCustomerRecord,
+} from "./virtual-customer-record";
+import { getVirtualHistory, startVirtualHistory } from "./virtual-history";
+import {
+  getVirtualConversation,
+  getVirtualHealth,
+  listVirtualInbox,
+} from "./virtual-inbox";
+import { virtualKnowledge } from "./virtual-knowledge";
+import { readVirtualMessageMedia } from "./virtual-media";
+import { getVirtualMessagePage } from "./virtual-message-page";
+import { virtualSettings } from "./virtual-settings";
 import type { VirtualTurnInput } from "../virtual-types";
 
 const target = new URL(process.env.DATABASE_URL ?? "postgresql://invalid");
@@ -888,6 +902,223 @@ test("liberar respostas exige gestor da unidade e cai quando a credencial muda",
       f.op(changed, { action: "teamReplies", enabled: true }),
       /Verifique|teste/,
     );
+  }));
+
+test("número particular some para todos, inclusive outro Diretor, em todas as portas de leitura e escrita", async () =>
+  withAppUrl(async () => {
+    const f = await fixture();
+    const { account, conversationId } = await testedAccount(f);
+    const shared = await f.save("EVOLUTION");
+    const sharedConversation = (await f.inbound(shared)).conversationId!;
+    const message = await db.avMessage.create({
+      data: {
+        ...scopeOf(f, account.id),
+        conversationId,
+        externalId: `message:${randomUUID()}`,
+        direction: "INBOUND",
+        author: "CUSTOMER",
+        kind: "IMAGE",
+        text: "Foto particular",
+      },
+    });
+    const contact = await db.crmContact.create({
+      data: { storeId: f.unit.id, name: "Contato fictício" },
+    });
+    const owner = { ...f.context, ehDiretor: true };
+    const colleague = await db.usuario.create({
+      data: {
+        nome: "Outra Diretora fictícia",
+        email: `${randomUUID()}@example.invalid`,
+        status: "ATIVO",
+      },
+    });
+    const other: ContextoSessao = {
+      ...owner,
+      usuario: { ...owner.usuario, id: colleague.id, nome: colleague.nome },
+      permissoes: new Set(["*"]),
+    };
+    const change = (
+      context: ContextoSessao,
+      target: { id: string; revision: number },
+      extra: Record<string, unknown>,
+    ) =>
+      changeVirtualChannel(
+        context,
+        {
+          storeId: f.unit.id,
+          accountId: target.id,
+          revision: target.revision,
+          ...extra,
+        },
+        f.management,
+      );
+
+    // Gerente de loja não esconde o número da rede.
+    await assert.rejects(
+      change({ ...f.context, ehDiretor: false }, account, {
+        action: "privacy",
+        onlyMe: true,
+      }),
+      /acesso total/,
+    );
+    const seen = await getVirtualConversation(other, f.unit.id, conversationId);
+    assert.equal(seen.conversation.id, conversationId);
+    await change(owner, account, { action: "privacy", onlyMe: true });
+
+    // Para o dono, nada muda.
+    const mine = await virtualChannels(owner, f.unit.id);
+    assert.equal(
+      mine.accounts.find((a) => a.id === account.id)?.privateToMe,
+      true,
+    );
+    assert.equal(
+      (await getVirtualConversation(owner, f.unit.id, conversationId))
+        .conversation.id,
+      conversationId,
+    );
+
+    // Para a outra pessoa, o número não existe.
+    const theirs = await virtualChannels(other, f.unit.id);
+    assert.deepEqual(
+      theirs.accounts.map((a) => a.id),
+      [shared.id],
+    );
+    const inbox = await listVirtualInbox(other, { storeId: f.unit.id });
+    assert.deepEqual(
+      inbox.items.map((item) => item.id),
+      [sharedConversation],
+    );
+    assert.equal(inbox.counts.OPEN, 1);
+    assert.equal(
+      (
+        await listVirtualInbox(other, {
+          storeId: f.unit.id,
+          accountId: account.id,
+        })
+      ).total,
+      0,
+    );
+    const health = await getVirtualHealth(other, f.unit.id, account.id);
+    assert.equal(health.queuePending, 0);
+    assert.equal(health.lastWebhookAt, null);
+    assert.equal(
+      (await virtualSettings(other, f.unit.id, account.id)).account,
+      null,
+    );
+    assert.equal(
+      (await virtualKnowledge(other, f.unit.id, account.id)).accountId,
+      null,
+    );
+    const version = (
+      await db.avConversation.findUniqueOrThrow({
+        where: { id: conversationId },
+      })
+    ).version;
+    const doors: [string, () => Promise<unknown>][] = [
+      [
+        "abrir a conversa",
+        () => getVirtualConversation(other, f.unit.id, conversationId),
+      ],
+      [
+        "mensagens anteriores",
+        () => getVirtualMessagePage(other, f.unit.id, conversationId, "e30"),
+      ],
+      [
+        "cadastro ao lado",
+        () => getVirtualCustomerRecord(other, f.unit.id, conversationId),
+      ],
+      [
+        "cadastrar cliente",
+        () =>
+          createVirtualCustomer(other, conversationId, {
+            storeId: f.unit.id,
+            requestId: randomUUID(),
+            name: "Tentativa",
+          }),
+      ],
+      [
+        "foto",
+        () =>
+          readVirtualMessageMedia(
+            other,
+            { storeId: f.unit.id, messageId: message.id },
+            f.management,
+          ),
+      ],
+      [
+        "responder",
+        () =>
+          actOnVirtualConversation(other, conversationId, {
+            storeId: f.unit.id,
+            action: "reply",
+            version,
+            requestId: randomUUID(),
+            text: "Tentativa",
+          }),
+      ],
+      [
+        "vincular cliente",
+        () =>
+          bindVirtualCustomer(other, {
+            storeId: f.unit.id,
+            conversationId,
+            contactId: contact.id,
+            version,
+            requestId: randomUUID(),
+            confirmedVerified: true,
+          }),
+      ],
+      ["qualidade", () => virtualQuality(other, f.unit.id, account.id, 7)],
+      ["histórico", () => getVirtualHistory(other, f.unit.id, account.id)],
+      [
+        "importar histórico",
+        () =>
+          startVirtualHistory(other, {
+            action: "sync",
+            storeId: f.unit.id,
+            accountId: account.id,
+            requestId: randomUUID(),
+          }),
+      ],
+      [
+        "gerar QR ou mexer na conexão",
+        () => change(other, account, { action: "status" }),
+      ],
+      [
+        "tomar o número para si",
+        () => change(other, account, { action: "privacy", onlyMe: true }),
+      ],
+      [
+        "devolver à equipe",
+        () => change(other, account, { action: "privacy", onlyMe: false }),
+      ],
+      [
+        "editar credenciais",
+        () =>
+          changeVirtualChannel(
+            other,
+            {
+              storeId: f.unit.id,
+              action: "save",
+              accountId: account.id,
+              name: "Tomado",
+              provider: "EVOLUTION",
+              ...(account.settings as object),
+            },
+            f.management,
+          ),
+      ],
+    ];
+    for (const [door, open] of doors)
+      await assert.rejects(open, CrmError, `porta aberta: ${door}`);
+    assert.equal(
+      await db.avMessageOutbox.count({ where: { conversationId } }),
+      0,
+    );
+
+    // Só o dono devolve; aí a equipe volta a ver.
+    await change(owner, account, { action: "privacy", onlyMe: false });
+    assert.equal((await virtualChannels(other, f.unit.id)).accounts.length, 2);
   }));
 
 test("entrada real exige atestado do provedor; conta inativa retém mensagem sem executar ou enviar", async () => {

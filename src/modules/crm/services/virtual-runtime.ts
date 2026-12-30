@@ -14,6 +14,7 @@ import { db } from "@/server/db";
 import { channelRecipientHash } from "@/server/atendimento-credenciais";
 import { safeVirtualCustomerName } from "@/server/atendimento-nome";
 import { canonicalHash, CrmError, protectIdentity } from "./campaign-domain";
+import { visibleAccount } from "./virtual-visibility";
 import {
   applyVirtualCustomerName,
   virtualNameLookupDue,
@@ -1876,6 +1877,7 @@ export async function actOnVirtualConversation(
         id,
         organizationId: scope.organizationId,
         storeId: data.storeId,
+        account: visibleAccount(context),
       },
     });
     if (!conversation)

@@ -217,6 +217,36 @@ describe("domínios integrados", () => {
         );
   });
 
+  test("o atendimento dentro do PDV alcança conversas e nada da configuração", () => {
+    const id = "3f0c2a4e-1b2c-4d5e-8f90-123456789abc";
+    const ir = (caminho: string, metodo: string) =>
+      destinoEntreAmbientes(config, "operacional", caminho, "", metodo);
+    for (const caminho of [
+      "/api/crm/virtual",
+      `/api/crm/virtual/${id}`,
+      `/api/crm/virtual/${id}/customer`,
+      `/api/crm/virtual/${id}/messages`,
+      "/api/crm/virtual/bind-customer",
+      "/api/atendimento/media",
+    ])
+      for (const metodo of ["GET", "POST"])
+        assert.equal(ir(caminho, metodo), null, `${metodo} ${caminho}`);
+    // Ler a lista de números, sim; conectar, liberar ou pausar, não.
+    assert.equal(ir("/api/crm/virtual/channels", "GET"), null);
+    assert.deepEqual(ir("/api/crm/virtual/channels", "POST"), { status: 404 });
+    for (const caminho of [
+      "/api/crm/virtual/model",
+      "/api/crm/virtual/knowledge",
+      "/api/crm/virtual/settings",
+      "/api/crm/virtual/policy",
+      "/api/crm/virtual/history",
+      "/api/crm/virtual-vizinho",
+      `/api/crm/virtual/${id}/outra`,
+      "/api/atendimento/webhook",
+    ])
+      assert.deepEqual(ir(caminho, "GET"), { status: 404 }, caminho);
+  });
+
   test("administração volta ao Tetteo sem transportar escritas ou liberar APIs vizinhas", () => {
     assert.deepEqual(
       destinoEntreAmbientes(
