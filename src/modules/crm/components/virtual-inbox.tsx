@@ -30,6 +30,7 @@ import VirtualCustomerPanel, {
   type RenderAddresses,
 } from "./virtual-customer-panel";
 import VirtualHistory from "./virtual-history";
+import { conversationDate, takeoverLabel } from "./virtual-inbox-labels";
 import historyStyles from "./virtual-history.module.css";
 import styles from "./virtual.module.css";
 
@@ -430,7 +431,7 @@ function VirtualInboxForAccount({
     loading: accountsLoading,
   } = useVirtualAccount();
   const editable = can("CRM", "EDIT");
-  const [status, setStatus] = useState<VirtualStatus | "">("");
+  const [status, setStatus] = useState<VirtualStatus | "OLD" | "">("");
   const [searchDraft, setSearchDraft] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -504,6 +505,9 @@ function VirtualInboxForAccount({
   // direto. Com ela ligada, responder sem assumir disputaria a conversa.
   const canSend = Boolean(account?.active || account?.teamRepliesEnabled);
   const needsTakeover = Boolean(account?.active && conversation?.agentEnabled);
+  const takeover = conversation
+    ? takeoverLabel({ ...conversation, accountActive: !!account?.active })
+    : null;
   const composerClosed =
     !canSend || needsTakeover || busy || conversation?.status === "RESOLVED";
   // No balcão, controles de uma IA desligada só ocupam o lugar do pedido.
@@ -877,6 +881,18 @@ function VirtualInboxForAccount({
                     </span>
                   </button>
                 ))}
+              {(status === "OLD" || Boolean(currentList?.oldCount)) && (
+                <button
+                  aria-pressed={status === "OLD"}
+                  onClick={() => {
+                    setStatus("OLD");
+                    setPage(1);
+                  }}
+                >
+                  Antigas
+                  <span>{currentList?.oldCount ?? "—"}</span>
+                </button>
+              )}
             </div>
           </div>
           <div
@@ -907,12 +923,11 @@ function VirtualInboxForAccount({
               >
                 <span className={styles.rowTitle}>
                   <strong>{item.customerName}</strong>
-                  <time dateTime={item.lastMessageAt}>
-                    {new Date(item.lastMessageAt).toLocaleTimeString("pt-BR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      timeZone: "America/Sao_Paulo",
-                    })}
+                  <time
+                    dateTime={item.lastMessageAt}
+                    title={when(item.lastMessageAt)}
+                  >
+                    {conversationDate(item.lastMessageAt)}
                   </time>
                 </span>
                 <span className={styles.preview}>
@@ -922,7 +937,7 @@ function VirtualInboxForAccount({
                   <span
                     className={`${styles.badge} ${item.status === "ESCALATED" ? styles.warning : ""}`}
                   >
-                    {labels[item.status]}
+                    {item.old ? "Antiga" : labels[item.status]}
                   </span>
                   {account?.active && (
                     <span className={styles.badge}>
@@ -1015,20 +1030,21 @@ function VirtualInboxForAccount({
                   <h2>{currentDetail.customer.name}</h2>
                   <p className={styles.metadata}>
                     {conversation?.unitName} · {conversation?.channel} ·{" "}
-                    {conversation && labels[conversation.status]}
+                    {conversation &&
+                      (conversation.old
+                        ? "Antiga"
+                        : labels[conversation.status])}
                   </p>
                 </div>
                 {editable && (
                   <div className={styles.actions}>
-                    {conversation?.agentEnabled && (
+                    {takeover && (
                       <button
                         className={needsTakeover ? "btn btn-primary" : "btn"}
                         disabled={busy}
                         onClick={() => void act("takeover")}
                       >
-                        {needsTakeover
-                          ? "Assumir atendimento"
-                          : "Colocar no meu nome"}
+                        {takeover}
                       </button>
                     )}
                     {conversation?.status === "RESOLVED" ? (

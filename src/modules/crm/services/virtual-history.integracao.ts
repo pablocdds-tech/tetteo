@@ -16,6 +16,7 @@ import {
   refreshVirtualHistoryConnections,
 } from "./virtual-history";
 import {
+  actOnVirtualConversation,
   lockVirtualConversation,
   receiveVirtualInbound,
 } from "./virtual-runtime";
@@ -276,6 +277,97 @@ test("importa conta pausada com data original, direções e segredos mascarados 
     accountId: f.account.id,
   });
   assert.equal(inbox.items[0].lastMessage, after.text);
+});
+
+test("conversa antiga importada não conta como nova até o cliente escrever de novo", async () => {
+  const f = await fixture();
+  const daysAgo = (days: number) =>
+    new Date(Date.now() - days * 86_400_000).toISOString();
+  const old = historical({ occurredAt: daysAgo(40) });
+  // Escreveu enquanto o número estava fora do ar: ainda espera resposta.
+  const waiting = historical({
+    senderKey: "+12025550124",
+    trustedPhone: "+12025550124",
+    occurredAt: daysAgo(1),
+  });
+  f.setReader(async () => page([old, waiting]));
+  await f.start();
+  await processVirtualHistoryQueue(f.factory);
+  const list = (status?: string) =>
+    listVirtualInbox(f.context, {
+      storeId: f.unit.id,
+      accountId: f.account.id,
+      ...(status ? { status } : {}),
+    });
+  const texts = (result: Awaited<ReturnType<typeof list>>) =>
+    result.items.map((item) => [item.lastMessageAt, item.old]);
+
+  const all = await list();
+  assert.equal(all.total, 2);
+  assert.equal(all.counts.OPEN, 1);
+  assert.equal(all.oldCount, 1);
+  assert.deepEqual(texts(all), [
+    [waiting.occurredAt, false],
+    [old.occurredAt, true],
+  ]);
+  const fresh = await list("OPEN");
+  assert.equal(fresh.total, 1);
+  assert.deepEqual(texts(fresh), [[waiting.occurredAt, false]]);
+  const archived = await list("OLD");
+  assert.equal(archived.total, 1);
+  assert.deepEqual(texts(archived), [[old.occurredAt, true]]);
+  assert.equal(
+    (await getVirtualConversation(f.context, f.unit.id, archived.items[0].id))
+      .conversation.old,
+    true,
+  );
+
+  await receiveVirtualInbound(
+    f.account.id,
+    {
+      externalId: `message:${randomUUID()}`,
+      senderKey: sender,
+      trustedPhone: sender,
+      type: "MESSAGE",
+      text: "Voltei, quero pedir",
+      occurredAt: new Date().toISOString(),
+    },
+    { provider: "EVOLUTION", revision: 1 },
+  );
+  const back = await list();
+  assert.equal(back.counts.OPEN, 2);
+  assert.equal(back.oldCount, 0);
+  assert.equal(back.items[0].lastMessage, "Voltei, quero pedir");
+  assert.equal(back.items[0].old, false);
+});
+
+test("colocar no meu nome vale para conversa importada, e só quem assumiu a vê como sua", async () => {
+  const f = await fixture();
+  f.setReader(async () => page([historical()]));
+  await f.start();
+  await processVirtualHistoryQueue(f.factory);
+  const list = (context: typeof f.context) =>
+    listVirtualInbox(context, {
+      storeId: f.unit.id,
+      accountId: f.account.id,
+    });
+  const [item] = (await list(f.context)).items;
+  assert.equal(item.agentEnabled, false);
+  assert.equal(item.mine, false);
+  await actOnVirtualConversation(f.context, item.id, {
+    storeId: f.unit.id,
+    action: "takeover",
+    version: item.version,
+    requestId: randomUUID(),
+  });
+  const [mine] = (await list(f.context)).items;
+  assert.equal(mine.mine, true);
+  assert.equal(mine.status, "PAUSED");
+  const colleague = {
+    ...f.context,
+    usuario: { ...f.context.usuario, id: randomUUID() },
+  };
+  assert.equal((await list(colleague)).items[0].mine, false);
 });
 
 test("autorização e conta são verificadas antes da importação; Meta não oferece histórico arbitrário", async () => {

@@ -27,13 +27,31 @@ const listSchema = z
   .object({
     storeId: z.string().min(1),
     accountId: z.string().uuid().optional(),
-    status: z.enum([...VIRTUAL_STATUSES, "ALL"]).default("ALL"),
+    status: z.enum([...VIRTUAL_STATUSES, "OLD", "ALL"]).default("ALL"),
     search: z.string().trim().max(100).default(""),
     page: z.coerce.number().int().min(1).max(100000).default(1),
     escalationOnly: z.coerce.string().optional(),
   })
   .strict();
+/**
+ * Conversa que só existe no histórico do aparelho e parou há dias. Sem separar,
+ * ela contaria como cliente novo e esconderia quem está esperando. O prazo
+ * mantém entre as novas quem escreveu enquanto o número estava desconectado.
+ */
+const OLD_AFTER_MS = 7 * 86_400_000;
+const oldConversation = (now: Date) =>
+  ({
+    status: "OPEN",
+    lastMessageAt: { lt: new Date(now.getTime() - OLD_AFTER_MS) },
+    messages: { some: { source: "HISTORY" }, none: { source: "LIVE" } },
+  }) satisfies Prisma.AvConversationWhereInput;
+const isOld = (c: Listed, now: Date) =>
+  c.status === "OPEN" &&
+  c.lastMessageAt.getTime() < now.getTime() - OLD_AFTER_MS &&
+  c.messages.length > 0 &&
+  c._count.messages === 0;
 const withList = {
+  _count: { select: { messages: { where: { source: "LIVE" } } } },
   account: { select: { name: true, mode: true } },
   messages: {
     orderBy: [{ createdAt: "desc" as const }, { sequence: "desc" as const }],
@@ -92,6 +110,8 @@ function itemDto(
   c: Listed,
   unitName: string,
   users: Map<string, string>,
+  viewerId: string,
+  now = new Date(),
 ): VirtualInboxItem {
   return {
     id: c.id,
@@ -103,7 +123,9 @@ function itemDto(
     lastMessage: c.messages[0]?.text ?? "Conversa iniciada",
     lastMessageAt: c.lastMessageAt.toISOString(),
     owner: c.assignedToId ? (users.get(c.assignedToId) ?? "Responsável") : null,
+    mine: c.assignedToId === viewerId,
     status: c.status as VirtualStatus,
+    old: isOld(c, now),
     agentEnabled: c.agentEnabled,
     version: c.version,
     pauseUntil: c.pauses[0]?.until?.toISOString() ?? null,
@@ -140,6 +162,8 @@ export async function listVirtualInbox(
   }
   if (data.escalationOnly === "true")
     base.escalations = { some: { status: { not: "RESOLVED" } } };
+  const now = new Date();
+  const old = oldConversation(now);
   const result = await db.$transaction(
     async (tx) => {
       const grouped = await tx.avConversation.groupBy({
@@ -147,9 +171,18 @@ export async function listVirtualInbox(
         where: base,
         _count: { _all: true },
       });
-      const where = {
+      const oldCount = await tx.avConversation.count({
+        where: { ...base, AND: [old] },
+      });
+      const where: Prisma.AvConversationWhereInput = {
         ...base,
-        ...(data.status !== "ALL" ? { status: data.status } : {}),
+        ...(data.status === "OLD"
+          ? { AND: [old] }
+          : data.status === "OPEN"
+            ? { status: "OPEN", NOT: old }
+            : data.status !== "ALL"
+              ? { status: data.status }
+              : {}),
       };
       const total = await tx.avConversation.count({ where });
       const page = Math.min(data.page, Math.max(1, Math.ceil(total / 20)));
@@ -160,7 +193,7 @@ export async function listVirtualInbox(
         skip: (page - 1) * 20,
         take: 20,
       });
-      return { grouped, total, page, rows };
+      return { grouped, oldCount, total, page, rows };
     },
     { isolationLevel: "RepeatableRead" },
   );
@@ -176,12 +209,16 @@ export async function listVirtualInbox(
       result.grouped.find((g) => g.status === status)?._count._all ?? 0,
     ]),
   ) as Record<VirtualStatus, number>;
+  counts.OPEN -= result.oldCount;
   return {
-    items: result.rows.map((c) => itemDto(c, scope.unit.nome, users)),
+    items: result.rows.map((c) =>
+      itemDto(c, scope.unit.nome, users, context.usuario.id, now),
+    ),
     total: result.total,
     page: result.page,
     pageSize: 20,
     counts,
+    oldCount: result.oldCount,
   };
 }
 export async function getVirtualConversation(
@@ -268,7 +305,7 @@ export async function getVirtualConversation(
     ...escalations.map((e) => e.assignedToId),
   ]);
   return {
-    conversation: itemDto(c, scope.unit.nome, users),
+    conversation: itemDto(c, scope.unit.nome, users, context.usuario.id),
     olderCursor:
       messages.length > 200 ? virtualMessageCursor(messages[199]) : null,
     messages: [

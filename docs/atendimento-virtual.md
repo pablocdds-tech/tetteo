@@ -96,6 +96,17 @@ No domínio próprio do PDV, `dominios-publicos.ts` libera apenas as rotas que e
 usa. Conectar número, liberar respostas, IA e informações da unidade continuam só no
 endereço principal.
 
+## Conversas antigas na lista
+
+Conectar um número importa o que o aparelho entregou, e tudo entra como `OPEN`. Para
+não contar como cliente novo, a lista separa em **Antigas** a conversa aberta que só
+tem mensagens `HISTORY` e parou há mais de 7 dias. O prazo mantém entre as novas quem
+escreveu enquanto o número estava desconectado. Qualquer mensagem ao vivo devolve a
+conversa às novas. É cálculo da consulta (`status=OLD` e `oldCount`): nada é gravado.
+
+A lista mostra a hora só para mensagem de hoje; depois, "Ontem", o dia e o ano. **Colocar
+no meu nome** depende do responsável, não da IA da conversa, e responder já faz o mesmo.
+
 ## Iniciar a demonstração
 
 1. Publique a migração aditiva pelo fluxo normal do projeto e entre no sistema com uma unidade ativa.
