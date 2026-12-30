@@ -1,8 +1,9 @@
 // ===========================================================================
 // APP: DUKE — o trainee do dono
 //
-// Marco 1: só a conexão com a assinatura do ChatGPT. As tabelas do canal, das
-// conversas e do pareamento chegam nos marcos seguintes.
+// Marco 1: a conexão com a assinatura do ChatGPT.
+// Marco 3: o canal de WhatsApp, o pareamento, a fila de mensagens recebidas,
+// a conversa e os envios.
 //
 // Como nos outros Apps, nenhum `@relation` para Organizacao ou Usuario: o
 // Kernel não conhece os Apps.
@@ -67,4 +68,188 @@ model DukeConexaoChatgpt {
 
   @@index([usuarioId])
   @@map("duke_conexao_chatgpt")
+}
+
+// ---------------------------------------------------------------------------
+// Marco 3 — o canal de WhatsApp
+// ---------------------------------------------------------------------------
+
+enum SituacaoEventoDuke {
+  RECEBIDO
+  PROCESSANDO
+  RESPONDIDO
+  IGNORADO
+  FALHOU
+}
+
+enum SituacaoSaidaDuke {
+  PENDENTE
+  ENVIANDO
+  ENVIADO
+  INCERTO
+  FALHOU
+  DESCARTADO
+}
+
+/// O número de WhatsApp do Duke. Um por organização, do mesmo dono da conexão
+/// com o ChatGPT.
+model DukeCanalWhatsapp {
+  /// Gerado pelo código antes de gravar: entra no endereço do webhook e na
+  /// cifra do segredo.
+  id            String @id
+  organizacaoId String @unique
+  usuarioId     String
+
+  /// O nome da instância no Evolution. Uma instância serve a um Duke só.
+  instancia               String @unique
+  /// O segredo com que o Evolution assina cada chamada. Cifrado como os tokens.
+  segredoDoWebhookCifrado String
+
+  /// Pausado, o Duke não lê nem responde. É o que o dono usa se perder o celular.
+  pausado         Boolean @default(false)
+  unidadePadraoId String?
+
+  webhookVistoEm DateTime?
+  /// O aviso "minha conexão com o ChatGPT caiu" sai uma vez por queda.
+  quedaAvisadaEm DateTime?
+  /// O aviso do teto de mensagens sai uma vez por janela.
+  tetoAvisadoEm  DateTime?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@map("duke_canal_whatsapp")
+}
+
+/// O aparelho que fala com o Duke. Um pareamento ativo por canal: parear de
+/// novo revoga o anterior.
+model DukePareamento {
+  id      String @id @default(uuid())
+  canalId String
+
+  /// Só a ASSINATURA do código de 6 dígitos. Some quando o código é usado,
+  /// vence ou é invalidado por tentativas erradas.
+  codigoAssinado  String?
+  codigoValidoAte DateTime?
+  tentativas      Int       @default(0)
+
+  /// O telefone que o WhatsApp atestou na mensagem do código, em E.164 sem "+".
+  telefone     String?
+  /// O identificador do contato naquela mensagem.
+  contato      String?
+  confirmadoEm DateTime?
+  revogadoEm   DateTime?
+
+  criadoEm DateTime @default(now())
+
+  @@index([canalId, revogadoEm])
+  @@map("duke_pareamento")
+}
+
+/// Uma mensagem recebida do aparelho pareado: a fila durável do trabalhador.
+/// Mensagem de quem não é o aparelho pareado NÃO vira linha aqui.
+model DukeEvento {
+  id      String @id @default(uuid())
+  canalId String
+
+  /// O identificador da mensagem no WhatsApp. Repetição não gera outra linha.
+  idExterno String
+  /// TEXTO ou NAO_SUPORTADO (foto e áudio chegam no marco 4).
+  tipo      String
+  texto     String?
+
+  situacao SituacaoEventoDuke @default(RECEBIDO)
+  /// Por que foi ignorado ou falhou. Um código curto, nunca conteúdo.
+  motivo   String?
+
+  reservadoPor String?
+  reservadoAte DateTime?
+  tentativas   Int       @default(0)
+
+  /// O horário que o WhatsApp deu à mensagem.
+  recebidoEm   DateTime
+  criadoEm     DateTime  @default(now())
+  processadoEm DateTime?
+
+  @@unique([canalId, idExterno])
+  @@index([situacao, criadoEm])
+  @@map("duke_evento")
+}
+
+/// O assunto: a conversa que vai ao modelo. Recomeça depois de 3 horas de
+/// silêncio, a pedido do dono ou quando fica grande demais.
+model DukeConversa {
+  id      String @id @default(uuid())
+  canalId String
+
+  iniciadaEm           DateTime  @default(now())
+  ultimaMensagemEm     DateTime
+  encerradaEm          DateTime?
+  /// SILENCIO, PEDIDO ou TAMANHO.
+  motivoDoEncerramento String?
+
+  /// A conversa como vai ao modelo (`ItemDeEntrada[]`), com o que ele devolveu
+  /// exatamente como veio. Só cresce quando o ciclo termina em resposta.
+  itens        Json @default("[]")
+  proximaOrdem Int  @default(1)
+
+  @@index([canalId, encerradaEm])
+  @@map("duke_conversa")
+}
+
+/// O registro legível de tudo o que aconteceu numa conversa: o que o dono
+/// escreveu, cada consulta, a resposta e os avisos. É o que a tela vai mostrar.
+model DukeMensagem {
+  id         String @id @default(uuid())
+  conversaId String
+  ordem      Int
+
+  /// ENTRADA (do dono), SAIDA (para o dono) ou INTERNA (consulta).
+  direcao String
+  /// TEXTO, FERRAMENTA ou AVISO.
+  tipo    String
+  texto   String?
+
+  ferramenta String?
+  entrada    String?
+  resultado  String?
+  ok         Boolean?
+
+  duracaoMs       Int?
+  modelo          String?
+  tokensDeEntrada Int?
+  tokensDeSaida   Int?
+
+  criadoEm DateTime @default(now())
+
+  @@unique([conversaId, ordem])
+  @@map("duke_mensagem")
+}
+
+/// Cada envio ao aparelho pareado. A chave impede dois envios do mesmo texto;
+/// envio de resultado incerto nunca é repetido às cegas.
+model DukeSaida {
+  id         String  @id @default(uuid())
+  canalId    String
+  conversaId String?
+
+  /// Idempotência: a origem do envio e o número da parte.
+  chave String @unique
+  texto String
+
+  situacao     SituacaoSaidaDuke @default(PENDENTE)
+  idNoProvedor String?
+  tentativas   Int               @default(0)
+  /// Um código curto do motivo. Nunca conteúdo, nunca telefone.
+  erro         String?
+
+  /// Não sai antes disto: o intervalo entre as partes e a espera da nova tentativa.
+  enviarApos   DateTime  @default(now())
+  reservadoAte DateTime?
+
+  criadoEm  DateTime  @default(now())
+  enviadoEm DateTime?
+
+  @@index([canalId, situacao, criadoEm])
+  @@map("duke_saida")
 }

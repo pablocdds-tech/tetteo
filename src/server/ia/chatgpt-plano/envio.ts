@@ -14,12 +14,13 @@ import { z } from "zod";
 
 /**
  * As rotas internas do Duke — as únicas que o comando remoto sabe chamar. São
- * as mesmas três exceções exatas do `proxy.ts`.
+ * as mesmas exceções exatas do `proxy.ts`.
  */
 export const ROTAS_INTERNAS = {
   importar: "/api/duke/conexao/importar",
   modelo: "/api/duke/conexao/modelo",
   prova: "/api/duke/prova",
+  canal: "/api/duke/canal",
 } as const;
 
 export type RotaInterna = keyof typeof ROTAS_INTERNAS;

@@ -4,17 +4,18 @@ O Duke é o agente de IA do dono, movido pela assinatura do ChatGPT dele. O
 desenho está em `docs/superpowers/specs/2026-12-30-duke-fase-1-design.md`.
 Este guia cobre o que já está no ar.
 
-## O que existe hoje (marcos 1 e 2)
+## O que existe hoje (marcos 1 a 3)
 
 - O login oficial da OpenAI, feito no computador do dono.
 - A credencial cifrada no banco do Tetteo, uma por organização, com um dono.
 - A renovação automática, com uma renovação por vez.
 - O motor que chama o modelo.
 - O ciclo do agente e as cinco consultas de vendas, pedidos e caixa.
-- Dois comandos no computador do dono: escolher o modelo e fazer uma pergunta
-  ao Duke no servidor.
+- A conversa por texto no WhatsApp, só com o aparelho pareado do dono.
+- Os comandos no computador do dono: escolher o modelo, fazer uma pergunta ao
+  Duke no servidor e cuidar do número de WhatsApp.
 
-Ainda não há conversa pelo WhatsApp: ela chega no marco 3.
+Foto e áudio chegam no marco 4; a tela, no marco 5.
 
 Não existe chave de API da OpenAI em lugar nenhum. Se o limite do plano
 acabar ou o acesso cair, o Duke para e avisa; nunca troca para uma API paga.
@@ -81,10 +82,11 @@ acesso só do usuário:
 
 ### Variáveis
 
-| Variável               | Efeito                                                                    |
-| ---------------------- | ------------------------------------------------------------------------- |
-| `DUKE_CREDENTIAL_KEY`  | Chave estável do cofre (32+ caracteres). Sem ela, deriva de `AUTH_SECRET` |
-| `DUKE_RELOGIO_ENABLED` | `false` desliga o relógio da sessão                                       |
+| Variável                   | Efeito                                                                    |
+| -------------------------- | ------------------------------------------------------------------------- |
+| `DUKE_CREDENTIAL_KEY`      | Chave estável do cofre (32+ caracteres). Sem ela, deriva de `AUTH_SECRET` |
+| `DUKE_RELOGIO_ENABLED`     | `false` desliga o relógio da sessão                                       |
+| `DUKE_TRABALHADOR_ENABLED` | `false` desliga o trabalhador que responde no WhatsApp                    |
 
 Trocar `AUTH_SECRET` sem ter `DUKE_CREDENTIAL_KEY` torna a credencial
 ilegível. O efeito é o dono precisar entrar de novo; nenhum token fica
@@ -170,30 +172,144 @@ ChatGPT.
 | `POST /api/duke/conexao/importar` | Receber a credencial depois do login        |
 | `POST /api/duke/conexao/modelo`   | Listar os modelos da conta e gravar um      |
 | `POST /api/duke/prova`            | Fazer uma pergunta ao Duke, a mando do dono |
+| `POST /api/duke/canal`            | Ligar o número, parear, pausar e a unidade  |
 
-As três ficam fora do login e só aceitam o segredo gerado a cada subida do
+As quatro ficam fora do login e só aceitam o segredo gerado a cada subida do
 contêiner, que fica num arquivo dentro dele. Os comandos chegam a elas por
 `ssh … docker exec`. De fora do contêiner, ninguém as usa.
+
+A quinta rota fora do login é a entrada do WhatsApp,
+`POST /api/duke/whatsapp/<canal>`. Quem a chama é o Evolution, pela internet,
+e cada chamada é assinada com o segredo do canal.
 
 O log mostra `[duke] modelo escolhido` e
 `[duke] prova: <desfecho>, <n> consultas, <ms> ms`. Nunca a pergunta, a
 resposta ou um número.
 
+## O Duke no WhatsApp
+
+O Duke conversa por texto com um aparelho só: o do dono. O número dele é uma
+instância do Evolution exclusiva, que não atende clientes.
+
+### Ligar o número
+
+```bash
+npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo>
+npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo> --ligar <instância> --substituir
+```
+
+O primeiro comando mostra a situação e as contas particulares do dono em
+Atendimentos, com o nome da instância de cada uma. O segundo liga o Duke à
+instância e aponta o webhook dela para o Duke.
+
+- O Tetteo recusa a instância que ainda atende numa conta de Atendimentos:
+  antes, desligue a IA e as respostas da equipe dessa conta.
+- `--substituir` confirma a troca quando a instância já entregava as
+  mensagens a outro sistema. Sem ele, nada é trocado.
+- O servidor fala com o Evolution usando a credencial administrativa que já
+  está no ambiente (`EVOLUTION_URL` e `AV_EVOLUTION_API_KEY`). Nenhuma chave é
+  digitada.
+- Ligar de novo troca o segredo do webhook.
+
+### Parear o aparelho
+
+```bash
+npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo> --parear
+```
+
+O comando mostra um código de 6 dígitos. O dono envia só esse código, do
+WhatsApp dele, para o número do Duke.
+
+- O código vale 10 minutos e serve uma vez. Cinco tentativas erradas o
+  invalidam.
+- O aparelho pareado é o telefone que o WhatsApp atestou naquela mensagem. O
+  que a mensagem diz não prova quem é a pessoa.
+- Há um aparelho por vez. Parear de novo troca o aparelho quando o código novo
+  é confirmado. `--desparear` revoga o atual.
+
+### Como uma mensagem é tratada
+
+A entrada confere, nesta ordem: a assinatura do Evolution, o tamanho e o
+formato, a instância, se é grupo ou mensagem do próprio número, **se veio do
+aparelho pareado**, se o Duke está pausado, se a mensagem tem menos de 15
+minutos e se o identificador é novo.
+
+- Mensagem de quem não é o aparelho pareado é descartada: nada do conteúdo é
+  gravado e não há resposta.
+- A entrada só grava a mensagem na fila e responde ao Evolution. O modelo roda
+  depois, no trabalhador.
+- Foto, áudio, figurinha e outros tipos recebem um aviso fixo de que o Duke
+  ainda não lê aquilo.
+
+### Como ele responde
+
+| Regra                      | O que acontece                                                              |
+| -------------------------- | --------------------------------------------------------------------------- |
+| Mensagens seguidas         | O Duke espera 4 segundos de silêncio e responde ao conjunto                 |
+| Mensagem no meio           | A resposta que estava sendo feita não sai; a nova leva as duas perguntas    |
+| Assunto                    | Recomeça depois de 3 horas de silêncio ou com a mensagem "novo assunto"     |
+| Teto de uso                | 30 respostas por hora. Passando disso, um aviso e silêncio até a hora virar |
+| Resposta comprida          | Acima de 3.500 caracteres sai em partes, com 1 segundo entre elas           |
+| Marcação                   | `**negrito**` vira `*negrito*`; título, tabela e cerca de código somem      |
+| Uma unidade só             | Quem enxerga uma unidade só tem essa unidade como padrão                    |
+| Conexão com o ChatGPT caiu | O Duke avisa uma vez e fica em silêncio até a conexão voltar                |
+| Três falhas seguidas       | Desiste daquela mensagem com um aviso fixo                                  |
+
+As respostas só vão para o aparelho pareado. Não existe destinatário
+informado pelo modelo.
+
+### Entrega
+
+O Evolution não aceita chave de idempotência no envio, então a regra é uma só:
+envio de resultado incerto nunca é repetido. Ele fica marcado, é conferido no
+Evolution por até 30 minutos e, se não for achado, continua marcado. O que
+comprovadamente não saiu é tentado até 3 vezes.
+
+### Pausar e a unidade padrão
+
+```bash
+npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo> --pausar
+npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo> --retomar
+npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo> --unidade "<nome>"
+npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo> --sem-unidade
+```
+
+Pausado, o Duke não lê nem responde. É o que o dono usa se perder o celular.
+
+### O que fica gravado
+
+| Tabela                | Guarda                                                                  |
+| --------------------- | ----------------------------------------------------------------------- |
+| `duke_canal_whatsapp` | A instância, o segredo do webhook cifrado, a pausa e a unidade padrão   |
+| `duke_pareamento`     | O telefone pareado e a assinatura do código; nunca o código             |
+| `duke_evento`         | Cada mensagem do dono e a situação dela na fila                         |
+| `duke_conversa`       | O assunto, como vai ao modelo                                           |
+| `duke_mensagem`       | O registro legível: pergunta, cada consulta, resposta, modelo e consumo |
+| `duke_saida`          | Cada envio, com a chave que impede repetição e a situação               |
+
+O log mostra `[duke] canal ligado`, `[duke] aparelho pareado` e os envios não
+confirmados. Nunca o telefone, a pergunta ou a resposta.
+
 ## Quando algo dá errado
 
-| Sintoma                                         | O que fazer                                                            |
-| ----------------------------------------------- | ---------------------------------------------------------------------- |
-| A conexão ficou em "precisa entrar"             | Rodar `entrar`, `provar` e `enviar` de novo                            |
-| O servidor ficou mais de 30 dias sem renovar    | O mesmo: a sessão venceu                                               |
-| `enviar` diz que o contêiner não foi encontrado | Conferir `filtroDoConteiner` em `destino.json`                         |
-| `enviar` devolve 409                            | O Duke da organização já tem outro dono                                |
-| `enviar` devolve 403                            | O usuário não tem `duke.usar` na rede inteira                          |
-| Limite do plano atingido                        | Ver `https://chatgpt.com/settings/usage`. O Duke não usa outro caminho |
-| `perguntar` diz que não há modelo escolhido     | Rodar `modelo --modelo <slug>`                                         |
-| `modelo` diz que o modelo não está na lista     | Escolher um `slug` da lista que o próprio comando mostrou              |
-| `perguntar` ou `modelo` devolve 404             | O e-mail não é o do dono do Duke                                       |
-| O Duke responde "Escolha uma unidade"           | Perguntar com `--unidade`, ou dizer a unidade na pergunta              |
-| O Duke responde que parou por limite            | Perguntar de um jeito mais direto ou com período menor                 |
+| Sintoma                                            | O que fazer                                                                    |
+| -------------------------------------------------- | ------------------------------------------------------------------------------ |
+| A conexão ficou em "precisa entrar"                | Rodar `entrar`, `provar` e `enviar` de novo                                    |
+| O servidor ficou mais de 30 dias sem renovar       | O mesmo: a sessão venceu                                                       |
+| `enviar` diz que o contêiner não foi encontrado    | Conferir `filtroDoConteiner` em `destino.json`                                 |
+| `enviar` devolve 409                               | O Duke da organização já tem outro dono                                        |
+| `enviar` devolve 403                               | O usuário não tem `duke.usar` na rede inteira                                  |
+| Limite do plano atingido                           | Ver `https://chatgpt.com/settings/usage`. O Duke não usa outro caminho         |
+| `perguntar` diz que não há modelo escolhido        | Rodar `modelo --modelo <slug>`                                                 |
+| `modelo` diz que o modelo não está na lista        | Escolher um `slug` da lista que o próprio comando mostrou                      |
+| `perguntar` ou `modelo` devolve 404                | O e-mail não é o do dono do Duke                                               |
+| O Duke responde "Escolha uma unidade"              | Perguntar com `--unidade`, ou dizer a unidade na pergunta                      |
+| O Duke responde que parou por limite               | Perguntar de um jeito mais direto ou com período menor                         |
+| `canal --ligar` diz que a instância ainda atende   | Desligar a IA e as respostas da equipe da conta em Severina › Atendimentos     |
+| `canal --ligar` diz que já entrega a outro sistema | Repetir com `--substituir`, se a troca é mesmo a intenção                      |
+| O Duke não responde no WhatsApp                    | Rodar `canal`: conferir número conectado, mensagens chegando, aparelho e pausa |
+| O código de pareamento não funcionou               | Gerar outro com `canal --parear`; ele vale 10 minutos e 5 tentativas           |
+| Celular perdido ou roubado                         | `canal --pausar` e `canal --desparear`                                         |
 
 ## Consumo, limite e desconexão
 

@@ -22,6 +22,8 @@ describe("as instruções do Duke", () => {
   it("trazem as regras do desenho", () => {
     for (const regra of [
       /Em português, curto e direto/,
+      /Só texto simples: sem negrito/,
+      /faça cada uma só uma vez/,
       /o período, a unidade e a fonte/,
       /Use só o que as ferramentas devolveram\. Sem dado, diga que não tem/,
       /Não faça conta/,

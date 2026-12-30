@@ -7,6 +7,7 @@
  *   npx tsx scripts/chatgpt-plano/duke.ts situacao
  *   npx tsx scripts/chatgpt-plano/duke.ts modelo --email <login no Tetteo> [--modelo <slug>]
  *   npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login no Tetteo> --pergunta "<texto>" [--unidade <nome>]
+ *   npx tsx scripts/chatgpt-plano/duke.ts canal --email <login no Tetteo> [--ligar <instância> [--substituir]] [--parear] [--desparear] [--pausar] [--retomar] [--unidade <nome>] [--sem-unidade]
  *
  * O retorno do login oficial da OpenAI é em 127.0.0.1, que só alcança o
  * computador com o navegador — por isso o login acontece aqui, e não na VPS.
@@ -632,6 +633,134 @@ async function perguntar(
 }
 
 // ---------------------------------------------------------------------------
+// canal — o número de WhatsApp do Duke
+// ---------------------------------------------------------------------------
+
+const tem = (nome: string) => resto.includes(`--${nome}`);
+
+function pedidoDoCanal(email: string): Record<string, unknown> {
+  const base = { usuarioEmail: email };
+  const instancia = opcao("ligar");
+  if (tem("ligar")) {
+    if (!instancia) throw new Error("Informe a instância: --ligar <nome>.");
+    return {
+      ...base,
+      acao: "ligar",
+      instancia,
+      ...(tem("substituir") ? { substituir: true } : {}),
+    };
+  }
+  for (const acao of ["parear", "desparear", "pausar", "retomar"]) {
+    if (tem(acao)) return { ...base, acao };
+  }
+  if (tem("sem-unidade")) return { ...base, acao: "unidade", unidade: null };
+  if (tem("unidade")) {
+    const unidade = opcao("unidade");
+    if (!unidade) throw new Error("Informe a unidade: --unidade <nome>.");
+    return { ...base, acao: "unidade", unidade };
+  }
+  return { ...base, acao: "situacao" };
+}
+
+const simOuNao = (valor: unknown) =>
+  valor === true
+    ? "sim"
+    : valor === false
+      ? "não"
+      : "não foi possível conferir";
+
+async function canal(email: string): Promise<void> {
+  const pedido = pedidoDoCanal(email);
+  const resposta = await chamarServidor("canal", pedido);
+  const corpo = lerJson(resposta.texto);
+  if (resposta.status !== 200 || corpo?.ok !== true) {
+    throw new Error(`O servidor não aceitou: ${motivo(resposta)}`);
+  }
+
+  switch (pedido.acao) {
+    case "ligar":
+      console.log(
+        `Número do Duke ligado à instância ${String(corpo.instancia)}. Próximo passo: canal --parear.`,
+      );
+      return;
+    case "parear": {
+      const codigo = String(corpo.codigo);
+      const ate = new Date(String(corpo.validoAte)).toLocaleTimeString(
+        "pt-BR",
+        {
+          hour: "2-digit",
+          minute: "2-digit",
+        },
+      );
+      console.log(
+        `Código de pareamento: ${codigo.slice(0, 3)} ${codigo.slice(3)}`,
+      );
+      console.log(
+        `Envie só esse código, do seu WhatsApp, para o número do Duke. Vale até ${ate} e serve uma vez.`,
+      );
+      return;
+    }
+    case "desparear":
+      console.log(
+        Number(corpo.revogados) > 0
+          ? "Aparelho despareado. O Duke não lê nem responde até parear de novo."
+          : "Não havia aparelho pareado.",
+      );
+      return;
+    case "pausar":
+    case "retomar":
+      console.log(corpo.pausado === true ? "Duke pausado." : "Duke retomado.");
+      return;
+    case "unidade":
+      console.log(
+        typeof corpo.unidadePadrao === "string"
+          ? `Unidade padrão do Duke: ${corpo.unidadePadrao}.`
+          : "O Duke ficou sem unidade padrão.",
+      );
+      return;
+  }
+
+  const numero = corpo.canal as Record<string, unknown> | null;
+  if (!numero) {
+    console.log("O Duke ainda não tem um número ligado.");
+  } else {
+    console.log(`Instância: ${String(numero.instancia)}`);
+    console.log(
+      `Número conectado ao WhatsApp: ${simOuNao(numero.numeroConectado)}`,
+    );
+    console.log(
+      `Mensagens chegando ao Duke: ${simOuNao(numero.webhookNoDuke)}`,
+    );
+    console.log(
+      `Aparelho pareado: ${corpo.aparelho ? String(corpo.aparelho) : "nenhum"}`,
+    );
+    console.log(`Pausado: ${simOuNao(numero.pausado)}`);
+    console.log(
+      `Unidade padrão: ${numero.unidadePadrao ? String(numero.unidadePadrao) : "nenhuma"}`,
+    );
+    console.log(
+      `Última mensagem recebida: ${numero.ultimaMensagemRecebidaEm ? new Date(String(numero.ultimaMensagemRecebidaEm)).toLocaleString("pt-BR") : "nenhuma ainda"}`,
+    );
+  }
+  console.log(`Modelo: ${corpo.modelo ? String(corpo.modelo) : "nenhum"}`);
+  const contas = (corpo.contasParticulares ?? []) as {
+    nome: string;
+    instancia: string;
+    atendendo: boolean;
+  }[];
+  if (contas.length > 0) {
+    console.log(
+      "Suas contas particulares em Atendimentos (de onde o número pode vir):",
+    );
+    for (const conta of contas) {
+      console.log(
+        `  - ${conta.nome}: instância ${conta.instancia}${conta.atendendo ? " (ainda atendendo: desligue antes de ligar ao Duke)" : ""}`,
+      );
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
 // situacao
 // ---------------------------------------------------------------------------
 
@@ -723,12 +852,19 @@ const comandos: Record<string, () => Promise<void>> = {
     }
     return perguntar(email, pergunta, opcao("unidade"));
   },
+  canal: () => {
+    const email = opcao("email");
+    if (!email) {
+      throw new Error("Informe --email com o seu e-mail de login no Tetteo.");
+    }
+    return canal(email);
+  },
 };
 
 const executar = comando ? comandos[comando] : undefined;
 if (!executar) {
   console.log(
-    'Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao|modelo|perguntar> [--navegador <chrome|edge>] [--modelo <slug>] [--renovar-ja] [--email <login no Tetteo>] [--pergunta "<texto>"] [--unidade <nome>]',
+    'Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao|modelo|perguntar|canal> [--navegador <chrome|edge>] [--modelo <slug>] [--renovar-ja] [--email <login no Tetteo>] [--pergunta "<texto>"] [--unidade <nome>] [--ligar <instância>] [--substituir] [--parear] [--desparear] [--pausar] [--retomar] [--sem-unidade]',
   );
   process.exitCode = 1;
 } else {

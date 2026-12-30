@@ -55,12 +55,27 @@ export async function atenderDono(d: {
   if (!conexao.modelo) return recusar("sem-modelo", AVISOS.semModelo);
 
   const agora = d.agora ?? (() => new Date());
-  const contexto = await contextoDoAgente({
+  let contexto = await contextoDoAgente({
     usuarioId: conexao.usuarioId,
     unidadePadraoId: d.unidadePadraoId,
     montar: contextoDeFundo,
     agora,
   });
+  // Quem enxerga uma unidade só não precisa escolher: ela é a padrão. (Na
+  // prova do marco 2 o modelo preenchia a unidade sozinho em toda consulta.)
+  if (
+    contexto &&
+    !contexto.sessao.unidadeAtiva &&
+    contexto.sessao.unidadesVisiveis.length === 1
+  ) {
+    contexto =
+      (await contextoDoAgente({
+        usuarioId: conexao.usuarioId,
+        unidadePadraoId: contexto.sessao.unidadesVisiveis[0].id,
+        montar: contextoDeFundo,
+        agora,
+      })) ?? contexto;
+  }
   if (!contexto) {
     // Sem sessão: ou o dono perdeu o acesso, ou só a unidade padrão sumiu.
     const naRede = d.unidadePadraoId

@@ -65,8 +65,8 @@ export async function register() {
     process.env.NEXT_RUNTIME === "nodejs" &&
     process.env.NEXT_PHASE !== "phase-production-build"
   ) {
-    // O Duke: o segredo de importação desta subida e o relógio que mantém a
-    // sessão do ChatGPT viva. Nenhum dos dois faz inferência.
+    // O Duke: o segredo das rotas internas desta subida e o relógio que
+    // mantém a sessão do ChatGPT viva. Nenhum dos dois faz inferência.
     const [{ prepararSegredoDeImportacao }, { iniciarRelogioDoDuke }] =
       await Promise.all([
         import("./server/ia/chatgpt-plano/segredo-de-importacao"),
@@ -74,5 +74,14 @@ export async function register() {
       ]);
     await prepararSegredoDeImportacao();
     iniciarRelogioDoDuke();
+
+    // O trabalhador do Duke: responde às mensagens do dono e entrega as
+    // respostas. O conector do WhatsApp chega por aqui, e não pelo App.
+    const [{ iniciarTrabalhadorDoDuke }, { provedorDoAmbiente }] =
+      await Promise.all([
+        import("./app/api/duke/_costura/trabalhador"),
+        import("./app/api/duke/_costura/provedor"),
+      ]);
+    iniciarTrabalhadorDoDuke(provedorDoAmbiente());
   }
 }

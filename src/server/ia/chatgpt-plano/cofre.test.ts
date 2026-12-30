@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import {
+  assinarNoCofre,
   CofreIndisponivel,
   CredencialIlegivel,
   cifrar,
@@ -64,5 +65,30 @@ describe("o cofre", () => {
       CofreIndisponivel,
     );
     assert.throws(() => decifrar(escopo, "abc", {}), CofreIndisponivel);
+  });
+
+  it("assina com a chave do cofre: mesma entrada, mesma assinatura; o resto muda tudo", () => {
+    const assinatura = assinarNoCofre("pareamento:canal-1", "123456", env);
+    assert.equal(
+      assinarNoCofre("pareamento:canal-1", "123456", env),
+      assinatura,
+    );
+    assert.notEqual(
+      assinarNoCofre("pareamento:canal-1", "123457", env),
+      assinatura,
+    );
+    assert.notEqual(
+      assinarNoCofre("pareamento:canal-2", "123456", env),
+      assinatura,
+    );
+    assert.notEqual(
+      assinarNoCofre("pareamento:canal-1", "123456", {
+        AUTH_SECRET: "outro-segredo-tambem-com-mais-de-trinta-e-dois",
+      }),
+      assinatura,
+    );
+    // A assinatura não carrega o texto assinado.
+    assert.equal(assinatura.includes("123456"), false);
+    assert.throws(() => assinarNoCofre("r", "x", {}), CofreIndisponivel);
   });
 });

@@ -94,3 +94,20 @@ export function decifrar(
     throw new CredencialIlegivel();
   }
 }
+
+/**
+ * Assina um texto curto com a chave do cofre. Serve para guardar só a PROVA
+ * de algo que não pode ficar legível no banco — como o código de pareamento:
+ * seis dígitos com um hash comum seriam descobertos por força bruta por quem
+ * copiasse o banco. Com a chave do ambiente na conta, a cópia sozinha não
+ * basta.
+ */
+export function assinarNoCofre(
+  rotulo: string,
+  texto: string,
+  env: Ambiente = process.env,
+): string {
+  return createHmac("sha256", chave(env))
+    .update(`${rotulo}\n${texto}`)
+    .digest("base64url");
+}

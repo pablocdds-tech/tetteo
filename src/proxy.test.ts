@@ -87,10 +87,15 @@ describe("a exceção do assistente privado no proxy", () => {
 });
 
 describe("as exceções das rotas internas do Duke no proxy", () => {
-  test("só as três rotas exatas ficam fora do login", () => {
+  test("só as rotas exatas ficam fora do login", () => {
     assert.equal(exigeLogin("/api/duke/conexao/importar"), false);
     assert.equal(exigeLogin("/api/duke/conexao/modelo"), false);
     assert.equal(exigeLogin("/api/duke/prova"), false);
+    assert.equal(exigeLogin("/api/duke/canal"), false);
+    assert.equal(
+      exigeLogin("/api/duke/whatsapp/3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b"),
+      false,
+    );
   });
 
   test("vizinhos e o resto do Duke continuam atrás do login", () => {
@@ -104,6 +109,11 @@ describe("as exceções das rotas internas do Duke no proxy", () => {
       "/api/duke/prova/x",
       "/api/duke/provas",
       "/api/duke/_costura/atender",
+      "/api/duke/canal/x",
+      "/api/duke/canais",
+      "/api/duke/whatsapp",
+      "/api/duke/whatsapp/nao-e-um-id",
+      "/api/duke/whatsapp/3f2b8c1e-5a4d-4e6f-9a7b-1c2d3e4f5a6b/x",
       "/api/duke/whatsapp",
       "/duke",
     ])

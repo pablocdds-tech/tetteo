@@ -1,9 +1,9 @@
 # Duke — modelo de ameaças
 
-Cobre o que os marcos 1 e 2 puseram no ar: o login da assinatura do ChatGPT,
-a credencial no servidor, a renovação, o ciclo do agente, as cinco consultas e
-o comando de prova. O canal de WhatsApp e a tela entram aqui quando forem
-construídos.
+Cobre o que os marcos 1 a 3 puseram no ar: o login da assinatura do ChatGPT,
+a credencial no servidor, a renovação, o ciclo do agente, as cinco consultas,
+o comando de prova e a conversa por texto no WhatsApp. A tela entra aqui
+quando for construída.
 
 ## O que precisa ser protegido
 
@@ -17,6 +17,9 @@ construídos.
 | Os números do negócio             | Vendas, pedidos e caixa só saem para o dono e, com `store: false`, para a OpenAI |
 | Dado pessoal de cliente e equipe  | Nome, telefone, endereço e documento não podem sair do Tetteo                    |
 | O plano do ChatGPT do dono        | Cada chamada ao modelo gasta do limite dele                                      |
+| O pareamento                      | Decide qual aparelho fala com o Duke e recebe as respostas                       |
+| O segredo do webhook              | Quem o tem entrega "mensagens" ao Duke como se fosse o Evolution                 |
+| As conversas gravadas             | Perguntas do dono e resultados das consultas; só ele pode vê-las                 |
 
 ## Fronteiras de confiança
 
@@ -33,6 +36,11 @@ construídos.
 7. **Dados do banco ↔ modelo.** O que uma consulta devolve (uma descrição de
    sangria, por exemplo) é texto escrito por outras pessoas e entra na
    conversa como dado.
+8. **WhatsApp ↔ número do Duke.** Qualquer pessoa do mundo pode mandar
+   mensagem para o número. Só o aparelho pareado é lido.
+9. **Evolution ↔ aplicação.** O webhook chega pela internet, assinado com o
+   segredo do canal. A assinatura prova quem chamou, não o corpo: o transporte
+   precisa ser https.
 
 ## Abusos considerados
 
@@ -70,6 +78,29 @@ construídos.
 | A resposta da prova vaza tokens ou dados brutos                         | A resposta leva o texto ao dono e o resumo das consultas (nome, argumentos, tamanho, duração); nunca token nem o resultado bruto                    | A resposta do Duke tem os números do negócio, e é para o dono mesmo |
 | O log do contêiner guarda perguntas, respostas ou números               | O log registra desfecho, contagem e duração                                                                                                         | —                                                                   |
 
+### O canal de WhatsApp (marco 3)
+
+| Abuso                                                            | Defesa                                                                                                                                    | Resíduo                                                                        |
+| ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Um desconhecido manda mensagem para o número do Duke             | Só o telefone do aparelho pareado é lido. O resto é descartado antes de gravar: nada do conteúdo fica no banco e não há resposta          | —                                                                              |
+| Alguém escreve "sou o dono" ou imita o jeito dele                | A identidade vem do telefone que o WhatsApp atestou, nunca do texto                                                                       | —                                                                              |
+| Alguém tenta adivinhar o código de pareamento                    | 6 dígitos, 10 minutos, uso único e 5 tentativas; só existe código quando o dono pediu um                                                  | Quem vê o código na tela do dono naquela janela pode parear o próprio aparelho |
+| Cópia do banco revela o código de pareamento                     | Fica só a assinatura, feita com a chave do cofre, que não está no banco                                                                   | Banco **e** ambiente vazados juntos                                            |
+| Celular do dono perdido ou roubado                               | `canal --pausar` e `canal --desparear`. Nesta fase o dano é leitura de números                                                            | Até o dono pausar, quem está com o WhatsApp dele fala com o Duke               |
+| Alguém na internet chama o webhook fingindo ser o Evolution      | Assinatura HS256 com o segredo do canal, conferida antes de ler o corpo; algoritmo fixo; validade curta; limite de chamadas               | Quem tem o segredo (root na VPS ou no Evolution) consegue                      |
+| Webhook de uma instância é entregue em outro canal               | O canal vem do endereço; a instância do evento precisa ser a do canal (403)                                                               | —                                                                              |
+| Corpo gigante ou malformado derruba a entrada                    | Limite de 256 KB contado na leitura; envelope estrito; erro vira resposta, não exceção                                                    | —                                                                              |
+| O Evolution reentrega a mesma mensagem                           | Identificador único por canal: repetição não gera segundo evento                                                                          | —                                                                              |
+| Reconexão despeja mensagens antigas                              | Mensagem com mais de 15 minutos é registrada como ignorada, sem o texto                                                                   | —                                                                              |
+| Duas réplicas respondem em dobro durante uma publicação          | Fila no banco com reserva por canal; envio com chave única e um por vez por canal                                                         | —                                                                              |
+| Envio de resultado incerto é repetido e o dono recebe duas vezes | Incerto nunca volta para a fila: é só conferido no Evolution                                                                              | Uma resposta pode não chegar; fica marcada                                     |
+| O modelo manda a resposta para outro número                      | Não existe destinatário informado pelo modelo: o envio lê o aparelho pareado na hora                                                      | —                                                                              |
+| O dono (ou quem está com o celular) dispara mensagens sem parar  | Teto de 30 respostas por hora, com um aviso e silêncio; limites do ciclo por pergunta                                                     | Até 30 respostas por hora gastam o plano                                       |
+| O número do Duke continua atendendo clientes                     | A ligação recusa instância com IA ou respostas da equipe ligadas em Atendimentos, e instância de outra pessoa ou de outra parte do Tetteo | Alguém religar essa instância em Atendimentos tira o webhook do Duke           |
+| A troca de webhook derruba outro sistema sem querer              | Instância que já entrega a outro endereço só é trocada com a confirmação explícita                                                        | —                                                                              |
+| O log guarda telefone, pergunta ou resposta                      | O log registra acontecimentos e códigos curtos                                                                                            | —                                                                              |
+| Outro diretor lê as conversas do Duke                            | Não existe tela nem rota que as mostre; as tabelas não têm ligação com o Kernel                                                           | Quem tem acesso ao banco lê                                                    |
+
 ## O terceiro caminho até o motor
 
 O desenho previa dois caminhos até o motor do plano: a mensagem do aparelho
@@ -89,10 +120,11 @@ o ambiente, de onde saem os tokens.
 ## O que ainda não existe
 
 - Não há tela nem botão de desconectar: a revogação é feita nas configurações
-  do ChatGPT.
-- Não há WhatsApp, pareamento nem histórico gravado: cada pergunta de prova
-  começa do zero e não deixa conversa no banco.
-- Não há teto de perguntas por hora: ele chega com o canal, no marco 3.
+  do ChatGPT. O número, o pareamento, a pausa e a unidade são cuidados pelo
+  comando `canal`.
+- O Duke não lê foto nem áudio: chegam no marco 4.
+- A pergunta de prova pelo comando `perguntar` não entra no teto de 30 por
+  hora nem deixa conversa no banco.
 - A assinatura só pode trabalhar para o dono. Os marcos seguintes precisam
   manter isso: nenhum outro webhook, canal, App, rotina ou usuário alcança o
   motor do plano.

@@ -187,10 +187,17 @@ describe("POST /api/duke/prova: a resposta", () => {
     );
   });
 
-  test("sem unidade: a ferramenta do PDV pede a unidade e o Duke repassa", async () => {
+  test("sem unidade e com mais de uma: a ferramenta do PDV pede a unidade e o Duke repassa", async () => {
+    await db.unidade.create({
+      data: {
+        organizacaoId: pronto.c.org.id,
+        nome: "Loja Exemplo Sul",
+        codigo: "SUL",
+      },
+    });
     const { motor, pedidos } = motorDeRoteiro([
       pede("pedidos_em_andamento", {}),
-      responde("De qual unidade? Tenho a Loja Exemplo Centro."),
+      responde("De qual unidade: Loja Exemplo Centro ou Loja Exemplo Sul?"),
     ]);
     const resposta = await chamar(
       { usuarioEmail: pronto.c.diretor.email, pergunta: "Tem pedido parado?" },
@@ -202,7 +209,7 @@ describe("POST /api/duke/prova: a resposta", () => {
     const volta = pedidos[1].entrada.at(-1);
     assert.ok(volta?.tipo === "resultado-de-ferramenta");
     assert.deepEqual(JSON.parse(volta.saida), {
-      erro: "Escolha uma unidade para continuar. Unidades disponíveis: Loja Exemplo Centro.",
+      erro: "Escolha uma unidade para continuar. Unidades disponíveis: Loja Exemplo Centro, Loja Exemplo Sul.",
     });
   });
 });
