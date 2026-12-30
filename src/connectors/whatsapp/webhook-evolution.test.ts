@@ -302,3 +302,74 @@ test("instância com nome absurdo, ou data que não é objeto, é 400", () => {
   const r = interpretarWebhook(semData);
   assert.deepEqual(r.ok ? null : r.status, 400);
 });
+
+test("áudio: só o identificador, a duração declarada e se foi encaminhado", () => {
+  const audio = (audioMessage: Record<string, unknown>, extra = {}) =>
+    interpretarWebhook(
+      envelope("messages.upsert", {
+        key: {
+          id: "AUDIO-1",
+          fromMe: false,
+          remoteJid: "5511900000012@s.whatsapp.net",
+          ...extra,
+        },
+        messageTimestamp: 1789081200,
+        message: { audioMessage },
+      }),
+    );
+
+  const voz = audio({
+    mimetype: "audio/ogg; codecs=opus",
+    seconds: 7,
+    ptt: true,
+    url: "https://private.invalid",
+    mediaKey: "chave-privada",
+    waveform: "bytes-privados",
+  });
+  assert.ok(voz.ok && voz.evento.tipo === "messages.upsert");
+  assert.deepEqual(voz.evento.audio, {
+    idMensagem: "AUDIO-1",
+    segundos: 7,
+    encaminhado: false,
+  });
+  assert.equal(voz.evento.texto, undefined);
+  assert.equal(voz.evento.midia, undefined);
+  assert.doesNotMatch(
+    JSON.stringify(voz.evento),
+    /private.invalid|chave-privada|bytes-privados/,
+  );
+
+  // Encaminhado, pela marca ou pela contagem do WhatsApp.
+  for (const contextInfo of [{ isForwarded: true }, { forwardingScore: 2 }]) {
+    const r = audio({ mimetype: "audio/mpeg", seconds: 30.4, contextInfo });
+    assert.ok(r.ok && r.evento.tipo === "messages.upsert");
+    assert.deepEqual(r.evento.audio, {
+      idMensagem: "AUDIO-1",
+      segundos: 30,
+      encaminhado: true,
+    });
+  }
+
+  // Duração ausente ou estranha fica sem valor: não é inventada.
+  for (const seconds of [undefined, "12", -1, Number.NaN]) {
+    const r = audio({ mimetype: "audio/ogg", seconds });
+    assert.ok(r.ok && r.evento.tipo === "messages.upsert");
+    assert.equal(r.evento.audio?.segundos, null);
+  }
+});
+
+test("áudio próprio ou de grupo não é exposto para processamento", () => {
+  for (const [fromMe, remoteJid] of [
+    [true, "5511900000012@s.whatsapp.net"],
+    [false, "120363000000000001@g.us"],
+  ] as const) {
+    const r = interpretarWebhook(
+      envelope("messages.upsert", {
+        key: { id: "AUDIO-2", fromMe, remoteJid },
+        message: { audioMessage: { mimetype: "audio/ogg", seconds: 3 } },
+      }),
+    );
+    assert.ok(r.ok && r.evento.tipo === "messages.upsert");
+    assert.equal(r.evento.audio, undefined);
+  }
+});

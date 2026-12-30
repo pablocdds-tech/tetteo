@@ -85,6 +85,15 @@ export type EventoDaEvolution =
       recebidaEm?: Date | null;
       /** Sem URL, chave de mídia ou bytes vindos do remetente. */
       midia?: { idMensagem: string };
+      /**
+       * Nota de voz ou arquivo de áudio. A duração é a que o aparelho de quem
+       * enviou declarou; `encaminhado` diz que a fala pode ser de outra pessoa.
+       */
+      audio?: {
+        idMensagem: string;
+        segundos: number | null;
+        encaminhado: boolean;
+      };
     };
 
 export type Interpretacao =
@@ -170,6 +179,16 @@ function conteudoDeEntrada(message: Record<string, unknown> | undefined) {
       (foto.mimetype === "application/octet-stream" &&
         typeof foto.fileName === "string" &&
         /\.(?:xml|pdf)$/i.test(foto.fileName)));
+  const voz =
+    atual.audioMessage &&
+    typeof atual.audioMessage === "object" &&
+    !Array.isArray(atual.audioMessage)
+      ? (atual.audioMessage as Record<string, unknown>)
+      : null;
+  const contextoDaVoz = (voz?.contextInfo ?? null) as {
+    isForwarded?: unknown;
+    forwardingScore?: unknown;
+  } | null;
   const estendido = atual.extendedTextMessage as { text?: unknown } | undefined;
   const texto =
     atual.conversation ??
@@ -183,6 +202,20 @@ function conteudoDeEntrada(message: Record<string, unknown> | undefined) {
         ? texto
         : undefined,
     temFoto,
+    audio: voz
+      ? {
+          segundos:
+            typeof voz.seconds === "number" &&
+            Number.isFinite(voz.seconds) &&
+            voz.seconds >= 0
+              ? Math.round(voz.seconds)
+              : null,
+          encaminhado:
+            contextoDaVoz?.isForwarded === true ||
+            (typeof contextoDaVoz?.forwardingScore === "number" &&
+              contextoDaVoz.forwardingScore > 0),
+        }
+      : null,
   };
 }
 
@@ -315,6 +348,9 @@ export function interpretarWebhook(texto: string): Interpretacao {
           ...(entrada?.texto !== undefined ? { texto: entrada.texto } : {}),
           ...(privada ? { recebidaEm: paraData(d.data.messageTimestamp) } : {}),
           ...(entrada?.temFoto ? { midia: { idMensagem: d.data.key.id } } : {}),
+          ...(entrada?.audio
+            ? { audio: { idMensagem: d.data.key.id, ...entrada.audio } }
+            : {}),
         },
       };
     }
