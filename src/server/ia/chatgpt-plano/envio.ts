@@ -13,21 +13,38 @@ import { z } from "zod";
  */
 
 /**
- * Roda DENTRO do contêiner: lê a credencial da entrada padrão, pega o segredo
- * de importação desta subida e entrega os dois à própria aplicação, por
- * 127.0.0.1. Imprime só o status e o começo da resposta — que nunca tem token.
+ * As rotas internas do Duke — as únicas que o comando remoto sabe chamar. São
+ * as mesmas três exceções exatas do `proxy.ts`.
  */
-export const TRECHO_DE_IMPORTACAO = [
-  'const fs=require("fs"),os=require("os"),path=require("path");',
-  'let d="";process.stdin.setEncoding("utf8");',
-  'process.stdin.on("data",(c)=>{d+=c});',
-  'process.stdin.on("end",async()=>{try{',
-  'const s=fs.readFileSync(path.join(os.tmpdir(),"tetteo-duke-importacao"),"utf8").trim();',
-  'const r=await fetch("http://127.0.0.1:"+(process.env.PORT||"3000")+"/api/duke/conexao/importar",',
-  '{method:"POST",headers:{"content-type":"application/json","x-duke-importacao":s},body:d});',
-  'const t=await r.text();console.log(r.status+" "+t.slice(0,300));process.exit(r.ok?0:1);',
-  '}catch(e){console.log("0 a aplicacao nao respondeu dentro do conteiner");process.exit(1)}});',
-].join("");
+export const ROTAS_INTERNAS = {
+  importar: "/api/duke/conexao/importar",
+  modelo: "/api/duke/conexao/modelo",
+  prova: "/api/duke/prova",
+} as const;
+
+export type RotaInterna = keyof typeof ROTAS_INTERNAS;
+
+/**
+ * Roda DENTRO do contêiner: lê o corpo da entrada padrão, pega o segredo desta
+ * subida e entrega os dois à própria aplicação, por 127.0.0.1. Imprime só o
+ * status e a resposta da rota — que nunca tem token.
+ */
+export function trechoRemoto(rota: RotaInterna): string {
+  return [
+    'const fs=require("fs"),os=require("os"),path=require("path");',
+    'let d="";process.stdin.setEncoding("utf8");',
+    'process.stdin.on("data",(c)=>{d+=c});',
+    'process.stdin.on("end",async()=>{try{',
+    'const s=fs.readFileSync(path.join(os.tmpdir(),"tetteo-duke-importacao"),"utf8").trim();',
+    `const r=await fetch("http://127.0.0.1:"+(process.env.PORT||"3000")+"${ROTAS_INTERNAS[rota]}",`,
+    '{method:"POST",headers:{"content-type":"application/json","x-duke-importacao":s},body:d});',
+    'const t=await r.text();console.log(r.status+" "+t.slice(0,20000));process.exit(r.ok?0:1);',
+    '}catch(e){console.log("0 a aplicacao nao respondeu dentro do conteiner");process.exit(1)}});',
+  ].join("");
+}
+
+/** O trecho da importação, como no marco 1. */
+export const TRECHO_DE_IMPORTACAO = trechoRemoto("importar");
 
 const NOME_SIMPLES = /^[A-Za-z0-9_.-]{1,80}$/;
 
@@ -44,11 +61,14 @@ export const destinoDoEnvio = z
 
 export type DestinoDoEnvio = z.infer<typeof destinoDoEnvio>;
 
-export function comandoRemoto(filtroDoConteiner: string): string {
+export function comandoRemoto(
+  filtroDoConteiner: string,
+  rota: RotaInterna = "importar",
+): string {
   if (!NOME_SIMPLES.test(filtroDoConteiner)) {
     throw new Error("filtro do contêiner inválido");
   }
-  const programa = Buffer.from(TRECHO_DE_IMPORTACAO, "utf8").toString("base64");
+  const programa = Buffer.from(trechoRemoto(rota), "utf8").toString("base64");
   return [
     `c=$(docker ps --filter name=${filtroDoConteiner} --format '{{.Names}}' | head -n 1);`,
     `[ -n "$c" ] || { echo "0 conteiner do Tetteo nao encontrado"; exit 3; };`,
@@ -56,12 +76,15 @@ export function comandoRemoto(filtroDoConteiner: string): string {
   ].join(" ");
 }
 
-export function argumentosDoSsh(destino: DestinoDoEnvio): string[] {
+export function argumentosDoSsh(
+  destino: DestinoDoEnvio,
+  rota: RotaInterna = "importar",
+): string[] {
   return [
     "-o",
     "BatchMode=yes",
     ...(destino.chave ? ["-i", destino.chave] : []),
     destino.ssh,
-    comandoRemoto(destino.filtroDoConteiner),
+    comandoRemoto(destino.filtroDoConteiner, rota),
   ];
 }
