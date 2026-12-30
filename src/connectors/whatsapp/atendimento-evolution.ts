@@ -5,18 +5,27 @@ import type {
 } from "@/server/atendimento-provedor";
 import { createHash } from "node:crypto";
 import { variantesTelefoneBrasil } from "@/lib/telefone";
-import type { ChannelSendResult } from "@/server/atendimento-canal";
+import {
+  sameChannelText,
+  type ChannelSendResult,
+} from "@/server/atendimento-canal";
 import { channelHttp, record, string } from "./atendimento-http";
 import { readEvolutionHistoryPage } from "./atendimento-evolution-historico";
 import { lookupEvolutionContactNames } from "./atendimento-evolution-contatos";
 import { readEvolutionMessageMedia } from "./atendimento-evolution-midia";
+export type EvolutionOutgoing = {
+  recipient: string;
+  sentAt: Date;
+  providerId?: string;
+  /**
+   * Resposta de pessoa, que sai sem o protocolo. O texto prova o envio só se
+   * uma única mensagem servir e ela não pertencer a outra fala já registrada.
+   */
+  plain?: { text: string; claimedIds: string[] };
+};
 export function evolutionAttendance(
   config: Extract<LiveChannelConfig, { provider: "EVOLUTION" }>,
-  lookup?: (id: string) => Promise<{
-    recipient: string;
-    sentAt: Date;
-    providerId?: string;
-  } | null>,
+  lookup?: (id: string) => Promise<EvolutionOutgoing | null>,
 ): ChannelManagement {
   const { settings, secrets } = config,
     instance = encodeURIComponent(settings.instance);
@@ -26,10 +35,7 @@ export function evolutionAttendance(
       headers: { apikey: secrets.apiKey!, "Content-Type": "application/json" },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
-  const recent = new Map<
-    string,
-    { recipient: string; sentAt: Date; providerId?: string }
-  >();
+  const recent = new Map<string, EvolutionOutgoing>();
   type FoundReceipt = {
     item: Record<string, unknown>;
     providerId: string;
@@ -95,7 +101,10 @@ export function evolutionAttendance(
             const key = record(item.key),
               message = record(item.message),
               timestamp = Number(item.messageTimestamp) * 1000,
-              providerId = string(key.id);
+              providerId = string(key.id),
+              text =
+                string(message.conversation) ||
+                string(record(message.extendedTextMessage).text);
             return (
               Number.isFinite(timestamp) &&
               timestamp >= context.sentAt.getTime() - 60000 &&
@@ -104,10 +113,11 @@ export function evolutionAttendance(
               key.remoteJid === remoteJid &&
               /^[^\s\x00-\x1f\x7f]{1,200}$/.test(providerId) &&
               (!context.providerId || providerId === context.providerId) &&
-              (
-                string(message.conversation) ||
-                string(record(message.extendedTextMessage).text)
-              ).endsWith(`Protocolo: SV-${correlationId}`)
+              (text.endsWith(`Protocolo: SV-${correlationId}`) ||
+                (!!context.plain &&
+                  (!!context.providerId ||
+                    (sameChannelText(text, context.plain.text) &&
+                      !context.plain.claimedIds.includes(providerId)))))
             );
           });
           if (found.length) break;
@@ -258,20 +268,26 @@ export function evolutionAttendance(
         input.text.length > 4000
       )
         return { state: "FAILED", error: "INVALID_MESSAGE" };
-      recent.set(input.correlationId, {
-        recipient: input.recipient,
-        sentAt: new Date(),
-      });
+      // Sem protocolo, conferir depende do que já foi registrado na conversa:
+      // isso quem sabe é o banco, não a memória deste processo.
+      if (!input.hideReference)
+        recent.set(input.correlationId, {
+          recipient: input.recipient,
+          sentAt: new Date(),
+        });
       try {
         const result = record(
           await api("message/sendText", {
             number: input.recipient.slice(1),
-            text: `${input.text}\n\nProtocolo: SV-${input.correlationId}`,
+            text: input.hideReference
+              ? input.text
+              : `${input.text}\n\nProtocolo: SV-${input.correlationId}`,
             linkPreview: false,
           }),
         );
         const id = string(record(result.key).id);
-        if (id) recent.get(input.correlationId)!.providerId = id;
+        const remembered = recent.get(input.correlationId);
+        if (id && remembered) remembered.providerId = id;
         return id
           ? { state: "ACCEPTED", providerId: id }
           : { state: "UNCERTAIN", error: "PROVIDER_ID_MISSING" };

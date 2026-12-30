@@ -265,6 +265,10 @@ revistos e controles:
 - **Prova de entrega errada.** Aceitar o número sem o nono dígito não troca a prova:
   ID do provedor, protocolo e janela de horário identificam o mesmo envio.
 
+- **Resposta sem protocolo.** Tirar o código do texto do cliente troca a prova por
+  comparação. O erro possível é deixar um envio como incerto, nunca repetir a
+  mensagem; IDs já usados por outra fala não servem de prova.
+
 ## Criticality calibration
 
 - `critical`: leitura irrestrita entre organizações ou execução remota sem autenticação. Não identificadas nesta revisão; seriam impeditivas de publicação.

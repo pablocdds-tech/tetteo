@@ -253,6 +253,15 @@ teste é pedido com ele. A consulta de entrega aceita as duas formas do **mesmo*
 número e continua exigindo ID do provedor, horário e protocolo. Migração aditiva:
 `20261229234000_av_respostas_da_equipe`.
 
+#### Conferência de um envio interrompido
+
+Sem o protocolo, uma resposta da equipe com resultado incerto só é dada como enviada
+se **uma única** mensagem do período tiver o mesmo destinatário e o mesmo texto e não
+pertencer a outra resposta do painel nem a algo digitado no celular. Havendo dúvida,
+como dois "ok" iguais, ela continua incerta, nada é reenviado e, após quatro
+consultas, vira pendência para a equipe. O ID devolvido pelo provedor, quando existe,
+dispensa a comparação de texto.
+
 ### Evolution
 
 **Atendimentos → WhatsApp** prioriza uma conta real conectada, inclusive quando a
@@ -296,8 +305,10 @@ Entre os lotes, a trava da conta é liberada para as mensagens ao vivo.
 
 Respostas digitadas no celular da loja chegam pelo webhook com `fromMe` e entram
 na conversa como fala da equipe, sem abrir turno, janela de envio ou mudar o
-controle da IA. O eco de um envio do próprio Tetteo é reconhecido pelo rodapé
-`Protocolo: SV-…` e ignorado, pois a fila de saída já registra essa fala.
+controle da IA. A cópia de um envio do próprio Tetteo é ignorada, pois a fila de saída já registra
+essa fala: saídas da IA e testes trazem o rodapé `Protocolo: SV-…`; a resposta de
+uma pessoa é reconhecida por cliente, texto e horário enquanto o envio não tem
+resultado.
 
 O limite é o que a Evolution armazenou, e não todo o conteúdo existente no
 celular. Na versão 2.3.7, **Sync Full History** no Manager e
@@ -354,7 +365,7 @@ Use uma instância **exclusiva para clientes**. As instâncias `EVOLUTION_INSTAN
 
 O servidor permite apenas `EVOLUTION_URL` e a lista administrativa `AV_EVOLUTION_ALLOWED_ORIGINS` (origens/base URLs separadas por vírgula). Campos do navegador não abrem URL arbitrária; redirects são recusados. Adicionar servidor exige configurar essa lista no ambiente privado, sem gravar a API key no arquivo. Um webhook diferente já existente exige confirmação explícita de substituição; nunca use essa opção na instância interna.
 
-Contrato consultado: Evolution/Baileys **2.3.7**, [DTO de envio](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/dto/sendMessage.dto.ts), [webhook](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/integrations/event/webhook/webhook.controller.ts). O JWT HS256 autentica a chamada, mas não assina o corpo; exige TLS e segredo privado forte. Eventos são vinculados à instância. LID sem telefone alternativo autenticado não é convertido em número. Não existe idempotência nativa de envio: a outbox persiste a intenção e usa um protocolo visível único para reconciliar por destinatário, período e mensagem. Se faltar prova, mantém incerteza e pede conferência humana.
+Contrato consultado: Evolution/Baileys **2.3.7**, [DTO de envio](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/dto/sendMessage.dto.ts), [webhook](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/integrations/event/webhook/webhook.controller.ts). O JWT HS256 autentica a chamada, mas não assina o corpo; exige TLS e segredo privado forte. Eventos são vinculados à instância. LID sem telefone alternativo autenticado não é convertido em número. Não existe idempotência nativa de envio: a outbox persiste a intenção e reconcilia por destinatário, período e mensagem. Saídas da IA e testes levam um protocolo visível único; a resposta de uma pessoa sai só com o que ela escreveu. Se faltar prova, mantém incerteza e pede conferência humana.
 
 **Consultar estado do teste** também consulta os recibos persistidos pelo
 Evolution quando a aceitação já é conhecida. A consulta exige mensagem única da

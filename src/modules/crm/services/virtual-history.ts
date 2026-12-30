@@ -888,7 +888,7 @@ async function processHistoryStream(
       const echoes = await virtualServiceEchoes(
         db,
         job.accountId,
-        messages.map((message) => (message.fromSelf ? message.text : "")),
+        messages.map((message) => (message.fromSelf ? message : null)),
       );
       const fresh = messages.filter(
         (message, index) =>

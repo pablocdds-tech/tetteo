@@ -102,6 +102,7 @@ async function fixture() {
     ehDiretor: false,
   };
   let sends = 0;
+  const hidden: boolean[] = [];
   const management: ChannelManagementFactory = async (accountId) => {
     const config = await liveChannelConfiguration(accountId);
     return {
@@ -118,8 +119,9 @@ async function fixture() {
         status: "OPEN",
       }),
       webhook: async () => {},
-      sendText: async () => {
+      sendText: async (input) => {
         sends++;
+        hidden.push(input.hideReference === true);
         return { state: "ACCEPTED", providerId: `fixture:${randomUUID()}` };
       },
       sendMedia: async () => ({ state: "FAILED", error: "MEDIA_DISABLED" }),
@@ -210,6 +212,7 @@ async function fixture() {
     op,
     inbound,
     sends: () => sends,
+    hidden,
   };
 }
 type Fixture = Awaited<ReturnType<typeof fixture>>;
@@ -727,6 +730,8 @@ test("equipe responde sem Gemini nem fatos, depois do teste observado, e a IA co
     });
     assert.equal(sent.author, "HUMAN");
     assert.equal(sent.state, "ACCEPTED");
+    // O teste de entrega leva o código; a resposta da pessoa, não.
+    assert.deepEqual(f.hidden, [false, true]);
 
     // Outra conversa espera um turno da IA, que não pode acontecer.
     const other = (

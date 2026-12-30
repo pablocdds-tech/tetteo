@@ -116,6 +116,76 @@ test("destinatário com nono dígito encontra o envio que o WhatsApp guardou sem
   assert.equal(await adapter.consultDelivery!(correlationId), null);
 });
 
+test("resposta de pessoa sai sem protocolo; a da IA e o teste continuam com ele", async (t) => {
+  const sent: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (_url: string | URL | Request, init?: RequestInit) => {
+      sent.push(JSON.parse(String(init?.body)).text);
+      return Response.json({ key: { id: providerId } });
+    },
+  );
+  const adapter = evolutionAttendance(config);
+  const message = { recipient, text: "Já saiu para entrega.", correlationId };
+  assert.deepEqual(
+    await adapter.sendText({ ...message, hideReference: true }),
+    {
+      state: "ACCEPTED",
+      providerId,
+    },
+  );
+  await adapter.sendText(message);
+  assert.deepEqual(sent, [
+    "Já saiu para entrega.",
+    `Já saiu para entrega.\n\nProtocolo: SV-${correlationId}`,
+  ]);
+});
+
+test("envio sem protocolo só é provado por uma mensagem igual, única e sem outro dono", async (t) => {
+  const text = "Ok, combinado!\nAté já.";
+  const item = (id: string, conversation: string) => ({
+    ...row(),
+    key: { ...row().key, id },
+    message: { conversation },
+  });
+  let records: unknown[] = [];
+  let claimedIds: string[] = [];
+  let known: string | undefined;
+  t.mock.method(globalThis, "fetch", async () => response(records));
+  const consult = () =>
+    evolutionAttendance(config, async () => ({
+      recipient,
+      sentAt,
+      ...(known ? { providerId: known } : {}),
+      plain: { text, claimedIds },
+    })).consultStatus(correlationId);
+
+  records = [item("igual", "Ok, combinado!\r\nAté já. ")];
+  assert.deepEqual(await consult(), { state: "ACCEPTED", providerId: "igual" });
+  records = [item("outro", "Ok, combinado! Até amanhã.")];
+  assert.equal((await consult()).state, "UNCERTAIN");
+  // Duas iguais: não dá para saber qual é. Fica incerto, e nada é reenviado.
+  records = [item("a", text), item("b", text)];
+  assert.equal((await consult()).state, "UNCERTAIN");
+  // Uma delas já é de outra fala: sobra só a nossa.
+  claimedIds = ["a"];
+  assert.deepEqual(await consult(), { state: "ACCEPTED", providerId: "b" });
+  claimedIds = ["a", "b"];
+  assert.equal((await consult()).state, "UNCERTAIN");
+  // Com o ID devolvido pelo provedor, é ele que vale.
+  known = "b";
+  claimedIds = ["a"];
+  assert.deepEqual(await consult(), { state: "ACCEPTED", providerId: "b" });
+  // Enviada antes desta mudança, ainda com o protocolo no fim.
+  known = undefined;
+  records = [item("antiga", `${text}\n\nProtocolo: SV-${correlationId}`)];
+  assert.deepEqual(await consult(), {
+    state: "ACCEPTED",
+    providerId: "antiga",
+  });
+});
+
 test("recibos consultados são monotônicos na ordem desordenada e status desconhecido não prova entrega", async (t) => {
   const cases = [
     { updates: ["READ", "ERROR", "SERVER_ACK", "DELIVERY_ACK"], state: "READ" },
