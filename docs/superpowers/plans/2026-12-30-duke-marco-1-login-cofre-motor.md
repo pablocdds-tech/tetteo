@@ -112,20 +112,20 @@ Expected: a última linha imprime `.env.local` (o arquivo é ignorado pelo Git).
 
 - [ ] **Step 2: Apontar os testes para um banco só desta pasta**
 
-Outras conversas rodam testes que apagam tabelas. Um banco próprio evita colisão.
+Outras conversas rodam testes que apagam tabelas. Um banco próprio evita colisão. O Postgres local precisa estar no ar e o banco precisa nascer em UTF-8: no Windows o padrão é WIN1252, e as migrações têm acentos.
 
 ```bash
 node -e "
 const fs=require('fs');let t=fs.readFileSync('.env.local','utf8');
 t=t.replace(/^(DATABASE_URL_TESTE=\"?)([^\"\r\n]+)/m,(m,p,u)=>{const x=new URL(u);x.pathname='/tetteo_duke_test';return p+x.toString()});
 fs.writeFileSync('.env.local',t);console.log('ok');"
-npx tsx -e "
+node -e "
 require('dotenv').config({path:'.env.local',quiet:true});
 const {Client}=require('pg');
 (async()=>{const u=new URL(process.env.DATABASE_URL_TESTE);const nome=u.pathname.slice(1);u.pathname='/postgres';
 const c=new Client({connectionString:u.toString()});await c.connect();
 const r=await c.query('select 1 from pg_database where datname=\$1',[nome]);
-if(!r.rowCount) await c.query('create database '+nome);
+if(!r.rowCount) await c.query('create database '+nome+\" template template0 encoding 'UTF8' lc_collate 'C' lc_ctype 'C'\");
 await c.end();console.log('banco de teste pronto:',nome)})()"
 ```
 
@@ -273,7 +273,7 @@ CREATE INDEX "duke_conexao_chatgpt_usuarioId_idx" ON "duke_conexao_chatgpt"("usu
 
 ```bash
 npx prisma generate
-npx tsx -e "require('dotenv').config({path:'.env.local',quiet:true}); process.env.DATABASE_URL=process.env.DATABASE_URL_TESTE; require('child_process').execSync('npx prisma migrate deploy',{stdio:'inherit',env:process.env})"
+node -e "require('dotenv').config({path:'.env.local',quiet:true}); process.env.DATABASE_URL=process.env.DATABASE_URL_TESTE; require('child_process').execSync('npx prisma migrate deploy',{stdio:'inherit',env:process.env})"
 ```
 
 Expected: a lista de migrações aplicadas termina em `20261230090000_duke_conexao` e a mensagem final diz que todas foram aplicadas.
@@ -281,10 +281,10 @@ Expected: a lista de migrações aplicadas termina em `20261230090000_duke_conex
 - [ ] **Step 7: Conferir que schema e migração dizem a mesma coisa**
 
 ```bash
-npx tsx -e "require('dotenv').config({path:'.env.local',quiet:true}); process.env.DATABASE_URL=process.env.DATABASE_URL_TESTE; require('child_process').execSync('npx prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code',{stdio:'inherit',env:process.env})"
+node -e "require('dotenv').config({path:'.env.local',quiet:true}); process.env.DATABASE_URL=process.env.DATABASE_URL_TESTE; require('child_process').execSync('npx prisma migrate diff --from-config-datasource --to-schema prisma/schema --exit-code',{stdio:'inherit',env:process.env})"
 ```
 
-Expected: `No difference detected.` e saída com código 0. Se esta versão do Prisma recusar alguma opção, rode `npx prisma migrate diff --help` e use a forma equivalente "do banco configurado para o schema". Qualquer diferença listada é erro na migração do Step 5: corrija o SQL, recrie o banco de teste e repita o Step 6.
+Expected: nenhuma linha da saída cita `duke`. O repositório já tem diferenças antigas em tabelas de outros módulos (restrições escritas à mão nas migrações); elas aparecem aqui e não são desta task. Se esta versão do Prisma recusar alguma opção, rode `npx prisma migrate diff --help` e use a forma equivalente "do banco configurado para o schema". Qualquer diferença listada é erro na migração do Step 5: corrija o SQL, recrie o banco de teste e repita o Step 6.
 
 - [ ] **Step 8: Escrever o cenário dos testes com banco**
 
