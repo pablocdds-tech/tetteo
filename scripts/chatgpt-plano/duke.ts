@@ -1,0 +1,560 @@
+/**
+ * O LOGIN DO DUKE NO COMPUTADOR DO DONO.
+ *
+ *   npx tsx scripts/chatgpt-plano/duke.ts entrar
+ *   npx tsx scripts/chatgpt-plano/duke.ts provar [--modelo <slug>]
+ *   npx tsx scripts/chatgpt-plano/duke.ts enviar --email <login no Tetteo>
+ *   npx tsx scripts/chatgpt-plano/duke.ts situacao
+ *
+ * O retorno do login oficial da OpenAI é em 127.0.0.1, que só alcança o
+ * computador com o navegador — por isso o login acontece aqui, e não na VPS.
+ * Depois de `enviar`, os tokens saem deste computador: só o servidor renova.
+ *
+ * As regras (o que vai no endereço, o que se aceita de volta, a validação do
+ * ID token, o corpo da chamada) moram em `src/server/ia/chatgpt-plano/` e têm
+ * teste. Este arquivo é só a cola: navegador, porta, arquivo e ssh.
+ *
+ * NADA daqui imprime token. Quem entra e autoriza é o dono, no navegador.
+ */
+
+import { spawn } from "node:child_process";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import os from "node:os";
+import path from "node:path";
+
+import {
+  FalhaDoMotor,
+  type PedidoAoMotor,
+} from "../../src/server/agente/tipos";
+import {
+  conferirRetorno,
+  enderecoDeAutorizacao,
+  novaTentativa,
+  novoHostId,
+} from "../../src/server/ia/chatgpt-plano/autorizacao";
+import {
+  CAMINHO_DE_RETORNO,
+  ESCOPO_DO_PLANO,
+} from "../../src/server/ia/chatgpt-plano/constantes";
+import {
+  argumentosDoSsh,
+  destinoDoEnvio,
+} from "../../src/server/ia/chatgpt-plano/envio";
+import {
+  buscarDescoberta,
+  buscarJwks,
+  validarIdToken,
+} from "../../src/server/ia/chatgpt-plano/id-token";
+import { listarModelos } from "../../src/server/ia/chatgpt-plano/modelos";
+import { motorChatgpt } from "../../src/server/ia/chatgpt-plano/motor";
+import {
+  montarRegistro,
+  registroDeCredencial,
+  type RegistroDeCredencial,
+} from "../../src/server/ia/chatgpt-plano/registro";
+import {
+  ErroDeTokens,
+  renovarTokens,
+  trocarCodigo,
+} from "../../src/server/ia/chatgpt-plano/tokens";
+
+// ---------------------------------------------------------------------------
+// Os arquivos locais — fora de qualquer repositório, só do usuário.
+// ---------------------------------------------------------------------------
+
+const PASTA = path.join(os.homedir(), ".config", "tetteo", "chatgpt-plano");
+const arquivo = (nome: string) => path.join(PASTA, nome);
+
+/** O que sobra no computador depois do envio: nenhum token. */
+type Mapeamento = Pick<
+  RegistroDeCredencial,
+  | "email"
+  | "issuer"
+  | "subject"
+  | "client_id"
+  | "ext_agent_host_id"
+  | "saved_at"
+> & { enviado_em?: string };
+
+async function garantirPasta(): Promise<void> {
+  await mkdir(PASTA, { recursive: true, mode: 0o700 });
+  if (process.platform !== "win32") return;
+  // No Windows o modo não vale: tira a herança e deixa só o usuário atual.
+  await new Promise<void>((resolver) => {
+    const processo = spawn(
+      "icacls",
+      [
+        PASTA,
+        "/inheritance:r",
+        "/grant:r",
+        `${os.userInfo().username}:(OI)(CI)F`,
+      ],
+      { stdio: "ignore" },
+    );
+    processo.on("close", () => resolver());
+    processo.on("error", () => resolver());
+  });
+}
+
+async function ler(nome: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(arquivo(nome), "utf8")) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+/** Grava inteiro ou não grava: arquivo temporário e troca de nome. */
+async function gravar(nome: string, dados: unknown): Promise<void> {
+  await garantirPasta();
+  const temporario = `${arquivo(nome)}.${process.pid}.tmp`;
+  await writeFile(temporario, JSON.stringify(dados, null, 2), { mode: 0o600 });
+  await rename(temporario, arquivo(nome));
+}
+
+async function credencialCompleta(): Promise<RegistroDeCredencial> {
+  const lido = registroDeCredencial.safeParse(await ler("credencial.json"));
+  if (!lido.success) {
+    throw new Error(
+      "Não há credencial completa neste computador. Rode `entrar` primeiro. (Depois de `enviar`, os tokens ficam só no servidor.)",
+    );
+  }
+  return lido.data;
+}
+
+// ---------------------------------------------------------------------------
+// entrar
+// ---------------------------------------------------------------------------
+
+type Ouvinte = {
+  porta: number;
+  esperarRetorno: () => Promise<URLSearchParams>;
+  fechar: () => void;
+};
+
+/** Escuta em 127.0.0.1. Tenta a porta 1455; ocupada, pega uma livre. */
+function abrirOuvinte(): Promise<Ouvinte> {
+  return new Promise((resolver, rejeitar) => {
+    let entregar: (parametros: URLSearchParams) => void = () => {};
+    const chegou = new Promise<URLSearchParams>((r) => {
+      entregar = r;
+    });
+
+    const servidor = createServer((pedido, resposta) => {
+      const url = new URL(pedido.url ?? "/", "http://127.0.0.1");
+      if (pedido.method !== "GET" || url.pathname !== CAMINHO_DE_RETORNO) {
+        resposta.writeHead(404).end();
+        return;
+      }
+      resposta
+        .writeHead(200, { "content-type": "text/html; charset=utf-8" })
+        .end(
+          '<!doctype html><meta charset="utf-8"><title>Tetteo</title><p>Pronto. Pode fechar esta aba e voltar para a conversa.</p>',
+        );
+      entregar(url.searchParams);
+    });
+
+    servidor.once("error", (erro: NodeJS.ErrnoException) => {
+      if (erro.code !== "EADDRINUSE") return rejeitar(erro);
+      servidor.once("error", rejeitar);
+      servidor.listen(0, "127.0.0.1");
+    });
+    servidor.on("listening", () => {
+      const endereco = servidor.address();
+      if (typeof endereco !== "object" || !endereco) {
+        return rejeitar(new Error("o ouvinte do retorno não subiu"));
+      }
+      resolver({
+        porta: endereco.port,
+        esperarRetorno: () =>
+          Promise.race([
+            chegou,
+            new Promise<never>((_, r) => {
+              setTimeout(
+                () => r(new Error("O login não foi concluído em 5 minutos.")),
+                300_000,
+              ).unref();
+            }),
+          ]),
+        fechar: () => servidor.close(),
+      });
+    });
+    servidor.listen(1455, "127.0.0.1");
+  });
+}
+
+function abrirNavegador(endereco: string, aoFalhar: () => void): void {
+  const [comando, argumentos]: [string, string[]] =
+    process.platform === "win32"
+      ? ["rundll32", ["url.dll,FileProtocolHandler", endereco]]
+      : process.platform === "darwin"
+        ? ["open", [endereco]]
+        : ["xdg-open", [endereco]];
+  const processo = spawn(comando, argumentos, {
+    stdio: "ignore",
+    detached: true,
+  });
+  processo.on("error", aoFalhar);
+  processo.unref();
+}
+
+async function entrar(): Promise<void> {
+  const maquinaLida = (await ler("maquina.json")) as {
+    hostId?: unknown;
+  } | null;
+  const hostId =
+    typeof maquinaLida?.hostId === "string" ? maquinaLida.hostId : novoHostId();
+  await gravar("maquina.json", { hostId });
+
+  const anterior = (await ler(
+    "credencial.json",
+  )) as Partial<RegistroDeCredencial> | null;
+  const ouvinte = await abrirOuvinte();
+  const tentativa = novaTentativa(ouvinte.porta, anterior?.client_id ?? null);
+  const dicas = {
+    hostId,
+    idTokenHint: anterior?.id_token,
+    loginHint: anterior?.email ?? undefined,
+  };
+
+  console.log(
+    "Abrindo a página da OpenAI no navegador. Entre na sua conta e autorize o Tetteo.",
+  );
+  abrirNavegador(enderecoDeAutorizacao(tentativa, dicas), () => {
+    // Sem a dica do ID token: endereço com ela não deve ir para a tela.
+    console.log("Não consegui abrir o navegador. Abra este endereço:");
+    console.log(
+      enderecoDeAutorizacao(tentativa, { hostId, loginHint: dicas.loginHint }),
+    );
+  });
+
+  let parametros: URLSearchParams;
+  try {
+    parametros = await ouvinte.esperarRetorno();
+  } finally {
+    ouvinte.fechar();
+  }
+
+  const retorno = conferirRetorno(tentativa, parametros);
+  if (retorno.tipo === "negado") {
+    throw new Error("Você não autorizou o acesso. Nada foi salvo.");
+  }
+  if (retorno.tipo === "erro") {
+    throw new Error(`O retorno do login foi recusado: ${retorno.motivo}.`);
+  }
+
+  const tokens = await trocarCodigo({
+    clientId: retorno.clientId,
+    code: retorno.code,
+    verificador: tentativa.verificador,
+    redirectUri: tentativa.redirectUri,
+  });
+  if (!tokens.idToken) throw new Error("A OpenAI não devolveu o ID token.");
+
+  const descoberta = await buscarDescoberta();
+  const identidade = validarIdToken(tokens.idToken, {
+    jwks: await buscarJwks(descoberta.jwksUri),
+    clientId: retorno.clientId,
+    nonce: tentativa.nonce,
+  });
+  if (anterior?.subject && anterior.subject !== identidade.sujeito) {
+    throw new Error(
+      "A conta que entrou não é a mesma do registro salvo. Nada foi alterado.",
+    );
+  }
+
+  if (!tokens.escopos.includes(ESCOPO_DO_PLANO)) {
+    // Sem o uso do plano o login vale, mas a IA não responde. Guarda só o
+    // mapeamento, para a próxima tentativa reaproveitar o registro.
+    await gravar("credencial.json", {
+      email: identidade.email,
+      issuer: "https://auth.openai.com",
+      subject: identidade.sujeito,
+      client_id: retorno.clientId,
+      ext_agent_host_id: hostId,
+      saved_at: new Date().toISOString(),
+    } satisfies Mapeamento);
+    throw new Error(
+      "O login funcionou, mas o uso do plano do ChatGPT não foi autorizado. Rode `entrar` de novo e aceite o uso do plano.",
+    );
+  }
+
+  await gravar(
+    "credencial.json",
+    montarRegistro({
+      tokens,
+      identidade,
+      clientId: retorno.clientId,
+      hostId,
+      agora: new Date(),
+    }),
+  );
+  console.log(
+    `Login concluído para ${identidade.email ?? "a sua conta"}. Próximo passo: provar.`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// provar
+// ---------------------------------------------------------------------------
+
+/** Renova e GRAVA na hora: o token de renovação antigo morre ao ser usado. */
+async function renovarLocal(
+  registro: RegistroDeCredencial,
+): Promise<RegistroDeCredencial> {
+  const novos = await renovarTokens({
+    clientId: registro.client_id,
+    refreshToken: registro.refresh_token,
+  });
+  const atualizado: RegistroDeCredencial = {
+    ...registro,
+    access_token: novos.accessToken,
+    refresh_token: novos.refreshToken,
+    id_token: novos.idToken ?? registro.id_token,
+    expires_in: novos.expiraEmSegundos,
+    scopes: novos.escopos.length ? novos.escopos : registro.scopes,
+    saved_at: new Date().toISOString(),
+    earliest_refresh_at: novos.renovarAPartirDe?.toISOString() ?? null,
+  };
+  await gravar("credencial.json", atualizado);
+  return atualizado;
+}
+
+const pergunta = (texto: string): PedidoAoMotor => ({
+  instrucoes: "Responda em português, em uma frase curta.",
+  entrada: [{ tipo: "usuario", partes: [{ tipo: "texto", texto }] }],
+  ferramentas: [],
+});
+
+async function provar(modeloPedido: string | undefined): Promise<void> {
+  let registro = await credencialCompleta();
+
+  const vence = Date.parse(registro.saved_at) + registro.expires_in * 1000;
+  if (vence - Date.now() < 10 * 60_000) {
+    registro = await renovarLocal(registro);
+    console.log("O acesso estava vencendo e foi renovado antes da prova.");
+  }
+
+  const modelos = await listarModelos(registro.access_token);
+  console.log("Modelos liberados na sua conta:");
+  for (const m of modelos) console.log(`  - ${m.nome}  [${m.slug}]`);
+
+  const modelo = modeloPedido ?? modelos[0]?.slug;
+  if (!modelo || !modelos.some((m) => m.slug === modelo)) {
+    throw new Error("Escolha um modelo da lista acima com --modelo <slug>.");
+  }
+
+  const motor = motorChatgpt({
+    modelo,
+    tokenDeAcesso: async (opcoes) => {
+      if (opcoes?.forcar) registro = await renovarLocal(registro);
+      return registro.access_token;
+    },
+  });
+
+  const primeira = await motor.responder(
+    pergunta("Diga exatamente: Duke no ar."),
+  );
+  console.log(
+    `1) O modelo ${primeira.modelo} respondeu: ${primeira.texto} (tokens: ${primeira.consumo.entrada} de entrada, ${primeira.consumo.saida} de saída)`,
+  );
+
+  const liberada = registro.earliest_refresh_at
+    ? Date.parse(registro.earliest_refresh_at)
+    : 0;
+  if (liberada > Date.now()) {
+    console.log(
+      `2) A OpenAI só permite renovar esta sessão a partir de ${new Date(liberada).toLocaleTimeString("pt-BR")}. Rode \`provar\` de novo depois desse horário para a prova da renovação.`,
+    );
+  } else {
+    registro = await renovarLocal(registro);
+    console.log("2) Renovação forçada concluída e gravada.");
+    const segunda = await motor.responder(
+      pergunta("Diga exatamente: Duke segue no ar."),
+    );
+    console.log(
+      `3) Depois da renovação, ${segunda.modelo} respondeu: ${segunda.texto}`,
+    );
+  }
+
+  // A sonda de ferramenta: registra COMO a OpenAI devolve um pedido de
+  // ferramenta nesta rota. O plano do ciclo (marco 2) depende deste formato.
+  const sonda = await motor.responder({
+    instrucoes: "Use a ferramenta disponível para atender ao pedido.",
+    entrada: [
+      {
+        tipo: "usuario",
+        partes: [
+          { tipo: "texto", texto: "Use a ferramenta eco com o texto: teste" },
+        ],
+      },
+    ],
+    ferramentas: [
+      {
+        nome: "eco",
+        descricao: "Devolve o texto recebido.",
+        parametros: {
+          type: "object",
+          properties: {
+            texto: { type: "string", description: "O texto a devolver" },
+          },
+          required: ["texto"],
+          additionalProperties: false,
+        },
+      },
+    ],
+  });
+  console.log(
+    `4) Sonda de ferramenta — chamadas: ${JSON.stringify(sonda.chamadas)}`,
+  );
+  console.log(
+    `   Tipos dos itens de saída: ${sonda.itensDeSaida
+      .map((item) => String((item as { type?: unknown }).type))
+      .join(", ")}`,
+  );
+}
+
+// ---------------------------------------------------------------------------
+// enviar
+// ---------------------------------------------------------------------------
+
+async function enviar(email: string): Promise<void> {
+  const registro = await credencialCompleta();
+  const destino = destinoDoEnvio.safeParse(await ler("destino.json"));
+  if (!destino.success) {
+    throw new Error(
+      `Falta ${arquivo("destino.json")} com { "ssh": "usuario@servidor", "chave": "caminho da chave", "filtroDoConteiner": "nome do contêiner do Tetteo" }.`,
+    );
+  }
+
+  const saida = await new Promise<{ codigo: number; texto: string }>(
+    (resolver, rejeitar) => {
+      const processo = spawn("ssh", argumentosDoSsh(destino.data), {
+        stdio: ["pipe", "pipe", "inherit"],
+      });
+      let texto = "";
+      processo.stdout.setEncoding("utf8");
+      processo.stdout.on("data", (pedaco: string) => {
+        texto += pedaco;
+      });
+      processo.on("error", rejeitar);
+      processo.on("close", (codigo) =>
+        resolver({ codigo: codigo ?? 1, texto }),
+      );
+      // A credencial vai pela entrada padrão. Em nenhum argumento.
+      processo.stdin.end(JSON.stringify({ usuarioEmail: email, registro }));
+    },
+  );
+
+  if (saida.codigo !== 0 || !saida.texto.startsWith("200 ")) {
+    throw new Error(
+      `O servidor não aceitou a credencial: ${saida.texto.trim().slice(0, 300) || "sem resposta"}`,
+    );
+  }
+
+  await gravar("credencial.json", {
+    email: registro.email,
+    issuer: registro.issuer,
+    subject: registro.subject,
+    client_id: registro.client_id,
+    ext_agent_host_id: registro.ext_agent_host_id,
+    saved_at: registro.saved_at,
+    enviado_em: new Date().toISOString(),
+  } satisfies Mapeamento);
+  console.log(
+    "Credencial entregue ao servidor. Os tokens foram apagados deste computador: daqui em diante só o servidor renova.",
+  );
+}
+
+// ---------------------------------------------------------------------------
+// situacao
+// ---------------------------------------------------------------------------
+
+async function situacao(): Promise<void> {
+  const bruto = (await ler("credencial.json")) as
+    | (Partial<RegistroDeCredencial> & {
+        enviado_em?: string;
+      })
+    | null;
+  if (!bruto) {
+    console.log("Nenhum login feito neste computador ainda.");
+    return;
+  }
+  console.log(`Conta: ${bruto.email ?? "(sem e-mail)"}`);
+  console.log(`Registro na OpenAI: ${bruto.client_id ? "feito" : "não feito"}`);
+  if (registroDeCredencial.safeParse(bruto).success && bruto.saved_at) {
+    const vence = Date.parse(bruto.saved_at) + (bruto.expires_in ?? 0) * 1000;
+    console.log(
+      `Tokens neste computador: sim (acesso vence às ${new Date(vence).toLocaleTimeString("pt-BR")})`,
+    );
+  } else {
+    console.log(
+      `Tokens neste computador: não${bruto.enviado_em ? ` (enviados ao servidor em ${new Date(bruto.enviado_em).toLocaleString("pt-BR")})` : ""}`,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// a porta de entrada
+// ---------------------------------------------------------------------------
+
+const MENSAGENS: Record<FalhaDoMotor["tipo"], string> = {
+  "limite-do-plano":
+    "Limite de uso do seu plano atingido. Veja em https://chatgpt.com/settings/usage",
+  indisponivel: "A OpenAI não respondeu agora. Tente de novo em instantes.",
+  "nao-elegivel":
+    "A OpenAI recusou este acesso para a sua conta (política ou região).",
+  "capacidade-nao-suportada":
+    "O pedido usou algo que este acesso não aceita. É defeito do script.",
+  "acesso-recusado": "A OpenAI recusou a credencial. Rode `entrar` de novo.",
+  "resposta-incompleta": "A resposta não chegou inteira. Tente de novo.",
+  defeito: "Erro inesperado na chamada. É defeito do script.",
+};
+
+function explicar(erro: unknown): string {
+  if (erro instanceof FalhaDoMotor) {
+    return `${MENSAGENS[erro.tipo]} [${erro.detalhe}]`;
+  }
+  if (erro instanceof ErroDeTokens) {
+    return erro.definitivo
+      ? `A sessão não vale mais (${erro.codigo}). Rode \`entrar\` de novo.`
+      : `O servidor de tokens da OpenAI não respondeu (${erro.codigo}). Tente de novo.`;
+  }
+  return erro instanceof Error ? erro.message : "erro desconhecido";
+}
+
+const [comando, ...resto] = process.argv.slice(2);
+
+function opcao(nome: string): string | undefined {
+  const indice = resto.indexOf(`--${nome}`);
+  return indice >= 0 ? resto[indice + 1] : undefined;
+}
+
+const comandos: Record<string, () => Promise<void>> = {
+  entrar,
+  provar: () => provar(opcao("modelo")),
+  enviar: () => {
+    const email = opcao("email");
+    if (!email) {
+      throw new Error("Informe --email com o seu e-mail de login no Tetteo.");
+    }
+    return enviar(email);
+  },
+  situacao,
+};
+
+const executar = comando ? comandos[comando] : undefined;
+if (!executar) {
+  console.log(
+    "Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao> [--modelo <slug>] [--email <login no Tetteo>]",
+  );
+  process.exitCode = 1;
+} else {
+  Promise.resolve()
+    .then(executar)
+    .catch((erro: unknown) => {
+      console.error(explicar(erro));
+      process.exitCode = 1;
+    });
+}
