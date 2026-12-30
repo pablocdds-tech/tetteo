@@ -103,3 +103,34 @@ exposto.
 - **Cortar o acesso de vez:** desconectar o aplicativo "Tetteo" nas
   configurações do ChatGPT. A OpenAI ainda não oferece revogação por máquina
   para sessão transferida ao servidor.
+
+## O que a prova mostrou
+
+Registrado na prova do marco 1, em 30/12/2026, com a conta do dono. O plano
+do ciclo (marco 2) parte daqui.
+
+- **Login:** no navegador padrão do computador, o dono entrou e a OpenAI
+  mostrou um erro (o texto não foi registrado). No navegador em que a conta
+  do ChatGPT já estava aberta (`entrar --navegador chrome`), concluiu na
+  primeira tentativa.
+- **Escopos concedidos:** os seis pedidos, incluindo
+  `chatgpt.tokens.use.direct`.
+- **Modelos liberados na conta:** `gpt-6.3-astra`, `gpt-6.2-astra`,
+  `gpt-6.2-sol`, `gpt-6.1-terra`, `gpt-6.1-sol`, `gpt-6-astra`, `gpt-6-sol`,
+  `gpt-6-luna` e `gpt-5.6-luna`.
+- **Modelo escolhido pelo dono:** `gpt-6.2-sol`.
+- **Pergunta real:** o modelo devolveu o texto pedido; a resposta informou 29
+  tokens de entrada e 9 de saída.
+- **Pedido de ferramenta:** o nome veio puro (`eco`) e o campo `espaco` veio
+  preenchido (`tetteo`). Os argumentos chegam como texto JSON
+  (`{"texto":"teste"}`) e o identificador da chamada tem a forma `call_…`.
+- **Itens de saída:** só `function_call`. Nessa chamada não veio item
+  `reasoning` nem `message`.
+- **Renovação:** o acesso vale 1 hora (`expires_in: 3600`). A OpenAI informa
+  `earliest_refresh_at` 54 minutos depois de emitir o token, tanto no login
+  quanto na renovação. A documentação não define esse campo. Na prova, uma
+  renovação pedida 37 minutos depois do login, antes desse horário
+  (`provar --renovar-ja`), foi aceita: vieram acesso, token de renovação e ID
+  token novos, e a pergunta seguinte foi respondida. O servidor continua
+  esperando o horário informado antes de renovar; nos minutos entre a margem
+  de 10 minutos e esse horário ele segue com o acesso ainda válido.

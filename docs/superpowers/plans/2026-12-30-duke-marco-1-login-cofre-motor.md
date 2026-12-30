@@ -5926,6 +5926,13 @@ O navegador abre na página da OpenAI. **Quem entra na conta e autoriza é o don
 
 Expected: `Login concluído para <e-mail da conta>. Próximo passo: provar.`
 
+> **Ajustes feitos nesta etapa, na execução (o código da Task 10 acima ficou anterior a eles; vale o arquivo no repositório):**
+>
+> - A página abria só no navegador padrão do sistema. No computador do dono o padrão não era o navegador em que a conta do ChatGPT estava aberta: ele entrou e a OpenAI mostrou erro. Entrou a opção `entrar --navegador <chrome|edge>`, com as regras em `src/server/ia/chatgpt-plano/navegador.ts` e teste em `navegador.test.ts`. Com `--navegador chrome` o login concluiu na primeira tentativa.
+> - Para listar os modelos sem fazer pergunta com um modelo que o dono não escolheu, rode `provar --modelo so-listar`: a lista sai e o comando para pedindo a escolha.
+> - `provar` renovava antes da primeira pergunta com 10 minutos de margem. A OpenAI só libera a renovação 54 minutos depois do login (`earliest_refresh_at`), então essa margem pedia cedo demais e a renovação forçada do Step 3 nunca acontecia. Agora `provar` só renova antes se o acesso não dá nem para a primeira pergunta.
+> - O dono pediu para não esperar esse horário. Entrou `provar --renovar-ja`, que tenta a renovação antes do `earliest_refresh_at`. A documentação da OpenAI não diz o que acontece nesse caso; na prova a renovação foi aceita, 37 minutos depois do login.
+
 - [ ] **Step 3: Provar a chamada real e a renovação**
 
 ```bash

@@ -2,7 +2,7 @@
  * O LOGIN DO DUKE NO COMPUTADOR DO DONO.
  *
  *   npx tsx scripts/chatgpt-plano/duke.ts entrar [--navegador <chrome|edge>]
- *   npx tsx scripts/chatgpt-plano/duke.ts provar [--modelo <slug>]
+ *   npx tsx scripts/chatgpt-plano/duke.ts provar [--modelo <slug>] [--renovar-ja]
  *   npx tsx scripts/chatgpt-plano/duke.ts enviar --email <login no Tetteo>
  *   npx tsx scripts/chatgpt-plano/duke.ts situacao
  *
@@ -376,7 +376,10 @@ const pergunta = (texto: string): PedidoAoMotor => ({
   ferramentas: [],
 });
 
-async function provar(modeloPedido: string | undefined): Promise<void> {
+async function provar(
+  modeloPedido: string | undefined,
+  renovarJa: boolean,
+): Promise<void> {
   let registro = await credencialCompleta();
 
   // Só renova antes se o acesso não dá nem para a primeira pergunta. A OpenAI
@@ -415,7 +418,9 @@ async function provar(modeloPedido: string | undefined): Promise<void> {
   const liberada = registro.earliest_refresh_at
     ? Date.parse(registro.earliest_refresh_at)
     : 0;
-  if (liberada > Date.now()) {
+  // `--renovar-ja` tenta antes do horário que a OpenAI informou. A
+  // documentação não diz o que acontece nesse caso: é decisão do dono.
+  if (liberada > Date.now() && !renovarJa) {
     console.log(
       `2) A OpenAI só permite renovar esta sessão a partir de ${new Date(liberada).toLocaleTimeString("pt-BR")}. Rode \`provar\` de novo depois desse horário para a prova da renovação.`,
     );
@@ -585,7 +590,7 @@ function opcao(nome: string): string | undefined {
 
 const comandos: Record<string, () => Promise<void>> = {
   entrar: async () => entrar(navegadorPedido(opcao("navegador"))),
-  provar: () => provar(opcao("modelo")),
+  provar: () => provar(opcao("modelo"), resto.includes("--renovar-ja")),
   enviar: () => {
     const email = opcao("email");
     if (!email) {
@@ -599,7 +604,7 @@ const comandos: Record<string, () => Promise<void>> = {
 const executar = comando ? comandos[comando] : undefined;
 if (!executar) {
   console.log(
-    "Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao> [--navegador <chrome|edge>] [--modelo <slug>] [--email <login no Tetteo>]",
+    "Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao> [--navegador <chrome|edge>] [--modelo <slug>] [--renovar-ja] [--email <login no Tetteo>]",
   );
   process.exitCode = 1;
 } else {
