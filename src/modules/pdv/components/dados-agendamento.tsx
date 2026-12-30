@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Botao } from "@/design-system/botao";
 import { Campo } from "@/design-system/campo";
 import { PainelLateral } from "@/design-system/painel-lateral";
@@ -30,6 +30,7 @@ export function DadosAgendamento({
   aoFechar: () => void;
   aoConfirmar: (agendamento: AgendamentoEntrada | null) => void;
 }) {
+  const momento = useId();
   const [agendar, setAgendar] = useState(!!agendamento);
   const [agora, setAgora] = useState(() => Date.now());
   useEffect(() => {
@@ -90,7 +91,7 @@ export function DadosAgendamento({
           <label className="flex min-h-11 items-center gap-3">
             <input
               type="radio"
-              name="momento-pedido"
+              name={momento}
               checked={!agendar}
               onChange={() => setAgendar(false)}
               className="accent-accent"
@@ -100,7 +101,7 @@ export function DadosAgendamento({
           <label className="flex min-h-11 items-center gap-3">
             <input
               type="radio"
-              name="momento-pedido"
+              name={momento}
               checked={agendar}
               onChange={() => setAgendar(true)}
               className="accent-accent"

@@ -88,9 +88,25 @@ preciso acesso à Severina. A tela mostra só números compartilhados: nem o par
 do próprio dono aparece, porque ela fica aberta no balcão. Saem a demonstração, o
 histórico técnico e, com a IA desligada, os controles dela.
 
-**Lançar pedido** aparece para quem tem `pdv.vender` e abre `/pdv/novo-pedido` em
-outra aba com o cliente escolhido. O endereço leva só o identificador: a tela consulta
-o cadastro com a permissão de quem abriu, e a venda confere de novo no servidor.
+**Lançar pedido** aparece para quem tem `pdv.vender` e abre o pedido **ao lado da
+conversa**, com o cliente escolhido, no lugar do cadastro. É a mesma `FrenteDeCaixa` de
+`/pdv/novo-pedido`, montada em coluna (`aoLado`): mesmas regras, mesmas ações no
+servidor. As janelas dela (sabores, endereço, horário, pagamento) abrem dentro da
+coluna, por `AreaDePaineis`; as mensagens continuam rolando e a resposta continua
+aberta.
+
+- Um pedido por conversa. Trocar de conversa não perde o rascunho: ele espera em
+  **Pedidos em outras conversas**, acima da lista. A regra está em `virtual-orders.ts`.
+- A conversa com pedido aberto não troca sozinha quando sai do filtro.
+- Fechar com itens pergunta antes. Recarregar a página perde o que não foi salvo; para
+  guardar, use **Salvar atendimento** no menu do pedido.
+- Concluída a venda, a coluna fecha e o pedido aparece no cadastro do cliente.
+- Até 1240 px de largura a lista de conversas vira uma faixa no topo; até 800 px, as
+  mensagens ficam em cima e o pedido embaixo.
+
+O módulo do CRM não importa o do PDV: `src/app/(shell)/assistente/_atendimento` entrega
+a tela pronta à caixa de entrada (`renderOrder`), e os dados vêm de
+`src/app/(shell)/pdv/_novo-pedido/dados.ts`, com a permissão de quem abriu.
 
 No domínio próprio do PDV, `dominios-publicos.ts` libera apenas as rotas que essa tela
 usa. Conectar número, liberar respostas, IA e informações da unidade continuam só no

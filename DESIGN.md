@@ -6,7 +6,9 @@ A equipe do balcão ganhou o atendimento como aba do PDV, logo abaixo da gestão
 pedidos. É a mesma conversa da Severina com menos em volta: título, lista, mensagens e
 o cliente ao lado. Tudo que fala de conexão, demonstração ou IA parada sai, porque ali
 só disputa espaço com o pedido. **Lançar pedido** é o botão principal do cadastro e
-abre outra aba: quem anota precisa voltar à conversa para reler o que o cliente pediu.
+abre o pedido ao lado da conversa, no lugar do cadastro: quem anota lê o que o cliente
+pediu enquanto monta. Nada do pedido cobre as mensagens; as janelas dele abrem dentro da
+própria coluna. Sem largura, a lista cede primeiro e as mensagens por último.
 
 "Quem vê este número" fica acima das respostas da equipe em Conectar WhatsApp, e o
 número particular leva "(só você vê)" no seletor, para o dono nunca ter dúvida.
@@ -369,6 +371,7 @@ o `npm run lint` verifica.
 | `BarraDeFiltros`           | busca e situação, com limpar                                     |
 | `Tabela`                   | tabela no computador, **cartões no celular**                     |
 | `PainelLateral`            | detalhe em `<dialog>`, com `LinhaDeDetalhe`                      |
+| `AreaDePaineis`            | prende os painéis a uma coluna, com o resto da página em uso     |
 | `Vazio`                    | os três vazios diferentes (primeiro uso, sem resultado, tudo ok) |
 | `Esqueleto`                | carregamento do tamanho do conteúdo que vem                      |
 | `Botao` / `estiloDeBotao`  | o botão, e o estilo dele para links                              |

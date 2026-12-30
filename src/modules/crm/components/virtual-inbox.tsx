@@ -31,6 +31,14 @@ import VirtualCustomerPanel, {
 } from "./virtual-customer-panel";
 import VirtualHistory from "./virtual-history";
 import { conversationDate, takeoverLabel } from "./virtual-inbox-labels";
+import {
+  closeOrder,
+  nextSelection,
+  openOrder,
+  orderOf,
+  type OpenOrder,
+  type RenderOrder,
+} from "./virtual-orders";
 import historyStyles from "./virtual-history.module.css";
 import styles from "./virtual.module.css";
 
@@ -56,6 +64,7 @@ const DELIVERY: Record<string, string> = {
   DELIVERED: "Entrega confirmada pelo canal",
   FAILED: "Falha de envio",
   CANCELLED: "Envio descartado",
+  UNCERTAIN: "Envio sem confirmação do canal",
   RECEIVED: "Recebida",
   DISCARDED: "Envio descartado",
   NOTIFIED: "Notificação interna registrada",
@@ -388,13 +397,13 @@ export default function VirtualInbox({
   escalations = false,
   counter = false,
   renderAddresses,
-  orderHref,
+  renderOrder,
 }: {
   escalations?: boolean;
   /** Balcão: sem configuração, histórico técnico ou controles da IA parada. */
   counter?: boolean;
   renderAddresses?: RenderAddresses;
-  orderHref?: (customerId: string) => string;
+  renderOrder?: RenderOrder;
 }) {
   const { selectedAccountId, accountMode } = useVirtualAccount();
   return (
@@ -404,7 +413,7 @@ export default function VirtualInbox({
       accountId={selectedAccountId}
       counter={counter}
       renderAddresses={renderAddresses}
-      orderHref={orderHref}
+      renderOrder={renderOrder}
     />
   );
 }
@@ -414,13 +423,13 @@ function VirtualInboxForAccount({
   accountId,
   counter,
   renderAddresses,
-  orderHref,
+  renderOrder,
 }: {
   escalations: boolean;
   accountId: string;
   counter: boolean;
   renderAddresses?: RenderAddresses;
-  orderHref?: (customerId: string) => string;
+  renderOrder?: RenderOrder;
 }) {
   const { selectedStoreId: storeId, user, can } = useAuth();
   const {
@@ -470,9 +479,26 @@ function VirtualInboxForAccount({
     signature: string;
     body: Record<string, unknown>;
   } | null>(null);
+  const [orders, setOrders] = useState<OpenOrder[]>([]);
+  const [finishedOrders, setFinishedOrders] = useState(0);
+  const ordersRef = useRef(orders);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const selectionRef = useRef("");
   const messagesRef = useRef<HTMLDivElement>(null);
   const scrollPosition = useRef({ conversationId: "", nearBottom: true });
+  // Abrir o pedido, um aviso ou uma resposta longa encolhem as mensagens. Quem
+  // lia a última continua nela.
+  const attachMessages = useCallback((pane: HTMLDivElement) => {
+    messagesRef.current = pane;
+    const observer = new ResizeObserver(() => {
+      if (scrollPosition.current.nearBottom) pane.scrollTop = pane.scrollHeight;
+    });
+    observer.observe(pane);
+    return () => {
+      observer.disconnect();
+      messagesRef.current = null;
+    };
+  }, []);
   const choose = useCallback((id: string) => {
     olderRequest.current += 1;
     scrollRestore.current = null;
@@ -489,9 +515,12 @@ function VirtualInboxForAccount({
   }, []);
   const listKey = `${storeId}:${accountId}:${status}:${search}:${page}:${escalations}`;
   const currentList = list?.key === listKey ? list.data : null;
-  const activeId = currentList?.items.some((item) => item.id === selected)
-    ? selected
-    : "";
+  const order = orderOf(orders, selected);
+  const activeId =
+    order || currentList?.items.some((item) => item.id === selected)
+      ? selected
+      : "";
+  const waitingOrders = orders.filter((item) => item !== order);
   const detailKey = `${storeId}:${activeId}`;
   const currentDetail = detail?.key === detailKey ? detail.data : null;
   const loadedPage = loadedMessages?.key === detailKey ? loadedMessages : null;
@@ -560,6 +589,25 @@ function VirtualInboxForAccount({
   }, []);
 
   useEffect(() => {
+    ordersRef.current = orders;
+  }, [orders]);
+
+  function finishOrder(done: OpenOrder, message?: string) {
+    setOrders((current) => closeOrder(current, done.conversationId));
+    setFinishedOrders((value) => value + 1);
+    if (message) setNotice(`${done.customerName}: ${message}`);
+  }
+
+  // A coluna saiu e levou o foco com ela: volta para o botão que a abriu. Quem
+  // já estava em outro lugar, escrevendo a resposta por exemplo, fica onde está.
+  useEffect(() => {
+    if (!finishedOrders || document.activeElement !== document.body) return;
+    workspaceRef.current
+      ?.querySelector<HTMLElement>("[data-order-button]")
+      ?.focus({ preventScroll: true });
+  }, [finishedOrders]);
+
+  useEffect(() => {
     if (!accountId) return;
     let alive = true;
     const query = new URLSearchParams({
@@ -575,9 +623,12 @@ function VirtualInboxForAccount({
       .then((data) => {
         if (alive) {
           setList({ key: listKey, data });
-          if (!data.items.some((item) => item.id === selectionRef.current)) {
-            choose(data.items[0]?.id ?? "");
-          }
+          const next = nextSelection(
+            selectionRef.current,
+            data.items,
+            ordersRef.current,
+          );
+          if (next !== selectionRef.current) choose(next);
         }
       })
       .catch((failure) => {
@@ -765,7 +816,7 @@ function VirtualInboxForAccount({
   }
 
   return (
-    <main className={styles.page}>
+    <main className={styles.page} data-order={order ? "" : undefined}>
       {counter ? (
         <VirtualCounterHeader />
       ) : (
@@ -830,7 +881,11 @@ function VirtualInboxForAccount({
           {notice}
         </p>
       )}
-      <div className={styles.workspace}>
+      <div
+        className={styles.workspace}
+        ref={workspaceRef}
+        data-order={order ? "" : undefined}
+      >
         <aside className={styles.inbox} aria-label="Lista de conversas">
           <div className={styles.filters}>
             <p className={styles.muted}>{unitName}</p>
@@ -895,6 +950,26 @@ function VirtualInboxForAccount({
               )}
             </div>
           </div>
+          {waitingOrders.length > 0 && (
+            <div
+              className={styles.waitingOrders}
+              role="group"
+              aria-label="Pedidos em outras conversas"
+            >
+              <span>Pedidos em outras conversas</span>
+              {waitingOrders.map((item) => (
+                <button
+                  type="button"
+                  className="btn"
+                  key={item.conversationId}
+                  disabled={busy}
+                  onClick={() => choose(item.conversationId)}
+                >
+                  {item.customerName}
+                </button>
+              ))}
+            </div>
+          )}
           <div
             className={styles.conversationList}
             aria-busy={!currentList && !error}
@@ -1115,7 +1190,7 @@ function VirtualInboxForAccount({
                   )}
                   <div
                     className={styles.messages}
-                    ref={messagesRef}
+                    ref={attachMessages}
                     onScroll={() => {
                       const pane = messagesRef.current;
                       if (pane)
@@ -1281,6 +1356,7 @@ function VirtualInboxForAccount({
                 <aside
                   className={styles.context}
                   aria-label="Contexto do atendimento"
+                  hidden={Boolean(order)}
                 >
                   {conversation && (
                     <VirtualCustomerPanel
@@ -1292,7 +1368,18 @@ function VirtualInboxForAccount({
                       manager={user.role === "MANAGER" && showAgent}
                       onBound={reloadInbox}
                       renderAddresses={renderAddresses}
-                      orderHref={orderHref}
+                      refresh={finishedOrders}
+                      onOrder={
+                        renderOrder &&
+                        ((customer) =>
+                          setOrders((current) =>
+                            openOrder(current, {
+                              conversationId: conversation.id,
+                              customerId: customer.id,
+                              customerName: customer.name,
+                            }),
+                          ))
+                      }
                     />
                   )}
                   {currentDetail.customer.preferences.length > 0 && (
@@ -1516,6 +1603,22 @@ function VirtualInboxForAccount({
             </>
           )}
         </section>
+        {/* Ficam montados: trocar de conversa não apaga um pedido começado. */}
+        {orders.map((item) => (
+          <aside
+            key={item.conversationId}
+            className={styles.order}
+            data-outro-app
+            aria-label={`Pedido de ${item.customerName}`}
+            hidden={item !== order}
+          >
+            {renderOrder?.({
+              customerId: item.customerId,
+              onClose: () => finishOrder(item),
+              onDone: (message) => finishOrder(item, message),
+            })}
+          </aside>
+        ))}
       </div>
       {!counter && <VirtualCredit />}
     </main>

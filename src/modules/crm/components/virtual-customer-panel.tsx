@@ -14,7 +14,6 @@ import type {
   EnderecoAtendimento,
   EnderecoClienteAtendimento,
 } from "../atendimento-types";
-import { LinkIntegrado } from "@/core/shell/link-integrado";
 import { api } from "../client/api";
 import type { VirtualCustomerRecord } from "../virtual-types";
 import VirtualCustomerBinding from "./virtual-customer-binding";
@@ -77,7 +76,8 @@ export default function VirtualCustomerPanel({
   manager,
   onBound,
   renderAddresses,
-  orderHref,
+  onOrder,
+  refresh = 0,
 }: {
   storeId: string;
   conversationId: string;
@@ -86,8 +86,10 @@ export default function VirtualCustomerPanel({
   manager: boolean;
   onBound: () => void;
   renderAddresses?: RenderAddresses;
-  /** Abre o pedido novo já com este cliente escolhido. */
-  orderHref?: (customerId: string) => string;
+  /** Abre o pedido ao lado da conversa, já com este cliente. */
+  onOrder?: (customer: { id: string; name: string }) => void;
+  /** Muda quando um pedido termina, para ele aparecer aqui na hora. */
+  refresh?: number;
 }) {
   const [record, setRecord] = useState<VirtualCustomerRecord | null>(null);
   const [chosen, setChosen] = useState("");
@@ -123,7 +125,7 @@ export default function VirtualCustomerPanel({
     return () => {
       alive = false;
     };
-  }, [storeId, conversationId, chosen, revision]);
+  }, [storeId, conversationId, chosen, revision, refresh]);
 
   const customer = record?.customer ?? null;
   return (
@@ -153,7 +155,10 @@ export default function VirtualCustomerPanel({
               record={record}
               editable={editable}
               onAddresses={renderAddresses ? () => setEditing(true) : undefined}
-              orderHref={orderHref?.(customer.id)}
+              onOrder={
+                onOrder &&
+                (() => onOrder({ id: customer.id, name: customer.nome }))
+              }
             />
             {record.candidates.length > 1 && (
               <button
@@ -241,13 +246,13 @@ function Customer({
   record,
   editable,
   onAddresses,
-  orderHref,
+  onOrder,
 }: {
   customer: ClienteAtendimento;
   record: VirtualCustomerRecord;
   editable: boolean;
   onAddresses?: () => void;
-  orderHref?: string;
+  onOrder?: () => void;
 }) {
   const [main, ...others] = record.addresses;
   const { purchases } = record;
@@ -287,17 +292,15 @@ function Customer({
               : "Cadastrar endereço"}
         </button>
       )}
-      {orderHref && (
-        // Outra aba: quem lança o pedido volta à conversa para conferir o que
-        // o cliente escreveu, e ela continua onde estava.
-        <LinkIntegrado
+      {onOrder && (
+        <button
+          type="button"
           className="btn btn-primary"
-          href={orderHref}
-          target="_blank"
-          rel="noopener"
+          data-order-button
+          onClick={onOrder}
         >
           Lançar pedido
-        </LinkIntegrado>
+        </button>
       )}
       {purchases && purchases.count > 0 && (
         <p className={styles.muted}>

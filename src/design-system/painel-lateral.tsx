@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useId, useRef, type ReactNode } from "react";
 
+import { useDialogo } from "./area-de-paineis";
 import { Icone } from "./icones";
 
 /**
@@ -21,6 +22,9 @@ import { Icone } from "./icones";
  *
  * O que sobra para nós: o desenho, a rolagem do fundo e a pergunta de saída
  * quando há edição pendente.
+ *
+ * Dentro de uma `AreaDePaineis` ele cobre só a área, e o resto da página
+ * continua em uso.
  */
 export function PainelLateral({
   aberto,
@@ -45,66 +49,45 @@ export function PainelLateral({
 }) {
   const referencia = useRef<HTMLDialogElement>(null);
   const idTitulo = useId();
-
-  // Abrir e fechar seguem o estado de fora, não o contrário.
-  useEffect(() => {
-    const dialogo = referencia.current;
-    if (!dialogo) return;
-
-    if (aberto && !dialogo.open) dialogo.showModal();
-    if (!aberto && dialogo.open) dialogo.close();
-  }, [aberto]);
-
-  // Enquanto o painel está aberto, o fundo não rola. Sem isso, rolar dentro do
-  // painel no celular arrasta a página atrás dele e a pessoa perde o lugar.
-  useEffect(() => {
-    if (!aberto) return;
-    const anterior = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.body.style.overflow = anterior;
-    };
-  }, [aberto]);
-
-  useEffect(() => {
-    const dialogo = referencia.current;
-    if (!dialogo) return;
-
-    // `cancel` é o Esc. Interceptamos para poder recusar a saída.
-    const aoCancelar = (evento: Event) => {
-      if (podeFechar && !podeFechar()) {
-        evento.preventDefault();
-        return;
-      }
-    };
-
-    // `close` cobre todos os caminhos de fechamento, inclusive o Esc que
-    // passou pela verificação acima. É aqui que o estado de fora é avisado.
-    const aoFecharNativo = () => aoFechar();
-
-    dialogo.addEventListener("cancel", aoCancelar);
-    dialogo.addEventListener("close", aoFecharNativo);
-    return () => {
-      dialogo.removeEventListener("cancel", aoCancelar);
-      dialogo.removeEventListener("close", aoFecharNativo);
-    };
-  }, [aoFechar, podeFechar]);
+  const { naArea, inerte, posicionar } = useDialogo(referencia, aberto);
 
   function fechar() {
     if (podeFechar && !podeFechar()) return;
     referencia.current?.close();
   }
 
-  return (
+  return posicionar(
     <dialog
       ref={referencia}
       aria-labelledby={idTitulo}
+      inert={inerte}
+      // `cancel` é o Esc. Interceptamos para poder recusar a saída.
+      onCancel={(evento) => {
+        if (evento.target !== evento.currentTarget) return;
+        if (podeFechar && !podeFechar()) evento.preventDefault();
+      }}
+      // `close` cobre todos os caminhos de fechamento, inclusive o Esc que
+      // passou pela verificação acima. É aqui que o estado de fora é avisado.
+      onClose={(evento) => {
+        if (evento.target === evento.currentTarget) aoFechar();
+      }}
+      // Fora do modal o navegador não trata o Esc.
+      onKeyDown={(evento) => {
+        if (!naArea || evento.key !== "Escape") return;
+        evento.stopPropagation();
+        fechar();
+      }}
       // Clique no fundo escuro fecha. O alvo só é o próprio `<dialog>` quando
       // o clique caiu fora do conteúdo — por isso a comparação.
       onClick={(evento) => {
         if (evento.target === referencia.current) fechar();
       }}
-      className="bg-surface text-ink border-line fixed inset-y-0 right-0 left-auto m-0 h-dvh max-h-dvh w-full max-w-[460px] animate-[deslizar-da-direita_250ms_var(--ease)] flex-col border-l p-0 shadow-[var(--shadow-flutuante)] backdrop:bg-[rgb(12_15_22/45%)] open:flex"
+      className={[
+        "bg-surface text-ink m-0 w-full animate-[deslizar-da-direita_250ms_var(--ease)] flex-col p-0 open:flex",
+        naArea
+          ? "absolute inset-0 z-30 h-full max-h-none max-w-none"
+          : "border-line fixed inset-y-0 right-0 left-auto h-dvh max-h-dvh max-w-[460px] border-l shadow-[var(--shadow-flutuante)] backdrop:bg-[rgb(12_15_22/45%)]",
+      ].join(" ")}
     >
       <header className="border-line flex flex-none items-start gap-3 border-b px-5 py-4">
         <div className="min-w-0 flex-1">
@@ -136,7 +119,7 @@ export function PainelLateral({
           {rodape}
         </footer>
       )}
-    </dialog>
+    </dialog>,
   );
 }
 

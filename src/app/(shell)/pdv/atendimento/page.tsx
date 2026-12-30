@@ -4,6 +4,7 @@ import { obterContexto, pode } from "@/core/sessao/contexto";
 import { CrmProvider } from "@/modules/crm/client/context";
 import { VirtualAccountProvider } from "@/modules/crm/client/virtual-channel-context";
 import styles from "@/modules/crm/components/shell.module.css";
+import { dadosNovoPedido } from "../_novo-pedido/dados";
 
 export const metadata = { title: "Atendimento | PDV" };
 
@@ -19,6 +20,9 @@ export default async function PaginaAtendimentoPdv() {
   if (!pode(contexto, "pdv.ver") || !pode(contexto, "crm.ver")) notFound();
   if (!contexto.unidadeAtiva) return null;
   const { unidadeAtiva } = contexto;
+  const pedido = pode(contexto, "pdv.vender")
+    ? await dadosNovoPedido(contexto, unidadeAtiva)
+    : undefined;
   return (
     <CrmProvider
       key={unidadeAtiva.id}
@@ -29,12 +33,7 @@ export default async function PaginaAtendimentoPdv() {
     >
       <VirtualAccountProvider sharedOnly>
         <div className={styles.shell}>
-          <Atendimentos
-            counter
-            podeLancar={
-              pode(contexto, "pdv.vender") && pode(contexto, "crm.ver")
-            }
-          />
+          <Atendimentos counter pedido={pedido} />
         </div>
       </VirtualAccountProvider>
     </CrmProvider>

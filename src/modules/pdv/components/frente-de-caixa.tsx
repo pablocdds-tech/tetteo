@@ -2,7 +2,8 @@
 
 import { LinkIntegrado as Link } from "@/core/shell/link-integrado";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
+import { AreaDePaineis } from "@/design-system/area-de-paineis";
 import { Botao } from "@/design-system/botao";
 import { Campo } from "@/design-system/campo";
 import { Icone } from "@/design-system/icones";
@@ -74,6 +75,13 @@ function centavos(texto: string) {
   return Math.round(Number(normalizado.replace(",", ".")) * 100);
 }
 
+/** Um painel por cima do pedido. Os de um pedido escondido não contam. */
+function haPainelAberto(janela: HTMLDialogElement | null) {
+  return [...document.querySelectorAll("dialog[open]")].some(
+    (dialogo) => dialogo !== janela && !dialogo.closest("[hidden]"),
+  );
+}
+
 export function FrenteDeCaixa({
   dados,
   unidade,
@@ -85,8 +93,9 @@ export function FrenteDeCaixa({
   podeConfigurar,
   carrinhos,
   clienteInicial = "",
+  aoLado,
 }: {
-  dados: DadosPdv;
+  dados: Pick<DadosPdv, "produtos" | "areasEntrega" | "caixa">;
   unidade: string;
   unidadeId: string;
   podeVerClientes: boolean;
@@ -96,8 +105,19 @@ export function FrenteDeCaixa({
   podeConfigurar: boolean;
   carrinhos: ResumoCarrinho[];
   clienteInicial?: string;
+  /**
+   * Em vez da janela ampla, uma coluna dentro de outra tela, que continua à
+   * vista e em uso. Quem a abriu decide o que acontece ao fechar.
+   */
+  aoLado?: {
+    aoFechar: () => void;
+    aoConcluir: (mensagem: string) => void;
+  };
 }) {
   const router = useRouter();
+  const idTitulo = useId();
+  const idBusca = useId();
+  const idObservacao = useId();
   const buscaRef = useRef<HTMLInputElement>(null);
   const checkoutRef = useRef<HTMLDialogElement>(null);
   const menuAtendimentoRef = useRef<HTMLDetailsElement>(null);
@@ -238,14 +258,16 @@ export function FrenteDeCaixa({
     !erroAgendamento;
 
   useEffect(() => {
+    // Ao lado de outra tela não há janela: nada cobre nem trava a página.
     const dialogo = checkoutRef.current;
-    if (!dialogo) return;
-    if (!dialogo.open) dialogo.showModal();
-    buscaRef.current?.focus();
+    if (dialogo && !dialogo.open) dialogo.showModal();
+    // No celular, focar a busca abriria o teclado sobre a outra tela.
+    if (dialogo || window.matchMedia("(pointer: fine)").matches)
+      buscaRef.current?.focus({ preventScroll: !dialogo });
     const anterior = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    if (dialogo) document.body.style.overflow = "hidden";
     function fecharOpcoes(evento: PointerEvent) {
-      if (document.querySelectorAll("dialog[open]").length > 1) return;
+      if (haPainelAberto(dialogo)) return;
       const menu = menuAtendimentoRef.current;
       if (
         menu?.open &&
@@ -257,19 +279,25 @@ export function FrenteDeCaixa({
     document.addEventListener("pointerdown", fecharOpcoes);
     return () => {
       document.removeEventListener("pointerdown", fecharOpcoes);
+      if (!dialogo) return;
       document.body.style.overflow = anterior;
       if (dialogo.open) dialogo.close();
     };
   }, []);
+
+  // A outra tela pode estar aberta há horas: caixa e cardápio mudam no meio.
+  const emColuna = !!aoLado;
+  useEffect(() => {
+    if (emColuna) router.refresh();
+  }, [emColuna, router]);
 
   useEffect(() => {
     const atualizar = () => setOnline(navigator.onLine);
     const atalhos = (e: KeyboardEvent) => {
       if (
         !e.ctrlKey ||
-        [...document.querySelectorAll("dialog[open]")].some(
-          (dialogo) => dialogo !== checkoutRef.current,
-        )
+        buscaRef.current?.closest("[hidden]") ||
+        haPainelAberto(checkoutRef.current)
       )
         return;
       if (e.key.toLowerCase() === "b") {
@@ -337,6 +365,19 @@ export function FrenteDeCaixa({
     entrega,
     agendamento,
   ]);
+
+  function sair() {
+    if (ocupado || incerta) return;
+    if (
+      (itens.length || entrega || agendamento) &&
+      !window.confirm(
+        "Há itens, dados de entrega ou horário neste atendimento. Salve para retomar depois. Sair sem guardar as alterações?",
+      )
+    )
+      return;
+    if (aoLado) aoLado.aoFechar();
+    else router.push("/pdv");
+  }
 
   function limparAtendimento() {
     setConfirmarPendente(false);
@@ -601,9 +642,8 @@ export function FrenteDeCaixa({
         }
         return;
       }
-      setAviso(
-        `${resultado.ok ?? "Venda concluída."}${resultado.vendaId ? ` Identificação: ${resultado.vendaId.slice(-8).toUpperCase()}.` : ""}`,
-      );
+      const concluido = `${resultado.ok ?? "Venda concluída."}${resultado.vendaId ? ` Identificação: ${resultado.vendaId.slice(-8).toUpperCase()}.` : ""}`;
+      setAviso(concluido);
       setItens([]);
       setRascunho(null);
       setCatalogoRetomado(null);
@@ -625,11 +665,13 @@ export function FrenteDeCaixa({
       chaveVenda.current = null;
       tentativaVenda.current = null;
       setValorCongelado(null);
-      router.push(
-        resultado.vendaId
-          ? `/pdv?novaVenda=${encodeURIComponent(resultado.vendaId)}`
-          : "/pdv",
-      );
+      if (aoLado) aoLado.aoConcluir(concluido);
+      else
+        router.push(
+          resultado.vendaId
+            ? `/pdv?novaVenda=${encodeURIComponent(resultado.vendaId)}`
+            : "/pdv",
+        );
     } catch {
       setIncerta(true);
       setErro(
@@ -641,29 +683,12 @@ export function FrenteDeCaixa({
     }
   }
 
-  return (
-    <dialog
-      ref={checkoutRef}
-      aria-labelledby="novo-pedido-titulo"
-      className={styles.checkout}
-      onCancel={(evento) => {
-        if (evento.target !== evento.currentTarget) return;
-        evento.preventDefault();
-        if (menuAtendimentoRef.current?.open) {
-          menuAtendimentoRef.current.open = false;
-          menuAtendimentoRef.current.querySelector("summary")?.focus();
-          return;
-        }
-        if (ocupado || incerta) return;
-        if (
-          (!itens.length && !entrega && !agendamento) ||
-          window.confirm(
-            "Há itens, dados de entrega ou horário neste atendimento. Salve para retomar depois. Sair sem guardar as alterações?",
-          )
-        )
-          router.push("/pdv");
-      }}
-    >
+  const quantidade = itens.reduce((soma, item) => soma + item.quantidade, 0);
+  // Sair pela mesma aba fecharia a conversa e o pedido.
+  const outraAba = aoLado ? { target: "_blank", rel: "noopener" } : {};
+  // Os mesmos blocos servem às duas montagens; só a ordem e o contorno mudam.
+  const blocoAvisos = (
+    <>
       {rascunho && (
         <p className="text-ink-2 text-sm">
           Atendimento em edição: <strong>{rascunho.nome}</strong>. Salve
@@ -702,7 +727,7 @@ export function FrenteDeCaixa({
           className="bg-ok-sub text-ok flex flex-wrap items-center justify-between gap-2 rounded-lg p-3"
         >
           <p>{aviso}</p>
-          <Link className="underline" href="/pdv/vendas">
+          <Link className="underline" href="/pdv/vendas" {...outraAba}>
             Ver vendas
           </Link>
         </div>
@@ -715,455 +740,485 @@ export function FrenteDeCaixa({
       <span className="sr-only" aria-live="polite">
         {anuncioCarrinho}
       </span>
-      <div className={styles.workspace}>
-        <nav aria-label="Categorias de produtos" className={styles.categorias}>
-          <h2 className={styles.tituloCategorias}>Categorias</h2>
-          {[null, ...categorias].map((c) => (
-            <button
-              key={c ?? "todas"}
-              type="button"
-              aria-pressed={categoria === c}
-              onClick={() => setCategoria(c)}
-              className={`${styles.categoria} ${categoria === c ? styles.categoriaAtiva : ""}`}
-            >
-              {c ?? "Todos os produtos"}
-              <span className="ml-2 text-xs" aria-hidden="true">
-                {" "}
-                {c
-                  ? catalogo.filter((p) => p.categoria === c).length
-                  : catalogo.length}
-              </span>
-            </button>
-          ))}
-        </nav>
-        <section className={styles.catalogo} aria-label="Produtos disponíveis">
-          <div className={styles.busca}>
-            <Icone nome="lupa" tamanho={20} />
-            <label htmlFor="pdv-busca" className="sr-only">
-              Buscar produto{" "}
-              <span className="text-ink-3 font-normal">Ctrl + B</span>
-            </label>
-            <input
-              id="pdv-busca"
-              ref={buscaRef}
-              className={styles.campoBusca}
-              placeholder="Encontre produtos por nome ou código PDV (Ctrl + B)"
-              value={busca}
-              onChange={(e) => setBusca(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  const exato = catalogo.find(
-                    (p) => p.codigo && p.codigo === busca.trim(),
-                  );
-                  if (exato) {
-                    abrirProduto(exato);
-                    setBusca("");
-                  }
-                }
-              }}
-            />
-          </div>
-          {produtos.length ? (
-            <div className={styles.produtos}>
-              {produtos.map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  disabled={incerta || ocupado}
-                  onClick={() => abrirProduto(p)}
-                  className={styles.produto}
-                >
-                  <span className={styles.miniatura}>
-                    <Icone nome="prato" tamanho={30} />
-                  </span>
-                  <span className={styles.produtoTexto}>
-                    <span className={styles.produtoNome}>{p.nome}</span>
-                    <span className="text-ink-2 text-sm">
-                      {p.grupos.length ? "A partir de " : ""}
-                      {moeda(precoMinimo(p))}
-                    </span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <div className="text-ink-3 m-auto max-w-sm px-6 py-16 text-center">
-              <Icone nome="prato" tamanho={36} className="mx-auto mb-4" />
-              <h2 className="text-ink font-semibold">
-                {catalogo.length
-                  ? "Nenhum produto encontrado"
-                  : "Prepare seu catálogo"}
-              </h2>
-              <p className="mt-2 text-sm">
-                {catalogo.length
-                  ? "Busque por outro nome ou código."
-                  : "Cadastre produtos como pratos nas fichas técnicas, com preço de venda e receita para a baixa de estoque."}
-              </p>
-              {!catalogo.length && (
-                <Link
-                  href="/cardapio/fichas"
-                  className="text-accent mt-4 inline-block text-sm font-semibold underline"
-                >
-                  Abrir fichas técnicas
-                </Link>
-              )}
-            </div>
-          )}
-        </section>
-        <aside className={styles.pedido}>
-          <header className={styles.topo}>
-            <h1 id="novo-pedido-titulo">Novo pedido</h1>
-            <details
-              className={styles.menuAtendimento}
-              ref={menuAtendimentoRef}
-            >
-              <summary
-                aria-label="Opções do atendimento"
-                title="Salvar ou retomar atendimento"
-              >
-                <Icone nome="mais-horizontal" tamanho={20} />
-              </summary>
-              <div className={styles.opcoesAtendimento}>
-                <p>
-                  {unidade} ·{" "}
-                  {dados.caixa
-                    ? `Caixa aberto por ${dados.caixa.operador}`
-                    : "Caixa fechado"}
-                </p>
-                <div className={styles.atendimentos}>
-                  <CarrinhosSalvos
-                    carrinhos={carrinhos}
-                    conteudo={{
-                      clienteId: cliente || undefined,
-                      modalidade,
-                      ...(modalidade === "ENTREGA" && entrega
-                        ? {
-                            entrega: {
-                              destinatario: entrega.destinatario,
-                              telefone: entrega.telefone,
-                              endereco: entrega.endereco,
-                              ...(entrega.areaId
-                                ? { areaId: entrega.areaId }
-                                : {}),
-                            },
-                          }
-                        : {}),
-                      observacao,
-                      ...(agendamento ? { agendamento } : {}),
-                      itens: itens.map(
-                        ({ produtoId, quantidade, opcoes, observacao }) => ({
-                          produtoId,
-                          quantidade,
-                          opcoes,
-                          observacao,
-                        }),
-                      ),
-                    }}
-                    atual={rascunho}
-                    bloqueado={ocupado || incerta}
-                    podeVender={podeVender}
-                    temPagamentos={pagamentos.length > 0}
-                    online={online}
-                    aoSalvar={() => {
-                      limparAtendimento();
-                      setAviso(
-                        "Atendimento salvo. Você já pode iniciar outra venda.",
-                      );
-                    }}
-                    aoRetomar={retomarAtendimento}
-                    aoBloquear={setOcupado}
-                  />
-                </div>
-                {podeConfigurar && (
-                  <Link href="/pdv/preparacao">Preparar operação</Link>
-                )}
-                <Link href="/pdv/caixa">Gerenciar caixa</Link>
-              </div>
-            </details>
-            <Link
-              href="/pdv"
-              className={styles.voltar}
-              aria-label="Voltar à gestão"
-              title="Voltar à gestão"
-            >
-              <Icone nome="fechar" tamanho={20} />
-            </Link>
-          </header>
-
-          <div
-            className={`${styles.dadosPedido} ${modalidade === "ENTREGA" ? "min-[900px]:max-h-[35dvh] min-[900px]:overflow-y-auto" : ""}`}
+    </>
+  );
+  const blocoProdutos = (
+    <>
+      <nav aria-label="Categorias de produtos" className={styles.categorias}>
+        <h2 className={styles.tituloCategorias}>Categorias</h2>
+        {[null, ...categorias].map((c) => (
+          <button
+            key={c ?? "todas"}
+            type="button"
+            aria-pressed={categoria === c}
+            onClick={() => setCategoria(c)}
+            className={`${styles.categoria} ${categoria === c ? styles.categoriaAtiva : ""}`}
           >
-            <h2 className="sr-only">Dados do pedido</h2>
-            {podeVerClientes && (
-              <ClienteAtendimento
-                unidadeId={unidadeId}
-                clienteId={cliente}
-                podeEditar={podeEditarClientes}
-                bloqueado={incerta || ocupado}
-                mostrarEnderecos={modalidade === "ENTREGA"}
-                aoCarregar={setClienteSelecionado}
-                aoSelecionar={selecionarCliente}
-                aoEscolherEndereco={escolherEnderecoCliente}
-              />
-            )}
-            <label className={styles.seletor}>
-              <span className="sr-only">Atendimento</span>
-              <Icone
-                nome={modalidade === "ENTREGA" ? "entrega" : "pessoas"}
-                tamanho={18}
-              />
-              <select
-                aria-label="Atendimento"
-                className={styles.campoSeletor}
-                value={modalidade}
-                disabled={incerta || ocupado}
-                onChange={(e) => {
-                  const escolhida = e.target.value as typeof modalidade;
-                  setModalidade(escolhida);
-                  setPagamentos([]);
-                  if (escolhida === "ENTREGA" && !entregaConferida)
-                    abrirEntrega();
-                }}
-              >
-                <option value="RETIRADA">Retirada</option>
-                <option value="BALCAO">Balcão</option>
-                <option value="ENTREGA">Entrega</option>
-              </select>
-            </label>
-            {modalidade === "ENTREGA" && (
-              <>
-                <button
-                  type="button"
-                  className={`${styles.seletor} py-2 text-left`}
-                  disabled={ocupado || incerta}
-                  onClick={abrirEntrega}
-                >
-                  <Icone nome="entrega" tamanho={18} />
-                  <span className="min-w-0 flex-1">
-                    Endereço e entrega
-                    <small className="text-ink-3 mt-1 block text-xs">
-                      {entrega
-                        ? `${entrega.endereco.logradouro}, ${entrega.endereco.numero} · ${entrega.endereco.bairro}`
-                        : "Informar destinatário e endereço"}
-                    </small>
-                  </span>
-                  <Icone nome="seta-direita" tamanho={16} />
-                </button>
-                {erroEntrega && (
-                  <p className="text-warn text-xs">{erroEntrega}</p>
-                )}
-              </>
-            )}
-            <button
-              type="button"
-              className={`${styles.agora} text-left`}
-              disabled={ocupado || incerta}
-              onClick={() => setEditarAgendamento(true)}
-            >
-              <Icone nome="relogio" tamanho={18} />
-              <span>
-                {agendamento
-                  ? `Agendado · ${horarioSaoPaulo(converterDataLocalSaoPaulo(agendamento.paraLocal))} (São Paulo)`
-                  : "Pedido para agora"}
-              </span>
-              <Icone nome="seta-direita" tamanho={16} />
-            </button>
-            {erroAgendamento && (
-              <p role="alert" className="text-warn text-xs">
-                {erroAgendamento}
-              </p>
-            )}
-            <details className={styles.observacao}>
-              <summary>
-                <Icone nome="lista-conferida" tamanho={18} />
-                <span>Observação do pedido</span>
-                <Icone nome="seta-baixo" tamanho={16} />
-              </summary>
-              <label className="sr-only" htmlFor="pdv-observacao">
-                Observação do pedido
-              </label>
-              <textarea
-                id="pdv-observacao"
-                aria-label="Observação do pedido"
-                maxLength={500}
-                className="border-line-2 bg-surface mt-1 w-full rounded-md border px-3 py-2"
-                rows={2}
-                value={observacao}
-                disabled={incerta || ocupado}
-                onChange={(e) => setObservacao(e.target.value)}
-              />
-            </details>
-          </div>
-          <div className={styles.tituloCarrinho}>
-            <h3 className="text-sm font-semibold">
-              Carrinho{" "}
-              <span className="text-ink-3">
-                ({itens.reduce((s, i) => s + i.quantidade, 0)})
-              </span>
-            </h3>
-            {itens.length > 0 && (
+            {c ?? "Todos os produtos"}
+            <span className="ml-2 text-xs" aria-hidden="true">
+              {" "}
+              {c
+                ? catalogo.filter((p) => p.categoria === c).length
+                : catalogo.length}
+            </span>
+          </button>
+        ))}
+      </nav>
+      <section className={styles.catalogo} aria-label="Produtos disponíveis">
+        <div className={styles.busca}>
+          <Icone nome="lupa" tamanho={20} />
+          <label htmlFor={idBusca} className="sr-only">
+            Buscar produto{" "}
+            <span className="text-ink-3 font-normal">Ctrl + B</span>
+          </label>
+          <input
+            id={idBusca}
+            ref={buscaRef}
+            className={styles.campoBusca}
+            placeholder="Encontre produtos por nome ou código PDV (Ctrl + B)"
+            value={busca}
+            onChange={(e) => setBusca(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                const exato = catalogo.find(
+                  (p) => p.codigo && p.codigo === busca.trim(),
+                );
+                if (exato) {
+                  abrirProduto(exato);
+                  setBusca("");
+                }
+              }
+            }}
+          />
+        </div>
+        {produtos.length ? (
+          <div className={styles.produtos}>
+            {produtos.map((p) => (
               <button
+                key={p.id}
                 type="button"
                 disabled={incerta || ocupado}
-                className="text-ink-3 text-sm underline disabled:opacity-40"
-                onClick={() => {
-                  if (window.confirm("Limpar todos os itens deste carrinho?")) {
-                    setItens([]);
-                    setPagamentos([]);
-                    setRascunho(null);
-                  }
-                }}
+                onClick={() => abrirProduto(p)}
+                className={styles.produto}
               >
-                Limpar
+                <span className={styles.miniatura}>
+                  <Icone nome="prato" tamanho={30} />
+                </span>
+                <span className={styles.produtoTexto}>
+                  <span className={styles.produtoNome}>{p.nome}</span>
+                  <span className="text-ink-2 text-sm">
+                    {p.grupos.length ? "A partir de " : ""}
+                    {moeda(precoMinimo(p))}
+                  </span>
+                </span>
               </button>
+            ))}
+          </div>
+        ) : (
+          <div className="text-ink-3 m-auto max-w-sm px-6 py-16 text-center">
+            <Icone nome="prato" tamanho={36} className="mx-auto mb-4" />
+            <h2 className="text-ink font-semibold">
+              {catalogo.length
+                ? "Nenhum produto encontrado"
+                : "Prepare seu catálogo"}
+            </h2>
+            <p className="mt-2 text-sm">
+              {catalogo.length
+                ? "Busque por outro nome ou código."
+                : "Cadastre produtos como pratos nas fichas técnicas, com preço de venda e receita para a baixa de estoque."}
+            </p>
+            {!catalogo.length && (
+              <Link
+                href="/cardapio/fichas"
+                {...outraAba}
+                className="text-accent mt-4 inline-block text-sm font-semibold underline"
+              >
+                Abrir fichas técnicas
+              </Link>
             )}
           </div>
-          <div className={styles.itens}>
-            {!itens.length && (
-              <div className={styles.carrinhoVazio}>
-                <Icone nome="caixa-aberta" tamanho={96} />
-                <p>Carrinho vazio</p>
-              </div>
-            )}
-            {itens.map((item) => {
-              const p = produtosPorId.get(item.produtoId);
-              const cotacao = cotacoes.get(item.chave)!;
-              const preco = cotacao.preco;
-              const nome = p?.nome ?? "Produto indisponível";
-              return (
-                <article className={styles.item} key={item.chave}>
-                  <div className="flex items-start justify-between gap-2">
-                    <h4 className="text-sm font-semibold">{nome}</h4>
-                    {p && (
-                      <button
-                        type="button"
-                        aria-label={`Editar ${nome}`}
-                        className={styles.editarItem}
-                        disabled={incerta || ocupado}
-                        onClick={() => {
-                          setItemEmEdicao({
-                            ...item,
-                            opcoes: [...item.opcoes],
-                          });
-                          setProduto(p);
-                        }}
-                      >
-                        Editar
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      aria-label={`Remover ${nome}`}
-                      disabled={incerta || ocupado}
-                      className="text-ink-3 hover:text-bad px-2"
-                      onClick={() => {
-                        setItens((a) =>
-                          a.filter((i) => i.chave !== item.chave),
-                        );
-                        setPagamentos([]);
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                  {p?.grupos.flatMap((g) =>
-                    g.opcoes
-                      .filter((o) => item.opcoes.includes(o.id))
-                      .map((o) => (
-                        <p key={o.id} className="text-ink-3 mt-1 text-xs">
-                          {g.nome}: {o.nome}
-                        </p>
-                      )),
-                  )}
-                  {cotacao.erro && (
-                    <p className="text-warn mt-2 text-xs">{cotacao.erro}</p>
-                  )}
-                  {item.observacao && (
-                    <p className="text-ink-3 mt-1 text-xs">{item.observacao}</p>
-                  )}
-                  <div className="mt-3 flex items-center justify-between gap-2">
-                    <div className="border-line-2 bg-surface flex items-center rounded border">
-                      <button
-                        type="button"
-                        aria-label={`Diminuir ${nome}`}
-                        disabled={incerta || ocupado || item.quantidade === 1}
-                        className="size-8 disabled:opacity-30"
-                        onClick={() => {
-                          setItens((a) =>
-                            a.map((i) =>
-                              i.chave === item.chave
-                                ? { ...i, quantidade: i.quantidade - 1 }
-                                : i,
-                            ),
-                          );
-                          setPagamentos([]);
-                        }}
-                      >
-                        −
-                      </button>
-                      <span className="px-2 text-sm tabular-nums">
-                        {item.quantidade}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Aumentar ${nome}`}
-                        disabled={incerta || ocupado || item.quantidade >= 999}
-                        className="size-8"
-                        onClick={() => {
-                          setItens((a) =>
-                            a.map((i) =>
-                              i.chave === item.chave
-                                ? { ...i, quantidade: i.quantidade + 1 }
-                                : i,
-                            ),
-                          );
-                          setPagamentos([]);
-                        }}
-                      >
-                        +
-                      </button>
-                    </div>
-                    <span className="text-sm font-semibold tabular-nums">
-                      {cotacao.erro
-                        ? "Revisar item"
-                        : moeda(preco * item.quantidade)}
-                    </span>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
-          <footer className={styles.rodape}>
-            <div className="flex justify-between text-sm">
-              <span className="text-ink-3">Subtotal</span>
-              <strong className="tabular-nums">{moeda(subtotal)}</strong>
-            </div>
-            {modalidade === "ENTREGA" && (
-              <div className="flex justify-between text-sm">
-                <span className="text-ink-3">Frete de entrega</span>
-                <strong className="tabular-nums">
-                  {entregaConferida ? moeda(freteCentavos) : "Conferir"}
-                </strong>
-              </div>
-            )}
-            <Botao
-              className={styles.pagar}
-              disabled={!podeAbrirPagamento}
-              onClick={() => {
-                setErro("");
-                setPagamento(true);
+        )}
+      </section>
+    </>
+  );
+  const blocoTopo = (
+    <header className={styles.topo}>
+      {aoLado ? (
+        <h2 id={idTitulo}>Novo pedido</h2>
+      ) : (
+        <h1 id={idTitulo}>Novo pedido</h1>
+      )}
+      <details className={styles.menuAtendimento} ref={menuAtendimentoRef}>
+        <summary
+          aria-label="Opções do atendimento"
+          title="Salvar ou retomar atendimento"
+        >
+          <Icone nome="mais-horizontal" tamanho={20} />
+        </summary>
+        <div className={styles.opcoesAtendimento}>
+          <p>
+            {unidade} ·{" "}
+            {dados.caixa
+              ? `Caixa aberto por ${dados.caixa.operador}`
+              : "Caixa fechado"}
+          </p>
+          <div className={styles.atendimentos}>
+            <CarrinhosSalvos
+              carrinhos={carrinhos}
+              conteudo={{
+                clienteId: cliente || undefined,
+                modalidade,
+                ...(modalidade === "ENTREGA" && entrega
+                  ? {
+                      entrega: {
+                        destinatario: entrega.destinatario,
+                        telefone: entrega.telefone,
+                        endereco: entrega.endereco,
+                        ...(entrega.areaId ? { areaId: entrega.areaId } : {}),
+                      },
+                    }
+                  : {}),
+                observacao,
+                ...(agendamento ? { agendamento } : {}),
+                itens: itens.map(
+                  ({ produtoId, quantidade, opcoes, observacao }) => ({
+                    produtoId,
+                    quantidade,
+                    opcoes,
+                    observacao,
+                  }),
+                ),
               }}
-            >
-              <span>
-                Pagar <span className="ml-1 text-xs font-normal">Ctrl + P</span>
-              </span>
-              <span>
-                {Number.isFinite(total) ? moeda(total) : "Revisar valores"}
-              </span>
-            </Botao>
-          </footer>
-        </aside>
+              atual={rascunho}
+              bloqueado={ocupado || incerta}
+              podeVender={podeVender}
+              temPagamentos={pagamentos.length > 0}
+              online={online}
+              aoSalvar={() => {
+                limparAtendimento();
+                if (aoLado)
+                  aoLado.aoConcluir(
+                    "Atendimento salvo. Para retomar, use Lançar pedido e abra Atendimentos salvos nas opções.",
+                  );
+                else
+                  setAviso(
+                    "Atendimento salvo. Você já pode iniciar outra venda.",
+                  );
+              }}
+              aoRetomar={retomarAtendimento}
+              aoBloquear={setOcupado}
+            />
+          </div>
+          {podeConfigurar && (
+            <Link href="/pdv/preparacao" {...outraAba}>
+              Preparar operação
+            </Link>
+          )}
+          <Link href="/pdv/caixa" {...outraAba}>
+            Gerenciar caixa
+          </Link>
+        </div>
+      </details>
+      {aoLado ? (
+        <button
+          type="button"
+          className={styles.voltar}
+          aria-label="Fechar pedido"
+          title="Fechar pedido"
+          disabled={ocupado || incerta}
+          onClick={sair}
+        >
+          <Icone nome="fechar" tamanho={20} />
+        </button>
+      ) : (
+        <Link
+          href="/pdv"
+          className={styles.voltar}
+          aria-label="Voltar à gestão"
+          title="Voltar à gestão"
+        >
+          <Icone nome="fechar" tamanho={20} />
+        </Link>
+      )}
+    </header>
+  );
+  const blocoDados = (
+    <div
+      className={`${styles.dadosPedido} ${modalidade === "ENTREGA" && !aoLado ? "min-[900px]:max-h-[35dvh] min-[900px]:overflow-y-auto" : ""}`}
+    >
+      <h2 className="sr-only">Dados do pedido</h2>
+      {podeVerClientes && (
+        <ClienteAtendimento
+          unidadeId={unidadeId}
+          clienteId={cliente}
+          podeEditar={podeEditarClientes}
+          bloqueado={incerta || ocupado}
+          mostrarEnderecos={modalidade === "ENTREGA"}
+          aoCarregar={setClienteSelecionado}
+          aoSelecionar={selecionarCliente}
+          aoEscolherEndereco={escolherEnderecoCliente}
+        />
+      )}
+      <label className={`${styles.seletor} ${styles.meia}`}>
+        <span className="sr-only">Atendimento</span>
+        <Icone
+          nome={modalidade === "ENTREGA" ? "entrega" : "pessoas"}
+          tamanho={18}
+        />
+        <select
+          aria-label="Atendimento"
+          className={styles.campoSeletor}
+          value={modalidade}
+          disabled={incerta || ocupado}
+          onChange={(e) => {
+            const escolhida = e.target.value as typeof modalidade;
+            setModalidade(escolhida);
+            setPagamentos([]);
+            if (escolhida === "ENTREGA" && !entregaConferida) abrirEntrega();
+          }}
+        >
+          <option value="RETIRADA">Retirada</option>
+          <option value="BALCAO">Balcão</option>
+          <option value="ENTREGA">Entrega</option>
+        </select>
+      </label>
+      {modalidade === "ENTREGA" && (
+        <>
+          <button
+            type="button"
+            className={`${styles.seletor} py-2 text-left`}
+            disabled={ocupado || incerta}
+            onClick={abrirEntrega}
+          >
+            <Icone nome="entrega" tamanho={18} />
+            <span className="min-w-0 flex-1">
+              Endereço e entrega
+              <small className="text-ink-3 mt-1 block text-xs">
+                {entrega
+                  ? `${entrega.endereco.logradouro}, ${entrega.endereco.numero} · ${entrega.endereco.bairro}`
+                  : "Informar destinatário e endereço"}
+              </small>
+            </span>
+            <Icone nome="seta-direita" tamanho={16} />
+          </button>
+          {erroEntrega && <p className="text-warn text-xs">{erroEntrega}</p>}
+        </>
+      )}
+      <button
+        type="button"
+        className={`${styles.agora} ${styles.meia} text-left`}
+        disabled={ocupado || incerta}
+        onClick={() => setEditarAgendamento(true)}
+      >
+        <Icone nome="relogio" tamanho={18} />
+        <span>
+          {agendamento
+            ? `Agendado · ${horarioSaoPaulo(converterDataLocalSaoPaulo(agendamento.paraLocal))} (São Paulo)`
+            : "Pedido para agora"}
+        </span>
+        <Icone nome="seta-direita" tamanho={16} />
+      </button>
+      {erroAgendamento && (
+        <p role="alert" className="text-warn text-xs">
+          {erroAgendamento}
+        </p>
+      )}
+      <details className={styles.observacao}>
+        <summary>
+          <Icone nome="lista-conferida" tamanho={18} />
+          <span>Observação do pedido</span>
+          <Icone nome="seta-baixo" tamanho={16} />
+        </summary>
+        <label className="sr-only" htmlFor={idObservacao}>
+          Observação do pedido
+        </label>
+        <textarea
+          id={idObservacao}
+          aria-label="Observação do pedido"
+          maxLength={500}
+          className="border-line-2 bg-surface mt-1 w-full rounded-md border px-3 py-2"
+          rows={2}
+          value={observacao}
+          disabled={incerta || ocupado}
+          onChange={(e) => setObservacao(e.target.value)}
+        />
+      </details>
+    </div>
+  );
+  const blocoCarrinho = (
+    <>
+      <div className={styles.tituloCarrinho}>
+        <h3 className="text-sm font-semibold">
+          Carrinho <span className="text-ink-3">({quantidade})</span>
+        </h3>
+        {itens.length > 0 && (
+          <button
+            type="button"
+            disabled={incerta || ocupado}
+            className="text-ink-3 text-sm underline disabled:opacity-40"
+            onClick={() => {
+              if (window.confirm("Limpar todos os itens deste carrinho?")) {
+                setItens([]);
+                setPagamentos([]);
+                setRascunho(null);
+              }
+            }}
+          >
+            Limpar
+          </button>
+        )}
       </div>
+      <div className={styles.itens}>
+        {!itens.length && (
+          <div className={styles.carrinhoVazio}>
+            <Icone nome="caixa-aberta" tamanho={96} />
+            <p>Carrinho vazio</p>
+          </div>
+        )}
+        {itens.map((item) => {
+          const p = produtosPorId.get(item.produtoId);
+          const cotacao = cotacoes.get(item.chave)!;
+          const preco = cotacao.preco;
+          const nome = p?.nome ?? "Produto indisponível";
+          return (
+            <article className={styles.item} key={item.chave}>
+              <div className="flex items-start justify-between gap-2">
+                <h4 className="text-sm font-semibold">{nome}</h4>
+                {p && (
+                  <button
+                    type="button"
+                    aria-label={`Editar ${nome}`}
+                    className={styles.editarItem}
+                    disabled={incerta || ocupado}
+                    onClick={() => {
+                      setItemEmEdicao({
+                        ...item,
+                        opcoes: [...item.opcoes],
+                      });
+                      setProduto(p);
+                    }}
+                  >
+                    Editar
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label={`Remover ${nome}`}
+                  disabled={incerta || ocupado}
+                  className="text-ink-3 hover:text-bad px-2"
+                  onClick={() => {
+                    setItens((a) => a.filter((i) => i.chave !== item.chave));
+                    setPagamentos([]);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+              {p?.grupos.flatMap((g) =>
+                g.opcoes
+                  .filter((o) => item.opcoes.includes(o.id))
+                  .map((o) => (
+                    <p key={o.id} className="text-ink-3 mt-1 text-xs">
+                      {g.nome}: {o.nome}
+                    </p>
+                  )),
+              )}
+              {cotacao.erro && (
+                <p className="text-warn mt-2 text-xs">{cotacao.erro}</p>
+              )}
+              {item.observacao && (
+                <p className="text-ink-3 mt-1 text-xs">{item.observacao}</p>
+              )}
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <div className="border-line-2 bg-surface flex items-center rounded border">
+                  <button
+                    type="button"
+                    aria-label={`Diminuir ${nome}`}
+                    disabled={incerta || ocupado || item.quantidade === 1}
+                    className="size-8 disabled:opacity-30"
+                    onClick={() => {
+                      setItens((a) =>
+                        a.map((i) =>
+                          i.chave === item.chave
+                            ? { ...i, quantidade: i.quantidade - 1 }
+                            : i,
+                        ),
+                      );
+                      setPagamentos([]);
+                    }}
+                  >
+                    −
+                  </button>
+                  <span className="px-2 text-sm tabular-nums">
+                    {item.quantidade}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Aumentar ${nome}`}
+                    disabled={incerta || ocupado || item.quantidade >= 999}
+                    className="size-8"
+                    onClick={() => {
+                      setItens((a) =>
+                        a.map((i) =>
+                          i.chave === item.chave
+                            ? { ...i, quantidade: i.quantidade + 1 }
+                            : i,
+                        ),
+                      );
+                      setPagamentos([]);
+                    }}
+                  >
+                    +
+                  </button>
+                </div>
+                <span className="text-sm font-semibold tabular-nums">
+                  {cotacao.erro
+                    ? "Revisar item"
+                    : moeda(preco * item.quantidade)}
+                </span>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </>
+  );
+  const blocoPagar = (
+    <footer className={styles.rodape}>
+      <div className="flex justify-between text-sm">
+        <span className="text-ink-3">
+          Subtotal
+          {aoLado &&
+            quantidade > 0 &&
+            ` · ${quantidade} ${quantidade === 1 ? "item" : "itens"}`}
+        </span>
+        <strong className="tabular-nums">{moeda(subtotal)}</strong>
+      </div>
+      {modalidade === "ENTREGA" && (
+        <div className="flex justify-between text-sm">
+          <span className="text-ink-3">Frete de entrega</span>
+          <strong className="tabular-nums">
+            {entregaConferida ? moeda(freteCentavos) : "Conferir"}
+          </strong>
+        </div>
+      )}
+      <Botao
+        className={styles.pagar}
+        disabled={!podeAbrirPagamento}
+        onClick={() => {
+          setErro("");
+          setPagamento(true);
+        }}
+      >
+        <span>
+          Pagar <span className="ml-1 text-xs font-normal">Ctrl + P</span>
+        </span>
+        <span>{Number.isFinite(total) ? moeda(total) : "Revisar valores"}</span>
+      </Botao>
+    </footer>
+  );
+  const blocoPaineis = (
+    <>
       {editarAgendamento && (
         <DadosAgendamento
           agendamento={agendamento}
@@ -1452,6 +1507,55 @@ export function FrenteDeCaixa({
           )}
         </div>
       </PainelLateral>
+    </>
+  );
+
+  if (aoLado)
+    return (
+      <section
+        aria-labelledby={idTitulo}
+        className={`${styles.tela} ${styles.aoLado}`}
+      >
+        <AreaDePaineis className={styles.coluna}>
+          {blocoTopo}
+          <div className={styles.rolagem}>
+            {blocoAvisos}
+            {blocoDados}
+            {blocoProdutos}
+            {blocoCarrinho}
+          </div>
+          {blocoPagar}
+          {blocoPaineis}
+        </AreaDePaineis>
+      </section>
+    );
+  return (
+    <dialog
+      ref={checkoutRef}
+      aria-labelledby={idTitulo}
+      className={`${styles.tela} ${styles.checkout}`}
+      onCancel={(evento) => {
+        if (evento.target !== evento.currentTarget) return;
+        evento.preventDefault();
+        if (menuAtendimentoRef.current?.open) {
+          menuAtendimentoRef.current.open = false;
+          menuAtendimentoRef.current.querySelector("summary")?.focus();
+          return;
+        }
+        sair();
+      }}
+    >
+      {blocoAvisos}
+      <div className={styles.workspace}>
+        {blocoProdutos}
+        <aside className={styles.pedido}>
+          {blocoTopo}
+          {blocoDados}
+          {blocoCarrinho}
+          {blocoPagar}
+        </aside>
+      </div>
+      {blocoPaineis}
     </dialog>
   );
 }

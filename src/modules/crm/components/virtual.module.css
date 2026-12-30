@@ -598,6 +598,159 @@
 .field textarea {
   min-height: 120px;
 }
+.waitingOrders {
+  display: grid;
+  gap: 6px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--line);
+  background: var(--warn-sub);
+  color: var(--ink-2);
+  font-size: 0.75rem;
+}
+.waitingOrders :global(.btn) {
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: 6px 10px;
+  font-size: 0.8125rem;
+  text-align: left;
+}
+/* Com pedido aberto, tudo cabe na altura da tela: as mensagens e o pedido rolam
+   cada um por si, e nenhum empurra o outro para fora da vista. */
+.page[data-order] {
+  display: flex;
+  flex-direction: column;
+  /* A tela menos o topo do sistema (56) e o respiro em volta (20 + 20). */
+  height: calc(100dvh - 96px);
+  min-height: 540px;
+  padding: 0;
+}
+.workspace[data-order] {
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: 240px minmax(0, 1fr) minmax(380px, 440px);
+  grid-template-rows: minmax(0, 1fr);
+}
+.workspace[data-order] > .inbox,
+.workspace[data-order] > .conversation {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+}
+.workspace[data-order] .conversationList {
+  max-height: none;
+  min-height: 0;
+  flex: 1;
+}
+.workspace[data-order] .conversationBody {
+  min-height: 0;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+}
+.workspace[data-order] .thread {
+  min-height: 0;
+}
+.workspace[data-order] .messages {
+  max-height: none;
+  min-height: 0;
+  flex: 1;
+  gap: 12px;
+  padding: 12px 16px;
+}
+/* O espaço é das mensagens. Assumir e resolver esperam o pedido fechar. */
+.workspace[data-order] .conversationHeader {
+  padding: 12px 16px;
+}
+.workspace[data-order] .conversationHeader .actions,
+.workspace[data-order] .composer small {
+  display: none;
+}
+.workspace[data-order] .messageNavigation {
+  padding: 4px 12px;
+}
+.workspace[data-order] .composer {
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  padding: 8px 12px 12px;
+}
+.workspace[data-order] .composer label {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  white-space: nowrap;
+}
+.workspace[data-order] .composer textarea::placeholder {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.workspace[data-order] .composer textarea {
+  min-height: 44px;
+  max-height: 128px;
+  field-sizing: content;
+}
+.workspace[data-order] .composer :global(.btn) {
+  min-height: 44px;
+}
+.order {
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--line);
+}
+/* Sem largura para três colunas, a lista vira uma faixa: dá para trocar de
+   conversa sem fechar o pedido. */
+@media (max-width: 1240px) {
+  .workspace[data-order] {
+    grid-template-columns: minmax(0, 1fr) minmax(360px, 420px);
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .workspace[data-order] > .inbox {
+    grid-column: 1 / -1;
+    flex-direction: row;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .workspace[data-order] .filters,
+  .workspace[data-order] .pagination,
+  .workspace[data-order] .conversationItem .badges,
+  .workspace[data-order] .conversationItem > .metadata {
+    display: none;
+  }
+  .workspace[data-order] .waitingOrders {
+    max-width: 45%;
+    grid-auto-columns: max-content;
+    overflow-x: auto;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    padding: 6px 12px;
+  }
+  .workspace[data-order] .waitingOrders > span {
+    grid-column: 1 / -1;
+  }
+  .workspace[data-order] .waitingOrders :global(.btn) {
+    grid-row: 2;
+  }
+  .workspace[data-order] .conversationList {
+    grid-auto-columns: 200px;
+    grid-auto-flow: column;
+    align-content: stretch;
+    overflow: auto hidden;
+    scrollbar-width: thin;
+  }
+  .workspace[data-order] .conversationItem {
+    align-content: center;
+    gap: 2px;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+    padding: 8px 12px;
+  }
+  .workspace[data-order] .conversationItem[aria-current="true"] {
+    box-shadow: inset 0 -3px 0 var(--accent);
+  }
+  .workspace[data-order] .preview {
+    -webkit-line-clamp: 1;
+  }
+}
 @media (max-width: 1280px) {
   .conversationBody {
     grid-template-columns: minmax(0, 1fr);
@@ -626,8 +779,41 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+/* No celular não há "ao lado": as mensagens ficam em cima e o pedido embaixo,
+   os dois à vista. */
+@media (max-width: 800px) {
+  .page[data-order] {
+    height: calc(100dvh - 80px);
+  }
+  .workspace[data-order] {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .workspace[data-order] .conversationHeader {
+    padding: 8px 12px;
+  }
+  .workspace[data-order] .conversationHeader h2 {
+    font-size: 0.9375rem;
+  }
+  .workspace[data-order] .conversationHeader p,
+  .workspace[data-order] .messageNavigation {
+    display: none;
+  }
+  .workspace[data-order] .composer {
+    padding: 8px;
+  }
+  /* O rótulo continua sendo o nome do campo; só não gasta uma linha. */
+  .workspace[data-order] .composer label {
+    gap: 0;
+    font-size: 0;
+  }
+  .order {
+    border-top: 1px solid var(--line-2);
+    border-left: 0;
+  }
+}
 @media (max-width: 640px) {
-  .page {
+  .page:not([data-order]) {
     padding-top: 20px;
   }
   .heading h1 {
