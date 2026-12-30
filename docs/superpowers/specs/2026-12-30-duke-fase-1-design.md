@@ -291,8 +291,9 @@ clientes (Severina › Atendimentos). Para virar o número do Duke:
    que ainda pertença a uma conta de atendimento ativa.
 2. O Pablo informa o nome da instância na tela do Duke. O servidor usa a
    credencial administrativa do Evolution que já está no ambiente para apontar
-   o webhook da instância para `POST /api/duke/whatsapp`, com um segredo
-   próprio. Nenhuma chave é digitada.
+   o webhook da instância para `POST /api/duke/whatsapp/<canal>`, com um
+   segredo próprio. Nenhuma chave é digitada. (Até a tela existir, no marco 5,
+   isso é feito pelo comando `canal`, do computador dele — plano do marco 3.)
 
 Existe um Duke por organização, com um dono e um número.
 
@@ -301,7 +302,8 @@ Existe um Duke por organização, com um dono e um número.
 O Duke só existe para um aparelho: o do Pablo.
 
 - A tela mostra um código de 6 dígitos, válido por 10 minutos e de uso único.
-  Cinco tentativas erradas invalidam o código.
+  Cinco tentativas erradas invalidam o código. (Até a tela existir, quem
+  mostra o código é o comando `canal --parear`.)
 - O Pablo envia esse código do WhatsApp dele para o JB.
 - O servidor liga ao Duke o telefone que o WhatsApp atestou para aquela
   mensagem e o identificador do contato. O texto da mensagem nunca prova
@@ -311,7 +313,7 @@ O Duke só existe para um aparelho: o do Pablo.
 
 ### 7.3 A entrada
 
-`POST /api/duke/whatsapp` aplica as travas nesta ordem. Cada recusa definitiva
+`POST /api/duke/whatsapp/<canal>` aplica as travas nesta ordem. Cada recusa definitiva
 responde sem repetir e não grava o conteúdo.
 
 1. Segredo do webhook confere.
