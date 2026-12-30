@@ -10,8 +10,11 @@ import {
   faltaEscolher,
   freteDoBairro,
   limparSacola,
+  porNaSacola,
   precoDaEscolha,
   resumoDaSacola,
+  tamanhoDaPizza,
+  trocarTamanho,
   type DadosDoCliente,
 } from "./sacola";
 
@@ -102,6 +105,26 @@ describe("montar o item", () => {
       );
     }
   });
+  test("trocar o tamanho leva os sabores junto, até onde cabem", () => {
+    const pequena = {
+      ...pizza,
+      id: "p",
+      grupos: [
+        {
+          ...pizza.grupos[0],
+          maximo: 1,
+          opcoes: pizza.grupos[0].opcoes
+            .filter((o) => o.id !== "nor")
+            .map((o) => ({ ...o, id: `p-${o.id}` })),
+        },
+      ],
+    };
+    assert.deepEqual(trocarTamanho(pizza, pequena, ["cal", "fra", "cat"]), [
+      "p-cal",
+    ]);
+    assert.deepEqual(trocarTamanho(pizza, pequena, ["nor", "fra"]), ["p-fra"]);
+    assert.deepEqual(trocarTamanho(pequena, pizza, ["p-fra"]), ["fra"]);
+  });
   test("diz o que falta escolher", () => {
     assert.equal(faltaEscolher(pizza, ["cat"])?.id, "sab");
     assert.equal(faltaEscolher(pizza, ["cal"]), null);
@@ -124,6 +147,34 @@ test("sacola guardada perde só o que não dá mais para pedir", () => {
     limparSacola(cardapio, [{ produtoId: "g" }, null, item(["cal"], 99)]),
     { itens: [], tirados: 3 },
   );
+});
+
+test("item igual soma na mesma linha, sem passar do limite", () => {
+  const um = [item(["cal", "fra"])];
+  assert.deepEqual(porNaSacola(um, item(["fra", "cal"], 2)), [
+    item(["cal", "fra"], 3),
+  ]);
+  assert.equal(porNaSacola(um, item(["cal"])).length, 2);
+  assert.equal(
+    porNaSacola(um, { ...item(["cal", "fra"]), observacao: "sem cebola" })
+      .length,
+    2,
+  );
+  assert.equal(
+    porNaSacola([item([], 19, "coca")], item([], 5, "coca"))[0].quantidade,
+    20,
+  );
+});
+
+test("lê o tamanho no nome da pizza", () => {
+  assert.deepEqual(tamanhoDaPizza("Pizza Média 6 Fatias (até 2 sabores)"), {
+    curto: "Média",
+    fatias: 6,
+  });
+  assert.deepEqual(tamanhoDaPizza("Pizza da casa"), {
+    curto: "Pizza da casa",
+    fatias: null,
+  });
 });
 
 test("frete sai do bairro da lista ou do resto da cidade", () => {

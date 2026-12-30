@@ -41,3 +41,11 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   da tarefa e siga o que ela diz. Sem acesso, avise e continue.
 - Os números (vendas, estoque, ficha técnica e financeiro) vêm do Tetteo, não
   do Notion. Nunca guarde senhas, tokens ou dados de clientes no Notion.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->

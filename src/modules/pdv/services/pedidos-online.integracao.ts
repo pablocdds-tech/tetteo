@@ -211,6 +211,7 @@ describe("configuração do cardápio online", () => {
     const publico = await carregarCardapioPublico(ABERTA);
     assert.equal(publico?.loja.nome, "Pizzaria Fictícia");
     assert.equal(publico?.situacao.aberta, true);
+    assert.equal(publico?.geradoEm, ABERTA.getTime());
     assert.equal(publico?.cobertura, null);
     assert.equal(publico?.cardapio.categorias[0].produtos.length, 1);
   });
@@ -483,6 +484,10 @@ test("acompanhamento segue o quadro e não revela telefone nem endereço", async
   assert.equal(antes?.etapa, "RECEBIDO");
   assert.equal(antes?.nome, "Maria");
   assert.equal(antes?.totalCentavos, 5800);
+  assert.deepEqual(antes?.itens[0].opcoes, [
+    "Calabresa",
+    "Frango com catupiry",
+  ]);
   const texto = JSON.stringify(antes);
   for (const segredo of ["88887777", "Rua do Cliente", "Portão", "Sobrenome"])
     assert.ok(!texto.includes(segredo), segredo);

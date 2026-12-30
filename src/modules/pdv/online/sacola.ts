@@ -56,6 +56,55 @@ export const faltaEscolher = (produto: ProdutoPublico, escolhidas: string[]) =>
     (g) => escolhidasDoGrupo(g, escolhidas).length < g.minimo,
   ) ?? null;
 
+/** "Pizza Grande 8 Fatias (até 2 sabores)" vira Grande, com 8 fatias. */
+export function tamanhoDaPizza(nome: string) {
+  const curto = /pequena|m[ée]dia|grande|gigante|fam[íi]lia|broto/i.exec(nome);
+  const fatias = /(\d{1,2})\s*(?:fatias|peda[çc]os)/i.exec(nome);
+  return {
+    curto: curto
+      ? curto[0][0].toUpperCase() + curto[0].slice(1).toLowerCase()
+      : nome,
+    fatias: fatias ? Number(fatias[1]) : null,
+  };
+}
+const mesmaEscolha = (a: ItemCarrinho, b: ItemCarrinho) =>
+  a.produtoId === b.produtoId &&
+  a.observacao === b.observacao &&
+  a.opcoes.length === b.opcoes.length &&
+  a.opcoes.every((o) => b.opcoes.includes(o));
+export function porNaSacola(itens: ItemCarrinho[], novo: ItemCarrinho) {
+  return itens.some((i) => mesmaEscolha(i, novo))
+    ? itens.map((i) =>
+        mesmaEscolha(i, novo)
+          ? {
+              ...i,
+              quantidade: Math.min(
+                LIMITE_DA_QUANTIDADE,
+                i.quantidade + novo.quantidade,
+              ),
+            }
+          : i,
+      )
+    : [...itens, novo];
+}
+/** O sabor tem outro identificador em cada tamanho: quem liga é o nome. */
+export function trocarTamanho(
+  de: ProdutoPublico,
+  para: ProdutoPublico,
+  escolhidas: string[],
+): string[] {
+  const nomes = de.grupos.flatMap((g) =>
+    escolhidasDoGrupo(g, escolhidas).map((o) => o.nome),
+  );
+  return para.grupos.flatMap((g) =>
+    nomes
+      .flatMap(
+        (n) => g.opcoes.find((o) => o.nome === n && !o.emFalta)?.id ?? [],
+      )
+      .slice(0, g.maximo),
+  );
+}
+
 export const acharProduto = (cardapio: CardapioPublico, id: string) =>
   cardapio.categorias.flatMap((c) => c.produtos).find((p) => p.id === id);
 

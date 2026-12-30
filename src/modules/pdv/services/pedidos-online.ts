@@ -5,7 +5,7 @@ import { pode, type ContextoSessao } from "@/core/sessao/nucleo";
 import { SemPermissao } from "@/lib/erros";
 import { db } from "@/server/db";
 import type { EntregaSnapshot } from "../entrega-types";
-import { areaDoBairro } from "../online/cardapio";
+import { areaDoBairro, nomeBonito } from "../online/cardapio";
 import { CODIGO } from "../online/codigo";
 import type { FormaOnline } from "../online/formas";
 import { situacaoDaLoja, textoDaSituacao } from "../online/horario";
@@ -487,8 +487,8 @@ export async function acompanharPedidoOnline(
     trocoParaCentavos: p.trocoParaCentavos,
     itens: (p.itens as unknown as ItemVendaPdv[]).map((i) => ({
       quantidade: i.quantidade,
-      nome: i.nome,
-      opcoes: i.complementos.map((c) => c.nome),
+      nome: nomeBonito(i.nome),
+      opcoes: i.complementos.map((c) => nomeBonito(c.nome)),
       totalCentavos: i.totalCentavos,
     })),
     subtotalCentavos: p.subtotalCentavos,

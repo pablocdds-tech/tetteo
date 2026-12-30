@@ -385,6 +385,7 @@ export type PaginaDoCardapio = {
     minimoCentavos: number;
     formas: ConfigLoja["formas"];
   };
+  geradoEm: number;
   situacao: SituacaoLoja;
   situacaoTexto: string;
   cardapio: CardapioPublico;
@@ -414,6 +415,7 @@ export async function carregarCardapioPublico(
       minimoCentavos: config.minimoCentavos,
       formas: config.formas,
     },
+    geradoEm: agora.getTime(),
     situacao,
     situacaoTexto: textoDaSituacao(situacao),
     cardapio: montarCardapio({

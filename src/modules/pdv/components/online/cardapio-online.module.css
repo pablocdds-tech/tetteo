@@ -1,0 +1,783 @@
+/* O cardápio do cliente tem a cor da pizzaria, não a do sistema. As cores
+   ficam todas neste bloco; o resto do arquivo só usa os nomes. */
+.pagina {
+  --tomate: #b02424;
+  --tomate-fundo: #8c1b1b;
+  --tomate-sub: #fdf1f0;
+  --fundo: #fbfaf8;
+  --cartao: #ffffff;
+  --texto: #231815;
+  --apoio: #6b5d55;
+  --fio: #e6e0da;
+  --campo: #8d817a;
+  --pronto: #1a7548;
+  --aviso: #7a5000;
+  --aviso-sub: #f8efdd;
+  --crosta: #d99a4e;
+  --crosta-borda: #b97a35;
+  --massa: #f1ddb6;
+  --molho: #a63a24;
+
+  background: var(--fundo);
+  color: var(--texto);
+  color-scheme: light;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  font-size: 1rem;
+  line-height: 1.45;
+  min-height: 100dvh;
+}
+.pagina :is(h1, h2, h3) {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.pagina :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 3px solid var(--texto);
+  outline-offset: 2px;
+}
+.pagina :is(button, label, a) {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+:global(html):has(.folha[open]) {
+  overflow: hidden;
+}
+.largura {
+  margin-inline: auto;
+  max-width: 68rem;
+  padding-inline: max(1rem, env(safe-area-inset-left));
+  width: 100%;
+}
+.soLeitor {
+  clip-path: inset(50%);
+  height: 1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+/* ------------------------------------------------------------ cabeçalho */
+.topo {
+  background: var(--tomate);
+  color: #ffffff;
+  overflow: hidden;
+}
+.topo :focus-visible {
+  outline-color: #ffffff;
+}
+.marca {
+  align-items: center;
+  display: flex;
+  gap: 0.75rem;
+  padding-block: 0.875rem;
+}
+.marca img {
+  background: #ffffff;
+  border-radius: 50%;
+  flex: none;
+  height: 3rem;
+  object-fit: contain;
+  width: 3rem;
+}
+.marca h1 {
+  font-size: 1.25rem;
+}
+.situacao {
+  font-size: 0.9375rem;
+}
+.chamada {
+  display: grid;
+  min-height: 15rem;
+  padding-block: 0.75rem 1.5rem;
+  position: relative;
+}
+.chamadaTexto {
+  align-content: center;
+  display: grid;
+  gap: 0.75rem;
+  justify-items: start;
+  max-width: min(60%, 30rem);
+  position: relative;
+  z-index: 1;
+}
+.chamadaTexto h2 {
+  font-size: clamp(1.5rem, 7vw, 3.25rem);
+}
+.chamadaTexto p {
+  font-variant-numeric: tabular-nums;
+}
+.chamada > svg {
+  height: auto;
+  position: absolute;
+  right: -7.25rem;
+  top: 50%;
+  translate: 0 -50%;
+  width: 17rem;
+}
+@media (min-width: 48rem) {
+  .chamada {
+    min-height: 22rem;
+  }
+  .chamada > svg {
+    right: 0;
+    width: 24rem;
+  }
+}
+.botaoClaro,
+.botao,
+.botaoQuieto {
+  align-items: center;
+  border-radius: 0.75rem;
+  cursor: pointer;
+  display: inline-flex;
+  font-weight: 700;
+  gap: 0.75rem;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.5rem 1.125rem;
+  text-align: center;
+  text-decoration: none;
+}
+.botaoClaro {
+  background: #ffffff;
+  color: var(--tomate-fundo);
+}
+.botao {
+  background: var(--tomate);
+  color: #ffffff;
+}
+.botao:hover {
+  background: var(--tomate-fundo);
+}
+.botao:disabled {
+  background: var(--apoio);
+  cursor: default;
+}
+.botaoQuieto {
+  background: transparent;
+  border: 1px solid var(--campo);
+  color: var(--texto);
+}
+.valorNoBotao {
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+
+/* ---------------------------------------------------------------- lista */
+.secoes {
+  background: var(--fundo);
+  border-bottom: 1px solid var(--fio);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.secoes ul {
+  display: flex;
+  gap: 1.25rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.secoes a {
+  border-bottom: 3px solid transparent;
+  color: var(--apoio);
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  min-height: 3rem;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.secoes a[aria-current="true"] {
+  border-color: var(--tomate);
+  color: var(--texto);
+}
+.secao {
+  padding-top: 1.75rem;
+  scroll-margin-top: 3rem;
+}
+.secao > h2 {
+  font-size: 1.5rem;
+}
+.secaoNota {
+  color: var(--apoio);
+  font-size: 0.9375rem;
+  margin-top: 0.25rem;
+}
+.itens {
+  display: grid;
+  column-gap: 2.5rem;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr));
+}
+.itens > li {
+  border-bottom: 1px solid var(--fio);
+  display: flex;
+}
+.item {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 1rem;
+  min-height: 4.5rem;
+  padding-block: 0.875rem;
+  text-align: left;
+  width: 100%;
+}
+.item:disabled {
+  color: var(--apoio);
+  cursor: default;
+}
+.itemTexto {
+  display: grid;
+  flex: 1;
+  gap: 0.1875rem;
+  min-width: 0;
+}
+.itemNome {
+  font-size: 1.0625rem;
+  font-weight: 700;
+}
+.itemDescricao {
+  -webkit-box-orient: vertical;
+  color: var(--apoio);
+  display: -webkit-box;
+  font-size: 0.9375rem;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+.preco {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+.foto {
+  background: var(--fio);
+  border-radius: 0.75rem;
+  flex: none;
+  height: 5.5rem;
+  object-fit: cover;
+  width: 5.5rem;
+}
+.rodape {
+  color: var(--apoio);
+  font-size: 0.9375rem;
+  margin-top: 2.5rem;
+  padding-bottom: 7rem;
+}
+.rodape > div {
+  border-top: 1px solid var(--fio);
+  display: grid;
+  gap: 0.25rem;
+  padding-top: 1.25rem;
+}
+.rodape a {
+  align-items: center;
+  color: var(--tomate);
+  display: inline-flex;
+  font-weight: 600;
+  min-height: 2.75rem;
+}
+.barra {
+  background: var(--fundo);
+  border-top: 1px solid var(--fio);
+  bottom: 0;
+  padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  position: fixed;
+  width: 100%;
+  z-index: 3;
+}
+.barra .botao {
+  width: 100%;
+}
+.faixa {
+  background: var(--aviso-sub);
+  color: var(--texto);
+  font-size: 0.9375rem;
+}
+.faixa > div {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+  min-height: 3rem;
+  padding-block: 0.375rem;
+}
+.faixa a {
+  align-items: center;
+  color: var(--tomate);
+  display: inline-flex;
+  font-weight: 700;
+  min-height: 2.75rem;
+}
+
+/* ---------------------------------------------------------------- folha */
+.folha {
+  background: var(--fundo);
+  border: 0;
+  color: var(--texto);
+  height: 100dvh;
+  inset: 0;
+  margin: auto;
+  max-height: none;
+  max-width: none;
+  overflow: hidden;
+  padding: 0;
+  position: fixed;
+  width: 100%;
+}
+.folha[open] {
+  display: flex;
+  flex-direction: column;
+}
+.folha::backdrop {
+  background: rgb(35 24 21 / 55%);
+}
+@media (min-width: 40rem) {
+  .folha {
+    border-radius: 1rem;
+    height: min(56rem, calc(100dvh - 3rem));
+    width: 34rem;
+  }
+}
+.folhaTopo {
+  align-items: center;
+  border-bottom: 1px solid var(--fio);
+  display: flex;
+  gap: 0.25rem;
+  min-height: 3.5rem;
+  padding: 0.25rem 1rem 0.25rem 0.375rem;
+}
+.folhaTopo h2 {
+  font-size: 1.125rem;
+}
+.voltar {
+  cursor: pointer;
+  display: grid;
+  flex: none;
+  height: 2.75rem;
+  place-items: center;
+  width: 2.75rem;
+}
+.folhaCorpo {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
+}
+.folhaRodape {
+  background: var(--fundo);
+  border-top: 1px solid var(--fio);
+  padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+}
+.pilha {
+  display: grid;
+  gap: 1.75rem;
+}
+
+/* --------------------------------------------------------------- montar */
+/* Fica à vista enquanto a lista de sabores rola. */
+.pizzaNaFolha {
+  align-items: center;
+  background: var(--fundo);
+  border-bottom: 1px solid var(--fio);
+  display: flex;
+  gap: 1rem;
+  margin: -1rem -1rem 0;
+  padding: 0.75rem 1rem;
+  position: sticky;
+  top: -1rem;
+  z-index: 1;
+}
+.pizzaNaFolha svg {
+  flex: none;
+  height: 7rem;
+  width: 7rem;
+}
+.pizzaNaFolha p {
+  display: grid;
+  gap: 0.125rem;
+}
+.pizzaNaFolha strong {
+  font-size: 1.125rem;
+  line-height: 1.25;
+}
+.pizzaNaFolha span {
+  color: var(--apoio);
+}
+.fotoGrande {
+  aspect-ratio: 16 / 10;
+  background: var(--fio);
+  border-radius: 0.75rem;
+  object-fit: cover;
+  width: 100%;
+}
+.grupo {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+  scroll-margin-top: 8.5rem;
+}
+.grupo legend {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.625rem;
+  padding: 0 0 0.25rem;
+}
+.grupo legend b {
+  font-size: 1.125rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+.grupo legend span {
+  color: var(--apoio);
+  font-size: 0.9375rem;
+}
+.opcao {
+  align-items: center;
+  border-bottom: 1px solid var(--fio);
+  cursor: pointer;
+  display: flex;
+  gap: 0.875rem;
+  min-height: 3.25rem;
+  padding: 0.625rem 0.5rem;
+}
+.opcao input {
+  accent-color: var(--tomate);
+  flex: none;
+  height: 1.375rem;
+  width: 1.375rem;
+}
+.opcao:has(input:checked) {
+  background: var(--tomate-sub);
+}
+.opcao:has(input:disabled) {
+  color: var(--apoio);
+  cursor: default;
+}
+.tamanhos {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(6rem, 1fr));
+}
+.escolha {
+  align-items: center;
+  background: var(--cartao);
+  border: 1px solid var(--campo);
+  border-radius: 0.75rem;
+  cursor: pointer;
+  display: grid;
+  font-weight: 700;
+  justify-items: center;
+  line-height: 1.25;
+  min-height: 3.25rem;
+  padding: 0.5rem;
+  position: relative;
+  text-align: center;
+}
+.escolha small {
+  color: var(--apoio);
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.escolha input {
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+.escolha:has(input:checked) {
+  background: var(--tomate-sub);
+  border-color: var(--tomate);
+  box-shadow: inset 0 0 0 1px var(--tomate);
+}
+.escolha:has(input:focus-visible) {
+  outline: 3px solid var(--texto);
+  outline-offset: 2px;
+}
+.acaoComQuantidade {
+  display: flex;
+  gap: 0.75rem;
+}
+.acaoComQuantidade .botao {
+  flex: 1;
+}
+.quantidade {
+  align-items: center;
+  border: 1px solid var(--campo);
+  border-radius: 0.75rem;
+  display: inline-flex;
+  flex: none;
+}
+.quantidade button {
+  cursor: pointer;
+  font-size: 1.25rem;
+  height: 2.875rem;
+  width: 2.75rem;
+}
+.quantidade button:disabled {
+  color: var(--campo);
+  cursor: default;
+}
+.quantidade output {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  min-width: 1.5rem;
+  text-align: center;
+}
+
+/* --------------------------------------------------------------- sacola */
+.linhaSacola {
+  border-bottom: 1px solid var(--fio);
+  display: grid;
+  gap: 0.5rem;
+  padding-block: 0.875rem;
+}
+.linhaSacola > div {
+  align-items: center;
+  display: flex;
+  gap: 1rem;
+  justify-content: space-between;
+}
+.tirar {
+  color: var(--tomate);
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 2.75rem;
+  padding-inline: 0.5rem;
+}
+.campo {
+  display: grid;
+  gap: 0.3125rem;
+  min-width: 0;
+}
+.campo > span:first-child {
+  font-weight: 600;
+}
+.campo :is(input, select, textarea) {
+  background: var(--cartao);
+  border: 1px solid var(--campo);
+  border-radius: 0.625rem;
+  color: var(--texto);
+  font-size: 1rem;
+  min-height: 3rem;
+  padding: 0.5rem 0.75rem;
+  width: 100%;
+}
+.campo :is(input, select, textarea)[aria-invalid="true"] {
+  border: 2px solid var(--tomate);
+}
+.campos {
+  display: grid;
+  gap: 0.875rem;
+  grid-template-columns: 1fr 1fr;
+}
+.campos > .inteiro {
+  grid-column: 1 / -1;
+}
+.erro {
+  color: var(--tomate);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.recado {
+  background: var(--aviso-sub);
+  border-radius: 0.75rem;
+  padding: 0.75rem 0.875rem;
+}
+.lembrar {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 0.75rem;
+  min-height: 2.75rem;
+}
+.lembrar input {
+  accent-color: var(--tomate);
+  height: 1.375rem;
+  width: 1.375rem;
+}
+.totais {
+  display: grid;
+  gap: 0.375rem;
+}
+.totais > div {
+  display: flex;
+  font-variant-numeric: tabular-nums;
+  gap: 1rem;
+  justify-content: space-between;
+}
+.totais span:last-child {
+  text-align: right;
+}
+.totais > div:last-child {
+  border-top: 1px solid var(--fio);
+  font-size: 1.125rem;
+  font-weight: 800;
+  padding-top: 0.5rem;
+}
+
+/* ------------------------------------------------------- acompanhamento */
+.acompanhar {
+  display: grid;
+  gap: 1.75rem;
+  max-width: 34rem;
+  padding-block: 1.5rem 3rem;
+}
+.acompanhar > header h1 {
+  font-size: clamp(1.75rem, 8vw, 2.5rem);
+}
+.acompanhar > header p {
+  margin-top: 0.5rem;
+}
+.etapas li {
+  color: var(--apoio);
+  display: flex;
+  gap: 0.875rem;
+  min-height: 3.25rem;
+  position: relative;
+}
+.etapas li::before {
+  background: var(--fundo);
+  border: 2px solid var(--campo);
+  border-radius: 50%;
+  content: "";
+  flex: none;
+  height: 1.25rem;
+  margin-top: 0.125rem;
+  width: 1.25rem;
+  z-index: 1;
+}
+.etapas li:not(:last-child)::after {
+  background: var(--fio);
+  content: "";
+  height: 100%;
+  left: calc(0.625rem - 1px);
+  position: absolute;
+  top: 0.5rem;
+  width: 2px;
+}
+.etapas li[data-feita]::before {
+  background: var(--pronto);
+  border-color: var(--pronto);
+}
+.etapas li[data-feita]:not([aria-current])::after {
+  background: var(--pronto);
+}
+.etapas li[data-feita] {
+  color: var(--texto);
+}
+.etapas li[aria-current] {
+  font-weight: 800;
+}
+.foraDoAr {
+  align-content: center;
+  display: grid;
+  flex: 1;
+  gap: 0.75rem;
+  justify-items: center;
+  margin: auto;
+  max-width: 26rem;
+  padding: 2rem 1rem;
+  text-align: center;
+}
+.foraDoAr h1 {
+  font-size: 1.75rem;
+}
+
+/* ---------------------------------------------------------------- pizza */
+.pizza {
+  display: block;
+}
+.pizza .crosta {
+  fill: var(--crosta);
+  stroke: var(--crosta-borda);
+  stroke-width: 3;
+}
+.pizza .massa {
+  fill: var(--massa);
+}
+.pizza .molho {
+  fill: var(--molho);
+}
+.pizza .recheioDaBorda {
+  fill: none;
+  stroke: var(--base);
+  stroke-width: 5;
+}
+.pizza .queijo {
+  fill: var(--base);
+}
+.pizza .cobertura {
+  fill: var(--cor);
+}
+.pizza .corte {
+  stroke: var(--crosta-borda);
+  stroke-opacity: 0.55;
+  stroke-width: 1.5;
+}
+.pizza .fatia {
+  animation: assentar 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
+  transform-origin: 100px 100px;
+}
+@keyframes assentar {
+  from {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pizza .fatia {
+    animation: none;
+  }
+}
+/* Cada família de sabor tem o queijo e a cobertura dela. */
+.calabresa {
+  --base: #e9b44c;
+  --cor: #a62b1f;
+}
+.carne {
+  --base: #e3b25a;
+  --cor: #6e3f22;
+}
+.frango {
+  --base: #eec468;
+  --cor: #fff6e0;
+}
+.presunto {
+  --base: #ebc063;
+  --cor: #c9584c;
+}
+.verde {
+  --base: #e8b84f;
+  --cor: #3f7a3a;
+}
+.tomate {
+  --base: #edbf5c;
+  --cor: #c8402c;
+}
+.queijos {
+  --base: #f2cf73;
+  --cor: #fff3d0;
+}
+.cheddar {
+  --base: #e98a1f;
+  --cor: #f7b95a;
+}
+.chocolate {
+  --base: #5a3420;
+  --cor: #f4e3cf;
+}
+.doce {
+  --base: #f0cf8a;
+  --cor: #a5482f;
+}
+.outro {
+  --base: #e6b552;
+  --cor: #8f4a26;
+}
