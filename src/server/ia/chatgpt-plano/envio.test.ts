@@ -90,11 +90,12 @@ describe("o destino do envio", () => {
 });
 
 describe("as rotas internas que o comando remoto sabe chamar", () => {
-  it("são as três do Duke, e cada trecho fala só com a sua", () => {
+  it("são as quatro do Duke, e cada trecho fala só com a sua", () => {
     assert.deepEqual(ROTAS_INTERNAS, {
       importar: "/api/duke/conexao/importar",
       modelo: "/api/duke/conexao/modelo",
       prova: "/api/duke/prova",
+      canal: "/api/duke/canal",
     });
     for (const rota of Object.keys(ROTAS_INTERNAS) as RotaInterna[]) {
       const trecho = trechoRemoto(rota);

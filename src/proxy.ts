@@ -94,14 +94,16 @@ export default async function proxy(
  *                      rota nova sob `api/assistente-privado/` no futuro (uma
  *                      listagem, por exemplo) NÃO herda a exceção — precisa
  *                      da sua própria entrada aqui, ou fica atrás do login.
- * `api/duke/conexao/importar`, `api/duke/conexao/modelo` e `api/duke/prova` —
- *                      as rotas internas do Duke: a credencial do ChatGPT do
- *                      dono chegando, a escolha do modelo e a pergunta de
- *                      prova. Chamadas por `docker exec`, de dentro do
- *                      contêiner. Máquina, com o segredo da subida
- *                      (`x-duke-importacao`). As exceções são ESTAS três
- *                      rotas exatas: o resto de `api/duke/` continua atrás
- *                      do login.
+ * `api/duke/conexao/importar`, `api/duke/conexao/modelo`, `api/duke/prova` e
+ * `api/duke/canal` — as rotas internas do Duke: a credencial do ChatGPT do
+ *                      dono chegando, a escolha do modelo, a pergunta de
+ *                      prova e o número de WhatsApp. Chamadas por
+ *                      `docker exec`, de dentro do contêiner. Máquina, com
+ *                      o segredo da subida (`x-duke-importacao`).
+ * `api/duke/whatsapp/<canal>` — as mensagens do número do Duke, entregues
+ *                      pelo Evolution e assinadas com o segredo do canal.
+ *                      As exceções são ESTAS rotas exatas: o resto de
+ *                      `api/duke/` continua atrás do login.
  * `api/cardapioweb/callback` — valida sessão, state e cookie na própria rota.
  * `api/cardapioweb/webhook` — valida token e vínculo da loja antes de gravar.
  *                      As exceções são exatas; outros caminhos exigem login.
@@ -112,6 +114,6 @@ export default async function proxy(
  */
 export const config = {
   matcher: [
-    "/((?!api/auth|api/severina|api/whatsapp|api/compras/tick|api/assistente-privado/registros|api/duke/conexao/(?:importar|modelo)$|api/duke/prova$|api/saipos/maquina(?:/|$)|api/cardapioweb/(?:callback|webhook)$|api/atendimento/webhook$|api/atendimento/(?:meta|evolution)/[0-9a-fA-F-]{36}$|fornecedor/|_next/static|_next/image|favicon.ico|login(?:/|$)|recuperar-senha(?:/|$)|redefinir-senha(?:/|$)|sobre$|privacidade$|termos$).*)",
+    "/((?!api/auth|api/severina|api/whatsapp|api/compras/tick|api/assistente-privado/registros|api/duke/conexao/(?:importar|modelo)$|api/duke/(?:prova|canal)$|api/duke/whatsapp/[0-9a-fA-F-]{36}$|api/saipos/maquina(?:/|$)|api/cardapioweb/(?:callback|webhook)$|api/atendimento/webhook$|api/atendimento/(?:meta|evolution)/[0-9a-fA-F-]{36}$|fornecedor/|_next/static|_next/image|favicon.ico|login(?:/|$)|recuperar-senha(?:/|$)|redefinir-senha(?:/|$)|sobre$|privacidade$|termos$).*)",
   ],
 };
