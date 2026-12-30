@@ -89,6 +89,33 @@ Consulte as regras de operação e agendados em [PDV](pdv.md).
 O token legado da loja permite consulta de pedidos. A consulta de catálogo
 legado também exige `X-PARTNER-KEY`, que não é solicitado por este fluxo. Para
 novos aplicativos e recursos adicionais, a documentação recomenda OAuth.
+Conferido de novo em 30/12/2026 na página oficial de API Key legada.
+
+## Importar o cardápio para o PDV
+
+`/pdv/catalogo/importar` exige `pdv.configurar` e `cardapio.editar`. Como o token
+da loja não lê o catálogo, a entrada é um arquivo `.json` no formato da resposta
+`GET /catalog`, obtido pela conta do dono (por exemplo, pelo MCP do Cardápio Web).
+A importação só lê o arquivo: nada é alterado no Cardápio Web.
+
+1. O conector valida o arquivo e traduz para `src/lib/catalogo-externo.ts`.
+   Categoria, item, grupo e opção pausados ou em falta não entram.
+2. O PDV compara com o cadastro e mostra o que é novo, o que mudou e o que fica
+   de fora, com o motivo. Conferir não grava.
+3. Ao confirmar, o servidor refaz a comparação e recusa se algo mudou. Ficha
+   técnica (App Cardápio) e opções (App PDV) entram na mesma transação, auditadas.
+
+O vínculo é o código do item na origem (`PdvProduto.origem`), não o nome. Importar
+de novo atualiza preço e opções e preserva nome, categoria, receita ligada à
+opção, grupos criados no Tetteo e fichas desativadas ou excluídas.
+
+| No Cardápio Web                                  | No PDV                                      |
+| ------------------------------------------------ | ------------------------------------------- |
+| Média de até 2 sabores, repetíveis               | Média de 1 a 2 sabores                      |
+| 2 metades somadas (pizza média)                  | Média de 1 a 2 sabores, com o preço inteiro |
+| Escolha única ou várias, somadas                 | Soma, com os mesmos limites                 |
+| Preço promocional, combo em etapas               | Fica de fora: o PDV não muda preço por dia  |
+| Repetição em outras regras, maior ou menor preço | Fica de fora, com o motivo na tela          |
 
 ## Aplicativo OAuth
 

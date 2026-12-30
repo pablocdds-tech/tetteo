@@ -8,5 +8,11 @@ export default async function PaginaCatalogoPdv() {
   if (!pode(ctx, "pdv.configurar")) notFound();
   if (!ctx.unidadeAtiva) return null;
   const dados = await carregarPdv(ctx);
-  return <CatalogoPdv produtos={dados.produtos} podeConfigurar={true} />;
+  return (
+    <CatalogoPdv
+      produtos={dados.produtos}
+      podeConfigurar={true}
+      podeImportar={pode(ctx, "cardapio.editar")}
+    />
+  );
 }

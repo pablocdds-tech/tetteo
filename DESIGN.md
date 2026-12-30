@@ -1,5 +1,17 @@
 # Design do Tetteo
 
+## Importar o cardápio no PDV — 30/12/2026
+
+A tela responde em ordem: de onde vem, o que vai mudar e o que fica de fora. Nada
+é gravado ao escolher o arquivo. Cada produto mostra a situação em texto (Novo,
+Mudou, Já está igual) e, quando muda, o preço de antes e o de depois. O que o PDV
+não consegue reproduzir aparece com o motivo, nunca some calado. O botão principal
+diz quantos produtos entram e fica preso no rodapé, porque a lista é comprida.
+
+Produto sem ficha técnica leva aviso em `warn-sub` no catálogo: ele vende, mas não
+baixa o estoque, e isso precisa ficar à vista até a ficha ser preenchida. Pizza com
+preço pelo sabor mostra "A partir de", nunca R$ 0,00.
+
 ## Atendimento no PDV — 30/12/2026
 
 A equipe do balcão ganhou o atendimento como aba do PDV, logo abaixo da gestão de

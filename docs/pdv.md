@@ -15,7 +15,8 @@ Após a mudança de direção solicitada pelo usuário, o visual passou a acompa
 - As fichas técnicas ativas de tipo PRATO com preço de venda são os produtos, sem segundo cadastro de nome/preço. Categoria vem da ficha; código e complementos são configurações do PDV.
 - Cada grupo de complementos define mínimo, máximo e cálculo SOMA ou MEDIA. Preço unitário = preço base da ficha + acréscimos dos grupos. Para sabores com preços completos por média, o produto base deve ter preço zero; a receita base pode representar a massa.
 - Uma opção pode apontar para outra ficha do catálogo. Os insumos dessa ficha são somados à receita base; em grupos MEDIA, entram proporcionalmente ao número de sabores escolhidos. Opção sem vínculo altera somente o preço, sem consumo adicional.
-- O caixa escolhe um local de estoque da unidade. A venda consome insumos pelas receitas e guarda o consumo utilizado. Produto sem composição utilizável ou com estoque insuficiente é recusado pelo servidor.
+- O caixa escolhe um local de estoque da unidade. A venda consome insumos pelas receitas e guarda o consumo utilizado. Produto com receita e estoque insuficiente é recusado pelo servidor. Produto sem ficha técnica preenchida (nem na base, nem nas opções escolhidas) é vendido sem baixar estoque e sem entrar no custo, por decisão do dono em 30/12/2026; o catálogo e a preparação mostram quais são.
+- `/pdv/catalogo/importar` traz produtos, preços e opções do Cardápio Web por arquivo; veja [Importar o cardápio](cardapioweb.md#importar-o-cardápio-para-o-pdv).
 - Cancelamento usa os preços e consumos gravados na venda, preservando a história mesmo se a receita ou o preço atual mudar.
 
 ## Operação

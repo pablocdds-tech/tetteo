@@ -26,6 +26,7 @@ import type {
 import type { EntregaEntrada } from "../entrega-types";
 import { conferirAreaEntrega, esquemaEntregaEntrada } from "../schemas/entrega";
 import type { ResumoCarrinho, RetomadaCarrinho } from "../carrinho-types";
+import { precoMinimo } from "../schemas/preco-minimo";
 import { calcularPrecoItem } from "../schemas/venda";
 import styles from "./novo-pedido.module.css";
 import type {
@@ -48,26 +49,6 @@ const formas = {
   DEBITO: "Débito",
 } as const;
 type Linha = ItemCarrinho & { chave: string };
-
-function precoMinimo(produto: ProdutoPdv) {
-  return (
-    produto.precoCentavos +
-    produto.grupos.reduce((soma, grupo) => {
-      if (!grupo.minimo) return soma;
-      const precos = grupo.opcoes
-        .map((o) => o.precoCentavos)
-        .sort((a, b) => a - b);
-      const selecionados = precos.slice(0, grupo.minimo);
-      const acrescimo = selecionados.reduce((total, preco) => total + preco, 0);
-      return (
-        soma +
-        (grupo.calculo === "MEDIA"
-          ? Math.round(acrescimo / selecionados.length)
-          : acrescimo)
-      );
-    }, 0)
-  );
-}
 
 function centavos(texto: string) {
   const normalizado = texto.trim().replace(/\s/g, "");

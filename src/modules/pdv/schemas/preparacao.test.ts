@@ -181,3 +181,13 @@ test("combinações sem consumo são avisadas sem declarar todas impossíveis", 
   );
   assert.ok(resultado.pendencias.some((p) => p.codigo === "preco_condicional"));
 });
+
+test("produto sem nenhuma receita pode ser vendido, com aviso de que não baixa estoque", () => {
+  const resultado = diagnosticar({ ...base, itens: [] });
+  assert.equal(resultado.pronto, true);
+  const aviso = resultado.pendencias.find(
+    (p) => p.codigo === "consumo_ausente",
+  );
+  assert.equal(aviso?.nivel, "AVISO");
+  assert.match(aviso?.mensagem ?? "", /não baixa o estoque/);
+});
