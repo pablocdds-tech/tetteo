@@ -93,7 +93,7 @@ engano.
 ```
  Computador do Pablo                    VPS — contêiner do Tetteo
  ───────────────────                    ───────────────────────────────────────────
- scripts/chatgpt-plano/entrar.mjs       POST /api/duke/conexao/importar
+ scripts/chatgpt-plano/duke.ts          POST /api/duke/conexao/importar
    navegador ► auth.openai.com            (só de dentro do contêiner)
    retorno em 127.0.0.1                        │
         └── ssh ► docker exec -i ──────►  cofre (server/ia/chatgpt-plano)
@@ -116,19 +116,19 @@ engano.
 O mapa respeita as travas do linter: `server/` não importa de `modules/`, e um
 App não importa de outro.
 
-| Pasta                                      | Responsabilidade                                                                                                  |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `src/server/ia/chatgpt-plano/`             | Tudo o que fala com a OpenAI: regras do login, cofre, renovação, lista de modelos, chamada à API Responses, erros |
-| `src/server/ia/ouvido/`                    | A transcrição de áudio. Hoje pelo Gemini; o contrato permite trocar                                               |
-| `src/server/agente/`                       | O ciclo. Conhece só os contratos `Motor` e `Ferramenta`; não sabe qual IA nem quais Apps existem                  |
-| `src/modules/duke/`                        | O App: manifesto, permissão, canal, pareamento, conversas, telas                                                  |
-| `src/modules/analytics/agente.ts`          | As ferramentas que o Analytics oferece ao agente                                                                  |
-| `src/modules/pdv/agente.ts`                | As ferramentas que o PDV oferece ao agente                                                                        |
-| `src/registro-de-ferramentas-do-agente.ts` | Raiz de composição, irmã de `registro-de-ferramentas.ts`: a única que conhece todos os Apps                       |
-| `src/app/(shell)/duke/`                    | As páginas                                                                                                        |
-| `src/app/api/duke/`                        | As rotas e a costura entre o App, o conector de WhatsApp, o ciclo, o motor, o ouvido e o registro                 |
-| `scripts/chatgpt-plano/`                   | O login no computador e o envio por SSH. Node puro, sem dependência                                               |
-| `prisma/schema/duke.prisma`                | As tabelas, com migração aditiva                                                                                  |
+| Pasta                                      | Responsabilidade                                                                                                                                  |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/server/ia/chatgpt-plano/`             | Tudo o que fala com a OpenAI: regras do login, cofre, renovação, lista de modelos, chamada à API Responses, erros                                 |
+| `src/server/ia/ouvido/`                    | A transcrição de áudio. Hoje pelo Gemini; o contrato permite trocar                                                                               |
+| `src/server/agente/`                       | O ciclo. Conhece só os contratos `Motor` e `Ferramenta`; não sabe qual IA nem quais Apps existem                                                  |
+| `src/modules/duke/`                        | O App: manifesto, permissão, canal, pareamento, conversas, telas                                                                                  |
+| `src/modules/analytics/agente.ts`          | As ferramentas que o Analytics oferece ao agente                                                                                                  |
+| `src/modules/pdv/agente.ts`                | As ferramentas que o PDV oferece ao agente                                                                                                        |
+| `src/registro-de-ferramentas-do-agente.ts` | Raiz de composição, irmã de `registro-de-ferramentas.ts`: a única que conhece todos os Apps                                                       |
+| `src/app/(shell)/duke/`                    | As páginas                                                                                                                                        |
+| `src/app/api/duke/`                        | As rotas e a costura entre o App, o conector de WhatsApp, o ciclo, o motor, o ouvido e o registro                                                 |
+| `scripts/chatgpt-plano/`                   | O login no computador e o envio por SSH. TypeScript rodado com tsx, como os outros scripts; reaproveita as regras de src/server/ia/chatgpt-plano/ |
+| `prisma/schema/duke.prisma`                | As tabelas, com migração aditiva                                                                                                                  |
 
 O conector de WhatsApp (`src/connectors/whatsapp/`) e a normalização de
 eventos do Evolution (`src/server/atendimento-webhook-normalizar.ts`) já
@@ -157,7 +157,7 @@ O identificador do computador nunca sobrescreve o do servidor na importação.
 
 ### 5.2 O login, no computador
 
-`scripts/chatgpt-plano/entrar.mjs` faz, nesta ordem:
+`scripts/chatgpt-plano/duke.ts entrar` faz, nesta ordem:
 
 1. Gera `state`, `nonce` e o verificador PKCE novos a cada tentativa.
 2. Sobe um ouvinte em `http://127.0.0.1:<porta>/auth/callback`. Nunca
@@ -646,8 +646,8 @@ O trabalho só é dado como pronto depois de, em produção, pelo WhatsApp:
    JB de Atendimentos; conexão do JB ao Duke; pareamento; modelo e unidade.
 4. A prova da §17.
 
-Variáveis novas no Dokploy, todas opcionais: `DUKE_CREDENTIAL_KEY` e
-`DUKE_TRANSCRICAO_MODELO`. Nenhuma porta nova; o firewall não muda.
+Variáveis novas no Dokploy, todas opcionais: `DUKE_CREDENTIAL_KEY`,
+`DUKE_RELOGIO_ENABLED` e `DUKE_TRANSCRICAO_MODELO`. Nenhuma porta nova; o firewall não muda.
 
 Pré-requisito de operação: os clientes e a equipe precisam estar em outro
 número antes de o JB sair de Atendimentos.
@@ -702,9 +702,12 @@ A fase é grande; o plano a divide em marcos, cada um testável sozinho:
 
 ### A confirmar na documentação durante a implementação
 
+Já confirmado: sem estado guardado na OpenAI, o raciocínio do modelo
+atravessa os passos devolvendo todos os itens de saída exatamente como vieram
+(guia de raciocínio da OpenAI, modo sem estado).
+
 São detalhes de API, não decisões de desenho:
 
-- como reenviar os itens de raciocínio do modelo quando `store` é `false`;
 - o endereço do JWKS e do `revocation_endpoint`, lidos de
   `https://auth.openai.com/.well-known/openid-configuration`;
 - se a credencial administrativa do Evolution vale para enviar mensagem e
