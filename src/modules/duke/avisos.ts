@@ -27,6 +27,13 @@ export const AVISOS = {
   semAcesso: "O dono do Duke não tem mais acesso a esta organização.",
   semUnidadePadrao:
     "A unidade padrão do Duke não está mais disponível para o dono. Escolha outra.",
+  pareado: "Pronto: este aparelho agora fala com o Duke.",
+  novoAssunto: "Assunto novo. Pode perguntar.",
+  teto: "Chegamos ao limite de mensagens desta hora. Volto a responder quando a hora virar.",
+  tipoNaoLido: "Ainda não leio esse tipo de mensagem. Pode escrever?",
+  mensagemGrande: "Essa mensagem é grande demais para mim. Pode resumir?",
+  falhaAoResponder:
+    "Tive um problema e não consegui responder. Pergunte de novo.",
 } as const;
 
 /**
