@@ -191,7 +191,9 @@ export function EnderecosCliente({
       setAlterado(false);
       setEditando(undefined);
       setAviso(
-        "Cadastro do endereço atualizado. Escolha Usar para preencher este pedido.",
+        aoUsar
+          ? "Cadastro do endereço atualizado. Escolha Usar para preencher este pedido."
+          : "Cadastro do endereço atualizado.",
       );
       setCarregando(true);
       setRevisao((n) => n + 1);

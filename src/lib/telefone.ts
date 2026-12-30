@@ -55,6 +55,24 @@ export function normalizarTelefone(bruto: string): string | null {
 }
 
 /**
+ * As formas em que o MESMO telefone brasileiro pode estar gravado, a completa
+ * primeiro. Recebe o remetente que o canal atestou, em E.164 com "+".
+ *
+ * Existe para PROCURAR cadastro, nunca para enviar: sem o 9 a busca acha o
+ * contato antigo, mas a mensagem continua saindo para o número do canal.
+ *
+ * Exige o "+55" explícito porque `normalizarTelefone` assume Brasil quando
+ * falta o país — e "+1 202 555 0123" viraria um celular do Vale do Paraíba.
+ */
+export function variantesTelefoneBrasil(e164: string): string[] {
+  if (!/^\+55\d{10,11}$/.test(e164 ?? "")) return [];
+  const completo = normalizarTelefone(e164);
+  if (!completo) return [];
+  const celular = /^55(\d{2})9([6-9]\d{7})$/.exec(completo);
+  return celular ? [completo, `55${celular[1]}${celular[2]}`] : [completo];
+}
+
+/**
  * O número para mostrar em tela: DDD e os quatro últimos.
  *
  * "5511900000012" → "(11) •••••-0012". Basta para reconhecer "é o número da

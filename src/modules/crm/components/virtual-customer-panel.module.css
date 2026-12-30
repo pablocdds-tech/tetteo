@@ -1,0 +1,91 @@
+.name {
+  display: block;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.phone {
+  white-space: nowrap;
+}
+.address {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-style: normal;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.address span {
+  display: block;
+  margin-top: 4px;
+}
+.link {
+  width: fit-content;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+}
+.choices,
+.confirm,
+.form,
+.failure {
+  display: grid;
+  gap: 8px;
+}
+.confirm {
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.failure {
+  justify-items: start;
+}
+.failure p,
+.error {
+  color: var(--bad);
+}
+.form label {
+  color: var(--ink-2);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.form input {
+  width: 100%;
+  min-width: 0;
+}
+.orders li {
+  display: grid;
+  gap: 2px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.orders li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.orders li[data-tone="open"] {
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--warn-sub);
+}
+.orders li[data-tone="open"] strong {
+  color: var(--warn);
+}
+.orders li[data-tone="bad"] strong {
+  color: var(--bad);
+}
+.orderTitle {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.8125rem;
+}
+.orderTitle span {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

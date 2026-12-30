@@ -21,7 +21,9 @@ import type {
   VirtualStatus,
 } from "../virtual-types";
 import { VirtualCredit, VirtualHeader } from "./virtual-header";
-import VirtualCustomerBinding from "./virtual-customer-binding";
+import VirtualCustomerPanel, {
+  type RenderAddresses,
+} from "./virtual-customer-panel";
 import VirtualHistory from "./virtual-history";
 import historyStyles from "./virtual-history.module.css";
 import styles from "./virtual.module.css";
@@ -371,8 +373,10 @@ function Escalation({
 
 export default function VirtualInbox({
   escalations = false,
+  renderAddresses,
 }: {
   escalations?: boolean;
+  renderAddresses?: RenderAddresses;
 }) {
   const { selectedAccountId, accountMode } = useVirtualAccount();
   return (
@@ -380,6 +384,7 @@ export default function VirtualInbox({
       key={`${accountMode}:${selectedAccountId}`}
       escalations={escalations}
       accountId={selectedAccountId}
+      renderAddresses={renderAddresses}
     />
   );
 }
@@ -387,9 +392,11 @@ export default function VirtualInbox({
 function VirtualInboxForAccount({
   escalations,
   accountId,
+  renderAddresses,
 }: {
   escalations: boolean;
   accountId: string;
+  renderAddresses?: RenderAddresses;
 }) {
   const { selectedStoreId: storeId, user, can } = useAuth();
   const {
@@ -1197,40 +1204,21 @@ function VirtualInboxForAccount({
                   className={styles.context}
                   aria-label="Contexto do atendimento"
                 >
-                  <section>
-                    <h3>Cliente e origem</h3>
-                    <span
-                      className={`${styles.badge} ${currentDetail.customer.known ? styles.success : ""}`}
-                    >
-                      {currentDetail.customer.known
-                        ? "Cadastro reconhecido"
-                        : "Sem cadastro reconhecido"}
-                    </span>
-                    <dl>
-                      <dt>Nome</dt>
-                      <dd>{currentDetail.customer.name}</dd>
-                      <dt>Origem do nome</dt>
-                      <dd>
-                        {NAME_SOURCE[
-                          currentDetail.customer.nameSource ?? "UNKNOWN"
-                        ] ?? NAME_SOURCE.UNKNOWN}
-                      </dd>
-                      <dt>Nome atualizado em</dt>
-                      <dd>
-                        {currentDetail.customer.nameUpdatedAt
-                          ? when(currentDetail.customer.nameUpdatedAt)
-                          : "Data não informada"}
-                      </dd>
-                      <dt>Origem do contexto</dt>
-                      <dd>{currentDetail.customer.source}</dd>
-                      <dt>Atualização</dt>
-                      <dd>
-                        {currentDetail.customer.updatedAt
-                          ? when(currentDetail.customer.updatedAt)
-                          : "Sem informação confirmada"}
-                      </dd>
-                    </dl>
-                    {currentDetail.customer.preferences.length > 0 && (
+                  {conversation && (
+                    <VirtualCustomerPanel
+                      key={conversation.id}
+                      storeId={storeId}
+                      conversationId={conversation.id}
+                      version={conversation.version}
+                      editable={editable}
+                      manager={user.role === "MANAGER"}
+                      onBound={reloadInbox}
+                      renderAddresses={renderAddresses}
+                    />
+                  )}
+                  {currentDetail.customer.preferences.length > 0 && (
+                    <section>
+                      <h3>Preferências</h3>
                       <ul>
                         {currentDetail.customer.preferences.map(
                           (preference) => (
@@ -1241,19 +1229,8 @@ function VirtualInboxForAccount({
                           ),
                         )}
                       </ul>
-                    )}
-                    {user.role === "MANAGER" &&
-                      !currentDetail.customer.known &&
-                      conversation &&
-                      !conversation.demo && (
-                        <VirtualCustomerBinding
-                          key={conversation.id}
-                          conversationId={conversation.id}
-                          version={conversation.version}
-                          onBound={() => setRevision((value) => value + 1)}
-                        />
-                      )}
-                  </section>
+                    </section>
+                  )}
                   <section>
                     <h3>Reservas</h3>
                     {currentDetail.reservations.length ? (
@@ -1398,6 +1375,27 @@ function VirtualInboxForAccount({
                       </p>
                     )}
                   </section>
+                  <details>
+                    <summary>Origem do nome</summary>
+                    <dl>
+                      <dt>Nome na conversa</dt>
+                      <dd>{currentDetail.customer.name}</dd>
+                      <dt>De onde veio</dt>
+                      <dd>
+                        {NAME_SOURCE[
+                          currentDetail.customer.nameSource ?? "UNKNOWN"
+                        ] ?? NAME_SOURCE.UNKNOWN}
+                      </dd>
+                      <dt>Atualizado em</dt>
+                      <dd>
+                        {currentDetail.customer.nameUpdatedAt
+                          ? when(currentDetail.customer.nameUpdatedAt)
+                          : "Data não informada"}
+                      </dd>
+                      <dt>O que a IA reconhece</dt>
+                      <dd>{currentDetail.customer.source}</dd>
+                    </dl>
+                  </details>
                   <section>
                     <h3>Últimas execuções</h3>
                     {currentDetail.runs.length ? (

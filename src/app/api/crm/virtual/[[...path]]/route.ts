@@ -32,6 +32,10 @@ import {
 } from "@/modules/crm/services/virtual-policy";
 import { virtualQuality } from "@/modules/crm/services/virtual-quality";
 import { bindVirtualCustomer } from "@/modules/crm/services/virtual-identity";
+import {
+  createVirtualCustomer,
+  getVirtualCustomerRecord,
+} from "@/modules/crm/services/virtual-customer-record";
 import { getVirtualMessagePage } from "@/modules/crm/services/virtual-message-page";
 import {
   getVirtualHistory,
@@ -158,6 +162,21 @@ async function handle(
       );
     if (path.length === 1 && path[0] === "demo" && writing)
       return json(await simulateVirtualMessage(context, body), 202);
+    if (
+      path.length === 2 &&
+      path[1] === "customer" &&
+      z.string().uuid().safeParse(path[0]).success
+    )
+      return writing
+        ? json(await createVirtualCustomer(context, path[0], body), 201)
+        : json(
+            await getVirtualCustomerRecord(
+              context,
+              storeId,
+              path[0],
+              query.contactId,
+            ),
+          );
     if (
       path.length === 2 &&
       path[1] === "messages" &&

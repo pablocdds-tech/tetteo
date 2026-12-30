@@ -1,5 +1,5 @@
-import VirtualInbox from "@/modules/crm/components/virtual-inbox";
+import { Atendimentos } from "./atendimentos";
 
 export default function Page() {
-  return <VirtualInbox />;
+  return <Atendimentos />;
 }

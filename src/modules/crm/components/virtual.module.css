@@ -262,7 +262,7 @@
 }
 .conversationBody {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
+  grid-template-columns: minmax(0, 1fr) 304px;
 }
 .thread {
   display: flex;
@@ -424,6 +424,12 @@
 .context ul {
   display: grid;
   gap: 10px;
+}
+.context summary {
+  color: var(--ink-2);
+  cursor: pointer;
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 .escalation {
   border: 1px solid var(--line);
@@ -643,6 +649,9 @@
   .context,
   .fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+  .context summary {
+    padding: 12px 0;
   }
   .conversationHeader,
   .messages,

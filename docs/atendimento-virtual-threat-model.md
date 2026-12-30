@@ -234,6 +234,24 @@ A configuração de conta em `virtual-settings.ts` exige gestor, confere o acess
 | TM-010    | Gestor comprometido                         | Configuração de servidor Evolution              | Usar aplicação como proxy/SSRF                             | Acesso à rede privada                       | Rede/credenciais          | Allowlist explícita no servidor, sem URL do cliente (`atendimento-credenciais.ts`)                                                 | Administrador ainda pode autorizar um host inseguro | Limitar origens e rede ao serviço conhecido; proibir redirecionamento             | Origem recusada e erro seguro                                         | Baixa após allowlist                      | Alto                                                  | medium   |
 | TM-011    | Modelo/outro bot                            | Muitos turnos válidos                           | Manter loop entre turnos                                   | Custo/fila                                  | Orçamento/disponibilidade | Limite por turno, 30 turnos/5min ou cinco trocas repetidas, pendência durável (`virtual-runtime.ts`)                               | Tráfego real não medido                             | Calibrar cota/circuito e fila com observação                                      | CONVERSATION_LOOP e saúde                                             | Média                                     | Médio                                                 | medium   |
 
+## Cadastro e pedidos ao lado da conversa — 29/12/2026
+
+A coluna do atendimento passou a mostrar endereço e pedidos à **equipe**. Riscos
+revistos e controles:
+
+- **Terceiro obtém dados pela conversa.** O painel não entra no contexto do modelo
+  nem em resposta automática. A busca usa o remetente atestado pelo canal; telefone
+  ou nome digitado na mensagem não muda o resultado. Número reciclado pela operadora
+  pode apontar para o dono anterior: por isso o rótulo é "Encontrado pelo telefone",
+  e o vínculo que alimenta a IA continua dependendo de um gestor.
+- **Operador abre cadastro alheio trocando IDs.** Conversa, unidade e organização são
+  conferidas no serviço; o `contactId` da consulta só desempata entre cadastros que
+  já têm o telefone do remetente. Outra unidade responde 404/403.
+- **Ampliação de acesso.** Quem tem `crm.ver` já consultava os mesmos cadastros no
+  CRM. Pedidos do PDV e do Cardápio Web mantêm a exigência de `pdv.ver`.
+- **Cadastro duplicado ou forjado.** O telefone vem do servidor, o corpo é estrito e
+  a duplicidade é conferida nas duas formas do número sob a trava da unidade.
+
 ## Criticality calibration
 
 - `critical`: leitura irrestrita entre organizações ou execução remota sem autenticação. Não identificadas nesta revisão; seriam impeditivas de publicação.

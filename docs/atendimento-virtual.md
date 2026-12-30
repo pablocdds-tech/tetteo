@@ -22,7 +22,48 @@ encaminham para a área correspondente. As funções não foram removidas da int
 
 A interface na Severina exige `assistente.ver`. `crm.ver` permite consultar; `crm.editar` permite operar; `crm.gerenciar` controla conexões, base aprovada, vínculo verificado e grade. O servidor exige a unidade ativa e não amplia acesso com IDs do navegador ou da mensagem. Cliente externo não obtém acesso ao painel por possuir o telefone. As rotas antigas do CRM redirecionam para a Severina. Avisos, agentes e números internos continuam separados.
 
-O contexto mostra nome conhecido, origem/atualização, preferências deste canal e reservas permitidas. CPF, finanças, notas internas, consentimentos de marketing e dados de terceiros não entram no contexto. A correção de nome cria um alias no canal e atualiza o rascunho da conversa; não sobrescreve silenciosamente o cadastro CRM.
+O contexto **do agente** contém nome conhecido, origem/atualização, preferências deste canal e reservas permitidas. CPF, finanças, notas internas, consentimentos de marketing, endereços, pedidos e dados de terceiros não entram nele. A equipe vê ao lado da conversa o [cadastro e os pedidos do cliente](#cadastro-e-pedidos-ao-lado-da-conversa), que não são enviados ao modelo. A correção de nome cria um alias no canal e atualiza o rascunho da conversa; não sobrescreve silenciosamente o cadastro CRM.
+
+## Cadastro e pedidos ao lado da conversa
+
+A coluna direita de **Atendimentos** procura o cadastro pelo telefone que o canal
+atestou, com e sem o nono dígito: o WhatsApp entrega celulares antigos com 12
+dígitos e o CRM guarda 13. O texto da conversa nunca é usado na busca.
+
+| Situação                              | O que a equipe vê                                                                 |
+| ------------------------------------- | --------------------------------------------------------------------------------- |
+| Vínculo confirmado                    | Cadastro ligado por um gestor; prevalece sobre o telefone                         |
+| Encontrado pelo telefone              | Único cadastro ativo da unidade com o número. Gestor pode confirmar com um clique |
+| Mais de um cadastro                   | Lista para escolher; nada é escolhido ou unido automaticamente                    |
+| Sem cadastro                          | Formulário com nome sugerido e telefone do canal, que não é editável              |
+| Número estrangeiro ou de demonstração | Explicação do limite, sem formulário                                              |
+
+Encontrar pelo telefone **não** cria identidade verificada, não muda a versão da
+conversa e não informa a IA. Só **Confirmar que é este cliente** faz isso, com
+`crm.gerenciar` e as mesmas exigências do vínculo administrativo (mensagem
+autenticada, versão atual e cadastro da unidade).
+
+Consultar exige `crm.ver`; cadastrar cliente ou endereço exige `crm.editar`. O
+cadastro novo usa o serviço do PDV (`criarClienteAtendimento`), recusa um segundo
+contato com qualquer forma do mesmo número, é idempotente e nasce sem aceite de
+marketing. A janela de endereços é a mesma do PDV; sem endereço salvo, ela sugere
+o da última entrega recebida, que só entra no cadastro quando alguém salva.
+
+**Pedidos** reúne até dez registros, com os em andamento primeiro:
+
+- PDV do Tetteo, pelo cadastro ou pelo telefone da entrega (últimos 180 dias);
+- Cardápio Web, pelo telefone da entrega (últimos 180 dias). Retirada e balcão
+  chegam sem telefone e por isso não aparecem;
+- compras importadas da Saipos já ligadas ao cadastro no CRM.
+
+Um pedido do Cardápio Web que também foi para a Saipos aparece nas duas origens:
+não há chave comum para uni-los, e a origem fica escrita em cada linha. PDV e
+Cardápio Web exigem `pdv.ver`; sem ela, a tela diz que faltam pedidos em vez de
+afirmar que não existem. A leitura fica em `src/server/pedidos-cliente.ts`, porque
+o CRM não importa do PDV. A consulta é refeita a cada minuto com a aba visível.
+
+`GET /api/crm/virtual/:conversa/customer` consulta e `POST` cadastra. Não há
+migração de banco nesta entrega.
 
 ## Iniciar a demonstração
 

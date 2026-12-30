@@ -1,5 +1,20 @@
 # Design do Tetteo
 
+## Cadastro ao lado da conversa — 29/12/2026
+
+A coluna direita do atendimento responde primeiro ao que quem atende pergunta:
+quem é, onde mora e o que pediu. Cadastro e pedidos vêm no topo; reservas e
+controles da IA descem, e a origem técnica do nome fica recolhida. A coluna passou
+de 260 para 304 px para o endereço caber sem quebrar a cada palavra.
+
+Só o pedido em andamento recebe fundo (`warn-sub`), porque é ele que o cliente
+está perguntando; os demais são linhas. A situação é sempre texto. "Encontrado
+pelo telefone" é neutro e "Vínculo confirmado" usa o verde: a cor marca a
+confirmação humana, não a coincidência de número. O dono pediu
+os pedidos ao lado da conversa, e o valor de cada um vem junto: isso revê a regra
+de 02/11/2026. Total gasto, notas internas e CPF continuam fora. No celular a coluna desce para baixo da conversa,
+com alvos de 44 px.
+
 ## Notas pelo WhatsApp — 06/11/2026
 
 Uma aba própria em Equipe e avisos reúne o número receptor em destaque, a unidade,

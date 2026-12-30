@@ -1,3 +1,9 @@
+import type {
+  ClienteAtendimento,
+  EnderecoAtendimento,
+  EnderecoClienteAtendimento,
+} from "./atendimento-types";
+
 export const VIRTUAL_STATUSES = [
   "OPEN",
   "WAITING_CUSTOMER",
@@ -103,6 +109,31 @@ export type VirtualConversationDetail = {
     createdAt: string;
   }[];
   summary: string | null;
+};
+/** Cadastro e pedidos ao lado da conversa: leitura da equipe, nunca da IA. */
+export type VirtualCustomerRecord = {
+  conversationId: string;
+  /** LINKED: vínculo verificado. PHONE: só o telefone do remetente coincide. */
+  situation: "LINKED" | "PHONE" | "AMBIGUOUS" | "NONE";
+  phone: string | null;
+  phoneKind: "BRAZIL" | "FOREIGN" | "DEMO";
+  customer: ClienteAtendimento | null;
+  candidates: ClienteAtendimento[];
+  addresses: EnderecoClienteAtendimento[];
+  suggestion: { name: string; address: EnderecoAtendimento | null };
+  purchases: { count: number; lastAt: string | null } | null;
+  orders: {
+    id: string;
+    origin: string;
+    number: string;
+    createdAt: string;
+    mode: string | null;
+    status: string;
+    totalCents: number;
+    items: { name: string; quantity: number }[];
+  }[];
+  /** false: faltou permissão de PDV, então a lista não prova ausência. */
+  ordersAccess: boolean;
 };
 export type VirtualMessagesPage = {
   messages: VirtualConversationDetail["messages"];

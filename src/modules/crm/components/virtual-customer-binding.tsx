@@ -102,7 +102,7 @@ export default function VirtualCustomerBinding({
   }
   return (
     <details>
-      <summary>Vincular cadastro verificado</summary>
+      <summary>Vincular outro cadastro</summary>
       <p className={styles.muted}>
         Nome semelhante ou telefone digitado na conversa não confirmam
         identidade. Vincule somente após conferir a identidade do remetente.

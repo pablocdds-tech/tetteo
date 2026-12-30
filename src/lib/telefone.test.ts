@@ -6,6 +6,7 @@ import {
   mascararTelefone,
   normalizarTelefone,
   telefoneDoJid,
+  variantesTelefoneBrasil,
 } from "./telefone";
 
 /**
@@ -82,4 +83,27 @@ test("sem número mostra travessão, não um número pela metade", () => {
   assert.equal(mascararTelefone(undefined), "—");
   assert.equal(mascararTelefone(""), "—");
   assert.equal(mascararTelefone("123"), "—");
+});
+
+/**
+ * AS DUAS FORMAS DO MESMO CELULAR.
+ *
+ * O WhatsApp entrega "+558481336549"; o cadastro guarda "5584981336549" ou,
+ * se veio de sistema antigo, sem o 9. Procurar só por uma forma faria o
+ * atendente ler "sem cadastro" de um cliente que compra toda semana.
+ */
+test("lista as formas gravadas de um remetente brasileiro do WhatsApp", () => {
+  const formas = ["5584981336549", "558481336549"];
+  assert.deepEqual(variantesTelefoneBrasil("+558481336549"), formas);
+  assert.deepEqual(variantesTelefoneBrasil("+5584981336549"), formas);
+  // Fixo tem uma forma só: com o 9 na frente seria o telefone de outra pessoa.
+  assert.deepEqual(variantesTelefoneBrasil("+558432116549"), ["558432116549"]);
+});
+
+test("não trata remetente estrangeiro ou de demonstração como brasileiro", () => {
+  assert.deepEqual(variantesTelefoneBrasil("+12025550123"), []);
+  assert.deepEqual(variantesTelefoneBrasil("+351912345678"), []);
+  assert.deepEqual(variantesTelefoneBrasil("demo:ana"), []);
+  assert.deepEqual(variantesTelefoneBrasil("+5501981336549"), []);
+  assert.deepEqual(variantesTelefoneBrasil(""), []);
 });

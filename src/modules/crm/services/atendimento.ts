@@ -218,9 +218,14 @@ export async function consultarClienteAtendimento(
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
   );
 }
+/**
+ * `telefonesEquivalentes`: outras formas do mesmo número (sem o nono dígito),
+ * conferidas sob a mesma trava para não nascer um segundo cadastro da pessoa.
+ */
 export async function criarClienteAtendimento(
   user: CrmUser,
   entrada: unknown,
+  telefonesEquivalentes: string[] = [],
 ): Promise<{ cliente: ClienteAtendimento }> {
   const dados = esquemaCriarClienteAtendimento.parse(entrada);
   await autorizar(user, dados.storeId, true);
@@ -252,10 +257,12 @@ export async function criarClienteAtendimento(
         );
       return { cliente: cliente(c) };
     }
-    const existente = await tx.crmContact.findUnique({
+    const existente = await tx.crmContact.findFirst({
       where: {
-        storeId_phone: { storeId: dados.storeId, phone: dados.telefone },
+        storeId: dados.storeId,
+        phone: { in: [dados.telefone, ...telefonesEquivalentes] },
       },
+      orderBy: [{ active: "desc" }, { createdAt: "asc" }],
       select: {
         id: true,
         name: true,
