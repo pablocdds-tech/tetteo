@@ -4,13 +4,17 @@ O Duke é o agente de IA do dono, movido pela assinatura do ChatGPT dele. O
 desenho está em `docs/superpowers/specs/2026-12-30-duke-fase-1-design.md`.
 Este guia cobre o que já está no ar.
 
-## O que existe hoje (marco 1)
+## O que existe hoje (marcos 1 e 2)
 
 - O login oficial da OpenAI, feito no computador do dono.
 - A credencial cifrada no banco do Tetteo, uma por organização, com um dono.
 - A renovação automática, com uma renovação por vez.
-- O motor que chama o modelo, ainda sem conversa: o WhatsApp chega nos marcos
-  seguintes.
+- O motor que chama o modelo.
+- O ciclo do agente e as cinco consultas de vendas, pedidos e caixa.
+- Dois comandos no computador do dono: escolher o modelo e fazer uma pergunta
+  ao Duke no servidor.
+
+Ainda não há conversa pelo WhatsApp: ela chega no marco 3.
 
 Não existe chave de API da OpenAI em lugar nenhum. Se o limite do plano
 acabar ou o acesso cair, o Duke para e avisa; nunca troca para uma API paga.
@@ -86,6 +90,95 @@ Trocar `AUTH_SECRET` sem ter `DUKE_CREDENTIAL_KEY` torna a credencial
 ilegível. O efeito é o dono precisar entrar de novo; nenhum token fica
 exposto.
 
+## O Duke responde
+
+Uma pergunta do dono passa por um ciclo: o modelo lê a pergunta, pede as
+consultas de que precisa, o Tetteo confere cada pedido, roda a consulta com as
+permissões do dono e devolve o resultado; o modelo então escreve a resposta.
+Quem calcula é o código do Tetteo. O modelo só redige.
+
+### As consultas
+
+Todas só de leitura. Cada uma reaproveita o serviço da tela e devolve somente
+os campos listados.
+
+| Consulta               | O que traz                                                                                                                                                  | Fonte         |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
+| `vendas_do_periodo`    | Total, quantidade, canceladas, ticket médio, canais e modalidades de um período de até 366 dias; detalhe por dia (até 62 dias com venda) ou por mês         | Saipos        |
+| `movimento_de_hoje`    | Vendas de hoje hora a hora e a comparação com o mesmo dia da semana passada até o mesmo horário                                                             | Saipos        |
+| `pedidos_em_andamento` | Pedidos por etapa, os cinco abertos há mais tempo e as vendas e o faturamento do PDV hoje e nos últimos sete dias                                           | PDV do Tetteo |
+| `caixas_recentes`      | Os dez caixas mais recentes da unidade, com o identificador de cada um                                                                                      | PDV do Tetteo |
+| `conferir_caixa`       | Um caixa: saldo inicial, total vendido, formas de pagamento, modalidades, suprimentos, sangrias, dinheiro esperado, contado, diferença e até 50 lançamentos | PDV do Tetteo |
+
+Regras que valem para todas:
+
+- Dinheiro sai em centavos e escrito em reais. Horários saem no horário de
+  Brasília.
+- Toda resposta traz a unidade, a fonte e o horário da leitura.
+- Não sai nome de cliente nem de funcionário, nem o operador do caixa.
+- Toda consulta aceita uma unidade pelo nome. O nome é conferido contra as
+  unidades que o dono enxerga; o Duke não inventa unidade.
+- As consultas do PDV exigem uma unidade. As de vendas, sem unidade, somam
+  todas as que o dono enxerga.
+
+### Os limites de cada pergunta
+
+| Limite                          | O que acontece ao bater                            |
+| ------------------------------- | -------------------------------------------------- |
+| 6 rodadas de consulta           | O Duke para e diz que precisou de consultas demais |
+| 120 segundos                    | O Duke para e diz que passou do tempo              |
+| 16.000 caracteres num resultado | A consulta volta como erro pedindo intervalo menor |
+| 120.000 caracteres na conversa  | O assunto é encerrado e o Duke avisa               |
+
+Nada é cortado em silêncio.
+
+### Escolher o modelo
+
+O modelo que o Duke usa fica gravado na conexão, no servidor. Sem modelo, ele
+não responde. No computador do dono:
+
+```bash
+npx tsx scripts/chatgpt-plano/duke.ts modelo --email <login do dono no Tetteo>
+npx tsx scripts/chatgpt-plano/duke.ts modelo --email <login do dono no Tetteo> --modelo <slug da lista>
+```
+
+O primeiro comando só mostra a lista da conta e o modelo em uso. O segundo
+grava. O servidor só aceita um modelo que esteja na lista da conta naquele
+momento.
+
+### Perguntar ao Duke pelo computador
+
+Serve para provar o Duke com o modelo de verdade antes de o WhatsApp existir,
+e para conferi-lo depois de um novo login.
+
+```bash
+npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login do dono no Tetteo> --pergunta "Quanto vendi ontem?"
+npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login do dono no Tetteo> --pergunta "Tem pedido parado?" --unidade "<nome da unidade>"
+```
+
+O comando mostra a resposta, o modelo, quantas vezes o modelo foi chamado, o
+tempo, o consumo e as consultas usadas. `--unidade` faz o papel da unidade
+padrão, que só passa a existir no marco 3.
+
+Cada pergunta gasta do plano do ChatGPT do dono, como uma mensagem no
+ChatGPT.
+
+### As rotas internas
+
+| Rota                              | Para quê                                    |
+| --------------------------------- | ------------------------------------------- |
+| `POST /api/duke/conexao/importar` | Receber a credencial depois do login        |
+| `POST /api/duke/conexao/modelo`   | Listar os modelos da conta e gravar um      |
+| `POST /api/duke/prova`            | Fazer uma pergunta ao Duke, a mando do dono |
+
+As três ficam fora do login e só aceitam o segredo gerado a cada subida do
+contêiner, que fica num arquivo dentro dele. Os comandos chegam a elas por
+`ssh … docker exec`. De fora do contêiner, ninguém as usa.
+
+O log mostra `[duke] modelo escolhido` e
+`[duke] prova: <desfecho>, <n> consultas, <ms> ms`. Nunca a pergunta, a
+resposta ou um número.
+
 ## Quando algo dá errado
 
 | Sintoma                                         | O que fazer                                                            |
@@ -96,6 +189,11 @@ exposto.
 | `enviar` devolve 409                            | O Duke da organização já tem outro dono                                |
 | `enviar` devolve 403                            | O usuário não tem `duke.usar` na rede inteira                          |
 | Limite do plano atingido                        | Ver `https://chatgpt.com/settings/usage`. O Duke não usa outro caminho |
+| `perguntar` diz que não há modelo escolhido     | Rodar `modelo --modelo <slug>`                                         |
+| `modelo` diz que o modelo não está na lista     | Escolher um `slug` da lista que o próprio comando mostrou              |
+| `perguntar` ou `modelo` devolve 404             | O e-mail não é o do dono do Duke                                       |
+| O Duke responde "Escolha uma unidade"           | Perguntar com `--unidade`, ou dizer a unidade na pergunta              |
+| O Duke responde que parou por limite            | Perguntar de um jeito mais direto ou com período menor                 |
 
 ## Consumo, limite e desconexão
 

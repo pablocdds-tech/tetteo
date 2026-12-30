@@ -562,10 +562,13 @@ Em nenhum caso o sistema troca para outro motor ou para uma API paga.
 
 ## 15. Segurança
 
-- **Só o Pablo.** O motor do plano só é alcançado por dois caminhos: mensagem
-  vinda do aparelho pareado e a renovação da credencial, que não faz
-  inferência. Nenhum outro webhook, canal, App, rotina ou usuário chega a ele.
-  As respostas só vão para o aparelho pareado.
+- **Só o Pablo.** O motor do plano só é alcançado por três caminhos: mensagem
+  vinda do aparelho pareado; a renovação da credencial, que não faz
+  inferência; e o comando de prova que o Pablo roda do computador dele
+  (decisão dele em 30/12/2026, no plano do marco 2), que só funciona de dentro
+  do contêiner, com o segredo da subida, e só responde para o dono da conexão.
+  Nenhum outro webhook, canal, App, rotina ou usuário chega a ele. As respostas
+  só vão para o aparelho pareado ou, na prova, para o computador dele.
 - **Identidade pelo canal, não pelo texto.** Vale o telefone que o WhatsApp
   atestou e o pareamento. Dizer "sou o Pablo" numa mensagem não prova nada.
 - **Aparelho perdido ou roubado.** Quem estiver com o WhatsApp dele fala com o
@@ -657,7 +660,8 @@ número antes de o JB sair de Atendimentos.
 A fase é grande; o plano a divide em marcos, cada um testável sozinho:
 
 1. Login, cofre, renovação e uma chamada ao modelo provada por comando.
-2. O ciclo e as cinco ferramentas, com motor de mentira nos testes.
+2. O ciclo e as cinco ferramentas, com motor de mentira nos testes e uma
+   prova real pelo comando do computador do Pablo.
 3. O canal por texto: conexão do JB, pareamento, entrada, fila e saída.
 4. Foto e áudio.
 5. A tela, o modelo de ameaças e a prova.

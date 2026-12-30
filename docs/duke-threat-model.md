@@ -1,18 +1,22 @@
 # Duke — modelo de ameaças
 
-Cobre o que o marco 1 pôs no ar: o login da assinatura do ChatGPT, a
-credencial no servidor e a renovação. O canal de WhatsApp, as ferramentas e a
-tela entram aqui quando forem construídos.
+Cobre o que os marcos 1 e 2 puseram no ar: o login da assinatura do ChatGPT,
+a credencial no servidor, a renovação, o ciclo do agente, as cinco consultas e
+o comando de prova. O canal de WhatsApp e a tela entram aqui quando forem
+construídos.
 
 ## O que precisa ser protegido
 
-| Ativo                             | Por quê                                                                        |
-| --------------------------------- | ------------------------------------------------------------------------------ |
-| Token de renovação do ChatGPT     | Dá acesso contínuo ao plano do dono. Rotativo: usado duas vezes, mata a sessão |
-| Token de acesso                   | Uma hora de uso do plano                                                       |
-| ID token                          | Identifica a conta do dono na OpenAI                                           |
-| A chave do cofre                  | Abre os três acima                                                             |
-| O vínculo "quem é o dono do Duke" | Decide quem fala com o Duke e quem vê as conversas dele                        |
+| Ativo                             | Por quê                                                                          |
+| --------------------------------- | -------------------------------------------------------------------------------- |
+| Token de renovação do ChatGPT     | Dá acesso contínuo ao plano do dono. Rotativo: usado duas vezes, mata a sessão   |
+| Token de acesso                   | Uma hora de uso do plano                                                         |
+| ID token                          | Identifica a conta do dono na OpenAI                                             |
+| A chave do cofre                  | Abre os três acima                                                               |
+| O vínculo "quem é o dono do Duke" | Decide quem fala com o Duke e quem vê as conversas dele                          |
+| Os números do negócio             | Vendas, pedidos e caixa só saem para o dono e, com `store: false`, para a OpenAI |
+| Dado pessoal de cliente e equipe  | Nome, telefone, endereço e documento não podem sair do Tetteo                    |
+| O plano do ChatGPT do dono        | Cada chamada ao modelo gasta do limite dele                                      |
 
 ## Fronteiras de confiança
 
@@ -24,6 +28,11 @@ tela entram aqui quando forem construídos.
    segredo da subida.
 4. **Aplicação ↔ banco.** Tokens cifrados com chave que não está no banco.
 5. **Aplicação ↔ OpenAI.** Renovação e inferência, com o token de acesso.
+6. **Modelo ↔ ferramentas.** O modelo só pede; quem executa é o Tetteo, depois
+   de conferir a entrada, com as permissões do dono.
+7. **Dados do banco ↔ modelo.** O que uma consulta devolve (uma descrição de
+   sangria, por exemplo) é texto escrito por outras pessoas e entra na
+   conversa como dado.
 
 ## Abusos considerados
 
@@ -44,11 +53,46 @@ tela entram aqui quando forem construídos.
 | Página falsa captura o retorno do login                         | Retorno só em `127.0.0.1`; `state` conferido antes de tudo; código trocado com o verificador PKCE      | Malware no próprio computador do dono                        |
 | Credencial esquecida no computador do dono                      | `enviar` apaga os tokens locais; a pasta tem acesso só do usuário                                      | Entre `entrar` e `enviar`, os tokens estão no computador     |
 
-## O que o marco 1 não faz
+### O ciclo, as consultas e a prova (marco 2)
 
-- Não há inferência no servidor: o motor existe, mas nada o chama ainda.
+| Abuso                                                                   | Defesa                                                                                                                                              | Resíduo                                                             |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
+| Alguém na internet faz perguntas ao Duke e gasta o plano do dono        | A rota de prova exige o segredo da subida e a exceção no proxy é a rota exata                                                                       | Quem tem root na VPS consegue. Já alcançava o banco e os tokens     |
+| Outro usuário do Tetteo usa o Duke                                      | O e-mail precisa ser o do dono da conexão; o motor só é montado para ele, na organização da conexão, e enquanto ele tem `duke.usar`                 | —                                                                   |
+| O modelo pede uma consulta que não existe ou com entrada estranha       | Só rodam ferramentas do registro; toda entrada passa pelo Zod da ferramenta, com chaves a mais recusadas                                            | —                                                                   |
+| O modelo escolhe organização, usuário ou unidade alheia                 | Organização e usuário não são parâmetro; a unidade é um nome conferido contra as que o dono enxerga, e a sessão é montada de novo pelo servidor     | —                                                                   |
+| Texto dentro do banco tenta dar ordens ao modelo (descrição de sangria) | As ferramentas são só de leitura: uma ordem embutida não tem o que acionar. As instruções mandam tratar resultado como dado                         | O modelo pode repetir o texto ou se confundir na resposta           |
+| Nome de cliente ou de funcionário vai para a OpenAI                     | Cada saída é montada campo a campo; operador, usuário do lançamento, observação e cliente nunca são copiados; testes conferem com valores sigilosos | Texto livre que o operador digitou na sangria pode conter um nome   |
+| Erro interno com detalhe do banco chega ao modelo ou ao dono            | Falha inesperada vira frase fixa; o registro guarda só o nome do erro                                                                               | —                                                                   |
+| Consulta devolve um volume enorme e estoura o contexto ou o plano       | Teto de 16.000 caracteres por resultado, 62 dias no detalhe diário, 50 lançamentos por caixa e 120.000 caracteres por conversa                      | —                                                                   |
+| O modelo entra em laço de consultas                                     | 6 rodadas e 120 segundos por pergunta; o prazo corta a chamada em curso                                                                             | Até 7 chamadas ao modelo numa pergunta                              |
+| O dono escolhe um modelo que não existe ou alguém grava um nome solto   | O servidor só grava um `slug` presente na lista da conta naquele momento; a troca fica na auditoria                                                 | —                                                                   |
+| A resposta da prova vaza tokens ou dados brutos                         | A resposta leva o texto ao dono e o resumo das consultas (nome, argumentos, tamanho, duração); nunca token nem o resultado bruto                    | A resposta do Duke tem os números do negócio, e é para o dono mesmo |
+| O log do contêiner guarda perguntas, respostas ou números               | O log registra desfecho, contagem e duração                                                                                                         | —                                                                   |
+
+## O terceiro caminho até o motor
+
+O desenho previa dois caminhos até o motor do plano: a mensagem do aparelho
+pareado e a renovação, que não faz inferência. Em 30/12/2026 o dono decidiu
+abrir um terceiro, para provar o Duke antes de o WhatsApp existir: o comando
+`perguntar`, que chama `POST /api/duke/prova`.
+
+Ele mantém a regra de que a assinatura só trabalha para o dono:
+
+- só funciona de dentro do contêiner, com o segredo da subida;
+- só responde para o dono da conexão, identificado pelo login dele no Tetteo;
+- a resposta volta pelo SSH para o computador de quem tem a chave do servidor.
+
+Quem tem acesso root à VPS consegue usá-lo. Essa pessoa já alcançava o banco e
+o ambiente, de onde saem os tokens.
+
+## O que ainda não existe
+
 - Não há tela nem botão de desconectar: a revogação é feita nas configurações
   do ChatGPT.
+- Não há WhatsApp, pareamento nem histórico gravado: cada pergunta de prova
+  começa do zero e não deixa conversa no banco.
+- Não há teto de perguntas por hora: ele chega com o canal, no marco 3.
 - A assinatura só pode trabalhar para o dono. Os marcos seguintes precisam
   manter isso: nenhum outro webhook, canal, App, rotina ou usuário alcança o
   motor do plano.
