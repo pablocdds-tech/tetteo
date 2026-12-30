@@ -4,6 +4,7 @@ import { db } from "@/server/db";
 import { setLiveBookingCapacity } from "@/server/atendimento-reservas";
 import { pode, type ContextoSessao } from "@/core/sessao/nucleo";
 import { CrmError } from "./campaign-domain";
+import { visibleAccount } from "./virtual-visibility";
 import { dateInZone, relativeVirtualDate, virtualDate } from "./virtual-domain";
 export { dateInZone, relativeVirtualDate, virtualDate } from "./virtual-domain";
 
@@ -146,6 +147,7 @@ export async function virtualKnowledge(
       organizationId: ctx.organizacao.id,
       storeId,
       ...(accountId ? { id: accountId } : { mode: "DEMO" }),
+      ...visibleAccount(ctx),
     },
   });
   if (!account) return { accountId: null, versions: [], slots: [] };
@@ -224,6 +226,7 @@ export async function changeVirtualKnowledge(
         organizationId: ctx.organizacao.id,
         storeId: data.storeId,
         ...(data.accountId ? { id: data.accountId } : { mode: "DEMO" }),
+        ...visibleAccount(ctx),
       },
     });
     if (!account)

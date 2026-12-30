@@ -76,6 +76,8 @@ export default function VirtualCustomerPanel({
   manager,
   onBound,
   renderAddresses,
+  onOrder,
+  refresh = 0,
 }: {
   storeId: string;
   conversationId: string;
@@ -84,6 +86,10 @@ export default function VirtualCustomerPanel({
   manager: boolean;
   onBound: () => void;
   renderAddresses?: RenderAddresses;
+  /** Abre o pedido ao lado da conversa, já com este cliente. */
+  onOrder?: (customer: { id: string; name: string }) => void;
+  /** Muda quando um pedido termina, para ele aparecer aqui na hora. */
+  refresh?: number;
 }) {
   const [record, setRecord] = useState<VirtualCustomerRecord | null>(null);
   const [chosen, setChosen] = useState("");
@@ -119,7 +125,7 @@ export default function VirtualCustomerPanel({
     return () => {
       alive = false;
     };
-  }, [storeId, conversationId, chosen, revision]);
+  }, [storeId, conversationId, chosen, revision, refresh]);
 
   const customer = record?.customer ?? null;
   return (
@@ -149,6 +155,10 @@ export default function VirtualCustomerPanel({
               record={record}
               editable={editable}
               onAddresses={renderAddresses ? () => setEditing(true) : undefined}
+              onOrder={
+                onOrder &&
+                (() => onOrder({ id: customer.id, name: customer.nome }))
+              }
             />
             {record.candidates.length > 1 && (
               <button
@@ -236,11 +246,13 @@ function Customer({
   record,
   editable,
   onAddresses,
+  onOrder,
 }: {
   customer: ClienteAtendimento;
   record: VirtualCustomerRecord;
   editable: boolean;
   onAddresses?: () => void;
+  onOrder?: () => void;
 }) {
   const [main, ...others] = record.addresses;
   const { purchases } = record;
@@ -278,6 +290,16 @@ function Customer({
             : main
               ? "Ver e editar endereços"
               : "Cadastrar endereço"}
+        </button>
+      )}
+      {onOrder && (
+        <button
+          type="button"
+          className="btn btn-primary"
+          data-order-button
+          onClick={onOrder}
+        >
+          Lançar pedido
         </button>
       )}
       {purchases && purchases.count > 0 && (

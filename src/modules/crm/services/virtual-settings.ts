@@ -8,6 +8,7 @@ import {
   virtualAudit,
   type VirtualTx,
 } from "./virtual-runtime";
+import { visibleAccount } from "./virtual-visibility";
 
 async function authorizedDestinations(
   tx: VirtualTx,
@@ -61,6 +62,7 @@ export async function virtualSettings(
           organizationId: scope.organizationId,
           storeId,
           ...(accountId ? { id: accountId } : { mode: "DEMO" }),
+          ...visibleAccount(context),
         },
         select: {
           id: true,
@@ -128,12 +130,24 @@ export async function changeVirtualSettings(
           organizationId: scope.organizationId,
           storeId: data.storeId,
           ...(data.accountId ? { id: data.accountId } : { mode: "DEMO" }),
+          ...visibleAccount(context),
         },
       });
       if (!account)
         throw new CrmError(
           "ACCOUNT_MISSING",
           "Selecione um canal desta unidade antes de configurar o atendimento.",
+          409,
+        );
+      // O alerta leva trecho da conversa: não pode ir para outra pessoa.
+      if (
+        account.privateToUserId &&
+        data.notificationUserId &&
+        data.notificationUserId !== account.privateToUserId
+      )
+        throw new CrmError(
+          "PRIVATE_ACCOUNT",
+          "Este número é só seu. Os alertas dele não podem ir para outra pessoa.",
           409,
         );
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`av:account:${account.id}`}))`;

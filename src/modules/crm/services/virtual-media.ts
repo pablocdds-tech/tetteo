@@ -9,6 +9,7 @@ import {
 } from "@/server/atendimento-midia";
 import { CrmError } from "./campaign-domain";
 import { authorizeVirtual, virtualAudit } from "./virtual-runtime";
+import { visibleAccount } from "./virtual-visibility";
 
 const requestSchema = z
   .object({
@@ -39,6 +40,7 @@ export async function readVirtualMessageMedia(
       conversation: {
         organizationId: scope.organizationId,
         storeId: scope.storeId,
+        account: visibleAccount(context),
       },
     },
     select: {
@@ -155,6 +157,7 @@ export async function readVirtualMessageMedia(
         verifiedRevision: connection.revision,
         connectionState: "VERIFIED",
         verifiedAt: { not: null },
+        account: visibleAccount(context),
       },
       select: { accountId: true },
     });

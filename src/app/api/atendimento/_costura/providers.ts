@@ -22,6 +22,44 @@ import { approvedVirtualKnowledge } from "@/modules/crm/services/virtual-knowled
 import { metaAttendance } from "@/connectors/whatsapp/atendimento-meta";
 import { evolutionAttendance } from "@/connectors/whatsapp/atendimento-evolution";
 
+/**
+ * IDs que já têm dono nesta conversa: outra resposta do painel ou algo que a
+ * equipe digitou no celular. Um "ok" repetido não pode provar o envio do outro.
+ */
+async function claimedByOthers(out: {
+  id: string;
+  accountId: string;
+  conversationId: string;
+  providerId: string | null;
+  createdAt: Date;
+}) {
+  const since = new Date(out.createdAt.getTime() - 10 * 60_000),
+    scope = { accountId: out.accountId, conversationId: out.conversationId };
+  const [replies, messages] = await Promise.all([
+    db.avMessageOutbox.findMany({
+      where: {
+        ...scope,
+        id: { not: out.id },
+        providerId: { not: null },
+        createdAt: { gte: since },
+      },
+      select: { providerId: true },
+    }),
+    db.avMessage.findMany({
+      where: {
+        ...scope,
+        direction: "OUTBOUND",
+        externalId: { not: null },
+        createdAt: { gte: since },
+      },
+      select: { externalId: true },
+    }),
+  ]);
+  return [
+    ...replies.map((reply) => reply.providerId!),
+    ...messages.map((message) => message.externalId!),
+  ].filter((id) => id !== out.providerId);
+}
 export const managementFor: ChannelManagementFactory = async (accountId) => {
   const config = await liveChannelConfiguration(accountId);
   if (
@@ -53,13 +91,20 @@ export const managementFor: ChannelManagementFactory = async (accountId) => {
             where: { id, accountId },
             include: { conversation: { select: { externalCustomerId: true } } },
           });
-          return out
-            ? {
-                recipient: out.conversation.externalCustomerId,
-                sentAt: out.createdAt,
-                ...(out.providerId ? { providerId: out.providerId } : {}),
-              }
-            : null;
+          if (!out) return null;
+          return {
+            recipient: out.conversation.externalCustomerId,
+            sentAt: out.createdAt,
+            ...(out.providerId ? { providerId: out.providerId } : {}),
+            ...(out.author === "HUMAN"
+              ? {
+                  plain: {
+                    text: out.text,
+                    claimedIds: await claimedByOthers(out),
+                  },
+                }
+              : {}),
+          };
         });
   const guard = async () => {
     const row = await db.avChannelConnection.findUnique({

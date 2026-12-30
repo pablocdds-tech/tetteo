@@ -9,6 +9,8 @@ model AvChannelAccount {
   // Liga a IA. As respostas da equipe têm chave própria logo abaixo.
   active Boolean @default(true)
   teamRepliesEnabled Boolean @default(false)
+  // Preenchido, o número e as conversas existem só para esta pessoa.
+  privateToUserId String?
   timezone String @default("America/Sao_Paulo")
   debounceMs Int @default(1500)
   maxWaitMs Int @default(8000)

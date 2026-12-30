@@ -65,6 +65,64 @@ o CRM não importa do PDV. A consulta é refeita a cada minuto com a aba visíve
 `GET /api/crm/virtual/:conversa/customer` consulta e `POST` cadastra. Não há
 migração de banco nesta entrega.
 
+## Número só de uma pessoa
+
+Em **Conectar WhatsApp → Quem vê este número**, quem tem acesso total pode deixar um
+número visível apenas para si. `privateToUserId` guarda a pessoa: conta, conversas,
+fotos, cadastro ao lado, histórico, saúde, qualidade e configuração somem para todos
+os outros, **inclusive outro Diretor**, e as respostas são as mesmas de um número que
+não existe. Só o dono devolve o número à equipe. Os alertas de pendência passam a ir
+para ele, porque carregam trecho da conversa.
+
+É restrição por pessoa, não por papel; por isso fica na consulta
+(`virtual-visibility.ts`), junto da unidade. `virtual-visibility.test.ts` falha se um
+serviço novo ler o atendimento sem ela. A sincronização continua em segundo plano, sem
+expor nada. Se o dono perder o acesso, a devolução exige intervenção no banco.
+Migração aditiva: `20261230010000_av_numero_particular`.
+
+## Aba Atendimento no PDV
+
+`/pdv/atendimento` abre as mesmas conversas dentro da ferramenta do dia a dia, para
+quem tem `pdv.ver` e `crm.ver` (responder e cadastrar exigem `crm.editar`). Não é
+preciso acesso à Severina. A tela mostra só números compartilhados: nem o particular
+do próprio dono aparece, porque ela fica aberta no balcão. Saem a demonstração, o
+histórico técnico e, com a IA desligada, os controles dela.
+
+**Lançar pedido** aparece para quem tem `pdv.vender` e abre o pedido **ao lado da
+conversa**, com o cliente escolhido, no lugar do cadastro. É a mesma `FrenteDeCaixa` de
+`/pdv/novo-pedido`, montada em coluna (`aoLado`): mesmas regras, mesmas ações no
+servidor. As janelas dela (sabores, endereço, horário, pagamento) abrem dentro da
+coluna, por `AreaDePaineis`; as mensagens continuam rolando e a resposta continua
+aberta.
+
+- Um pedido por conversa. Trocar de conversa não perde o rascunho: ele espera em
+  **Pedidos em outras conversas**, acima da lista. A regra está em `virtual-orders.ts`.
+- A conversa com pedido aberto não troca sozinha quando sai do filtro.
+- Fechar com itens pergunta antes. Recarregar a página perde o que não foi salvo; para
+  guardar, use **Salvar atendimento** no menu do pedido.
+- Concluída a venda, a coluna fecha e o pedido aparece no cadastro do cliente.
+- Até 1240 px de largura a lista de conversas vira uma faixa no topo; até 800 px, as
+  mensagens ficam em cima e o pedido embaixo.
+
+O módulo do CRM não importa o do PDV: `src/app/(shell)/assistente/_atendimento` entrega
+a tela pronta à caixa de entrada (`renderOrder`), e os dados vêm de
+`src/app/(shell)/pdv/_novo-pedido/dados.ts`, com a permissão de quem abriu.
+
+No domínio próprio do PDV, `dominios-publicos.ts` libera apenas as rotas que essa tela
+usa. Conectar número, liberar respostas, IA e informações da unidade continuam só no
+endereço principal.
+
+## Conversas antigas na lista
+
+Conectar um número importa o que o aparelho entregou, e tudo entra como `OPEN`. Para
+não contar como cliente novo, a lista separa em **Antigas** a conversa aberta que só
+tem mensagens `HISTORY` e parou há mais de 7 dias. O prazo mantém entre as novas quem
+escreveu enquanto o número estava desconectado. Qualquer mensagem ao vivo devolve a
+conversa às novas. É cálculo da consulta (`status=OLD` e `oldCount`): nada é gravado.
+
+A lista mostra a hora só para mensagem de hoje; depois, "Ontem", o dia e o ano. **Colocar
+no meu nome** depende do responsável, não da IA da conversa, e responder já faz o mesmo.
+
 ## Iniciar a demonstração
 
 1. Publique a migração aditiva pelo fluxo normal do projeto e entre no sistema com uma unidade ativa.
@@ -253,6 +311,15 @@ teste é pedido com ele. A consulta de entrega aceita as duas formas do **mesmo*
 número e continua exigindo ID do provedor, horário e protocolo. Migração aditiva:
 `20261229234000_av_respostas_da_equipe`.
 
+#### Conferência de um envio interrompido
+
+Sem o protocolo, uma resposta da equipe com resultado incerto só é dada como enviada
+se **uma única** mensagem do período tiver o mesmo destinatário e o mesmo texto e não
+pertencer a outra resposta do painel nem a algo digitado no celular. Havendo dúvida,
+como dois "ok" iguais, ela continua incerta, nada é reenviado e, após quatro
+consultas, vira pendência para a equipe. O ID devolvido pelo provedor, quando existe,
+dispensa a comparação de texto.
+
 ### Evolution
 
 **Atendimentos → WhatsApp** prioriza uma conta real conectada, inclusive quando a
@@ -296,8 +363,10 @@ Entre os lotes, a trava da conta é liberada para as mensagens ao vivo.
 
 Respostas digitadas no celular da loja chegam pelo webhook com `fromMe` e entram
 na conversa como fala da equipe, sem abrir turno, janela de envio ou mudar o
-controle da IA. O eco de um envio do próprio Tetteo é reconhecido pelo rodapé
-`Protocolo: SV-…` e ignorado, pois a fila de saída já registra essa fala.
+controle da IA. A cópia de um envio do próprio Tetteo é ignorada, pois a fila de saída já registra
+essa fala: saídas da IA e testes trazem o rodapé `Protocolo: SV-…`; a resposta de
+uma pessoa é reconhecida por cliente, texto e horário enquanto o envio não tem
+resultado.
 
 O limite é o que a Evolution armazenou, e não todo o conteúdo existente no
 celular. Na versão 2.3.7, **Sync Full History** no Manager e
@@ -354,7 +423,7 @@ Use uma instância **exclusiva para clientes**. As instâncias `EVOLUTION_INSTAN
 
 O servidor permite apenas `EVOLUTION_URL` e a lista administrativa `AV_EVOLUTION_ALLOWED_ORIGINS` (origens/base URLs separadas por vírgula). Campos do navegador não abrem URL arbitrária; redirects são recusados. Adicionar servidor exige configurar essa lista no ambiente privado, sem gravar a API key no arquivo. Um webhook diferente já existente exige confirmação explícita de substituição; nunca use essa opção na instância interna.
 
-Contrato consultado: Evolution/Baileys **2.3.7**, [DTO de envio](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/dto/sendMessage.dto.ts), [webhook](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/integrations/event/webhook/webhook.controller.ts). O JWT HS256 autentica a chamada, mas não assina o corpo; exige TLS e segredo privado forte. Eventos são vinculados à instância. LID sem telefone alternativo autenticado não é convertido em número. Não existe idempotência nativa de envio: a outbox persiste a intenção e usa um protocolo visível único para reconciliar por destinatário, período e mensagem. Se faltar prova, mantém incerteza e pede conferência humana.
+Contrato consultado: Evolution/Baileys **2.3.7**, [DTO de envio](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/dto/sendMessage.dto.ts), [webhook](https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/integrations/event/webhook/webhook.controller.ts). O JWT HS256 autentica a chamada, mas não assina o corpo; exige TLS e segredo privado forte. Eventos são vinculados à instância. LID sem telefone alternativo autenticado não é convertido em número. Não existe idempotência nativa de envio: a outbox persiste a intenção e reconcilia por destinatário, período e mensagem. Saídas da IA e testes levam um protocolo visível único; a resposta de uma pessoa sai só com o que ela escreveu. Se faltar prova, mantém incerteza e pede conferência humana.
 
 **Consultar estado do teste** também consulta os recibos persistidos pelo
 Evolution quando a aceitação já é conhecida. A consulta exige mensagem única da

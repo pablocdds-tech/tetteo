@@ -13,6 +13,7 @@ import {
   virtualAudit,
   virtualServiceEchoes,
 } from "./virtual-runtime";
+import { visibleAccount } from "./virtual-visibility";
 
 const requestSchema = z
   .object({
@@ -127,7 +128,12 @@ export async function getVirtualHistory(
 ) {
   const scope = await authorizeVirtual(context, storeId);
   const account = await db.avChannelAccount.findFirst({
-    where: { organizationId: scope.organizationId, storeId, id: accountId },
+    where: {
+      organizationId: scope.organizationId,
+      storeId,
+      id: accountId,
+      ...visibleAccount(context),
+    },
     select: {
       mode: true,
       historySync: true,
@@ -202,6 +208,7 @@ export async function startVirtualHistory(
         id: data.accountId,
         organizationId: scope.organizationId,
         storeId: data.storeId,
+        ...visibleAccount(context),
       },
       select: {
         mode: true,
@@ -888,7 +895,7 @@ async function processHistoryStream(
       const echoes = await virtualServiceEchoes(
         db,
         job.accountId,
-        messages.map((message) => (message.fromSelf ? message.text : "")),
+        messages.map((message) => (message.fromSelf ? message : null)),
       );
       const fresh = messages.filter(
         (message, index) =>

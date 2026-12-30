@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Botao } from "@/design-system/botao";
 import { Campo } from "@/design-system/campo";
 import { ModalPdv } from "./modal-pdv";
@@ -56,6 +56,7 @@ export function EnderecosCliente({
   aoUsar?: (endereco: EnderecoClientePdv) => void;
   aoFechar: () => void;
 }) {
+  const idFormulario = useId();
   const [enderecos, setEnderecos] = useState<EnderecoClientePdv[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [revisao, setRevisao] = useState(0);
@@ -256,11 +257,7 @@ export function EnderecosCliente({
                 Voltar à lista
               </Botao>
             )}
-            <Botao
-              carregando={ocupado}
-              type="submit"
-              form="endereco-cliente-pdv"
-            >
+            <Botao carregando={ocupado} type="submit" form={idFormulario}>
               {incerta ? "Confirmar novamente" : "Salvar endereço"}
             </Botao>
           </>
@@ -379,7 +376,7 @@ export function EnderecosCliente({
         ) : (
           <form
             ref={formulario}
-            id="endereco-cliente-pdv"
+            id={idFormulario}
             onSubmit={(e) => {
               e.preventDefault();
               void salvar();

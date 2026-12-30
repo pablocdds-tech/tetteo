@@ -22,9 +22,11 @@
   border-color: var(--accent);
   color: var(--accent-ink);
 }
-.shell input:not([type="checkbox"]),
-.shell select,
-.shell textarea {
+/* `data-outro-app` marca o pedido do PDV aberto aqui dentro: ele traz os próprios
+   campos, e a borda daqui apareceria dobrada sobre a dele. */
+.shell input:not([type="checkbox"], [data-outro-app] *),
+.shell select:not([data-outro-app] *),
+.shell textarea:not([data-outro-app] *) {
   min-height: 40px;
   border: 1px solid var(--line-2);
   border-radius: 8px;
@@ -50,9 +52,9 @@
   opacity: 0.55;
 }
 @media (max-width: 640px) {
-  .shell input:not([type="checkbox"]),
-  .shell select,
-  .shell textarea {
+  .shell input:not([type="checkbox"], [data-outro-app] *),
+  .shell select:not([data-outro-app] *),
+  .shell textarea:not([data-outro-app] *) {
     font-size: 1rem;
     min-height: 44px;
   }

@@ -7,12 +7,14 @@ import {
   demoChannel,
   isDemoRecipient,
   maskVirtualSecrets,
+  sameChannelText,
   type AtendimentoChannelAdapter,
 } from "@/server/atendimento-canal";
 import { db } from "@/server/db";
 import { channelRecipientHash } from "@/server/atendimento-credenciais";
 import { safeVirtualCustomerName } from "@/server/atendimento-nome";
 import { canonicalHash, CrmError, protectIdentity } from "./campaign-domain";
+import { visibleAccount } from "./virtual-visibility";
 import {
   applyVirtualCustomerName,
   virtualNameLookupDue,
@@ -370,16 +372,21 @@ const inboundSchema = z
     profileObservedAt: z.iso.datetime().optional(),
   })
   .strict();
-/** IDs das saídas do próprio Tetteo citadas no rodapé "Protocolo: SV-…". O eco
- * delas pode chegar antes de o envio terminar; quem grava essa fala é a outbox. */
+/**
+ * O WhatsApp devolve uma cópia de cada envio, às vezes antes de o envio
+ * terminar. Quem grava essa fala é a outbox; a cópia não pode virar "resposta
+ * pelo celular". Saídas da IA e testes trazem o rodapé "Protocolo: SV-…"; a
+ * resposta de uma pessoa sai limpa e é reconhecida por cliente, texto e hora,
+ * só enquanto o envio dela ainda não tem resultado.
+ */
 export async function virtualServiceEchoes(
   tx: VirtualTx,
   accountId: string,
-  texts: string[],
+  messages: ({ text: string; senderKey: string; occurredAt?: string } | null)[],
 ) {
-  const markers = texts.map(
-    (text) =>
-      text
+  const markers = messages.map(
+    (message) =>
+      message?.text
         .match(
           /Protocolo: SV-((?:test:)?[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\s*$/i,
         )?.[1]
@@ -404,7 +411,40 @@ export async function virtualServiceEchoes(
       select: { id: true },
     }))
       known.add(`test:${row.id}`);
-  return markers.map((marker) => marker !== null && known.has(marker));
+  const recipients = messages.flatMap((message, index) =>
+    message && !markers[index] ? [message.senderKey] : [],
+  );
+  const unsettled = recipients.length
+    ? await tx.avMessageOutbox.findMany({
+        where: {
+          accountId,
+          author: "HUMAN",
+          providerId: null,
+          state: { in: ["SENDING", "UNCERTAIN"] },
+          conversation: { externalCustomerId: { in: recipients } },
+        },
+        select: {
+          text: true,
+          createdAt: true,
+          conversation: { select: { externalCustomerId: true } },
+        },
+      })
+    : [];
+  return messages.map((message, index) => {
+    const marker = markers[index];
+    if (!message) return false;
+    if (marker) return known.has(marker);
+    const at = message.occurredAt
+      ? new Date(message.occurredAt).getTime()
+      : Date.now();
+    return unsettled.some(
+      (out) =>
+        out.conversation.externalCustomerId === message.senderKey &&
+        at >= out.createdAt.getTime() - 60_000 &&
+        at <= out.createdAt.getTime() + 600_000 &&
+        sameChannelText(out.text, message.text),
+    );
+  });
 }
 
 export async function receiveVirtualInbound(
@@ -599,7 +639,7 @@ export async function receiveVirtualInbound(
       return { duplicate: true, conversationId: imported.conversationId };
     }
     if (data.fromSelf) {
-      const [echo] = await virtualServiceEchoes(tx, accountId, [data.text]);
+      const [echo] = await virtualServiceEchoes(tx, accountId, [data]);
       if (echo) {
         await tx.avInboundEvent.update({
           where: { id: event.id },
@@ -1194,6 +1234,7 @@ export async function deliverVirtualOutbox(
               recipient: claim.recipient,
               text: claim.out.text,
               correlationId: claim.out.id,
+              hideReference: claim.out.author === "HUMAN",
             });
       } catch {
         return {
@@ -1836,6 +1877,7 @@ export async function actOnVirtualConversation(
         id,
         organizationId: scope.organizationId,
         storeId: data.storeId,
+        account: visibleAccount(context),
       },
     });
     if (!conversation)

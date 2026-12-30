@@ -40,6 +40,7 @@ type ChannelAction =
   | "webhook"
   | "activate"
   | "teamReplies"
+  | "privacy"
   | "sendTest"
   | "ackTest"
   | "reconcileTest";
@@ -263,6 +264,7 @@ function ChannelsForStore({
                   {accounts.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
+                      {item.privateToMe ? " (só você vê)" : ""}
                     </option>
                   ))}
                 </select>
@@ -724,15 +726,19 @@ function ChannelManager({
               ? extra.enabled
                 ? "Respostas da equipe liberadas. A IA continua como estava."
                 : "Respostas da equipe pausadas. Responda pelo celular."
-              : action === "sendTest"
-                ? "Teste solicitado. Aguarde a confirmação de entrega do provedor."
-                : action === "ackTest"
-                  ? "Recebimento observado e registrado."
-                  : action === "webhook"
-                    ? "Recebimento de mensagens configurado. Aguarde uma entrada autêntica."
-                    : action === "createInstance"
-                      ? "Instância criada. Gere o QR Code para conectar o número."
-                      : "Status atualizado pelo provedor.",
+              : action === "privacy"
+                ? extra.onlyMe
+                  ? "Pronto. Só você vê este número e as conversas dele."
+                  : "Este número voltou a aparecer para a equipe da loja."
+                : action === "sendTest"
+                  ? "Teste solicitado. Aguarde a confirmação de entrega do provedor."
+                  : action === "ackTest"
+                    ? "Recebimento observado e registrado."
+                    : action === "webhook"
+                      ? "Recebimento de mensagens configurado. Aguarde uma entrada autêntica."
+                      : action === "createInstance"
+                        ? "Instância criada. Gere o QR Code para conectar o número."
+                        : "Status atualizado pelo provedor.",
         );
       }
     } catch (failure) {
@@ -1390,6 +1396,29 @@ function ChannelManager({
               )}
             </div>
           </details>
+          {(account.privateToMe || data.canMakePrivate) && (
+            <section className={styles.activation}>
+              <div>
+                <h2>Quem vê este número</h2>
+                <p>
+                  {account.privateToMe
+                    ? "Só você. O número e as conversas não aparecem para mais ninguém, nem para outro Diretor."
+                    : "Todos que têm acesso ao atendimento desta loja, inclusive às conversas antigas."}
+                </p>
+              </div>
+              <button
+                className="btn"
+                disabled={blocked}
+                onClick={() =>
+                  void act("privacy", { onlyMe: !account.privateToMe })
+                }
+              >
+                {account.privateToMe
+                  ? "Mostrar para a equipe"
+                  : "Deixar só para mim"}
+              </button>
+            </section>
+          )}
           <section className={styles.activation}>
             <div>
               <h2>Respostas da equipe</h2>

@@ -27,6 +27,7 @@ import { approvedVirtualKnowledge } from "./virtual-knowledge";
 import { CrmError } from "./campaign-domain";
 import { managedEvolutionFor } from "./virtual-evolution-config";
 import { scheduleAutomaticVirtualHistory } from "./virtual-history";
+import { visibleAccount } from "./virtual-visibility";
 function fail(code: string, message: string, status = 409): never {
   throw new CrmError(code, message, status);
 }
@@ -106,6 +107,9 @@ const operations = z.discriminatedUnion("action", [
     })
     .strict(),
   z
+    .object({ ...common, action: z.literal("privacy"), onlyMe: z.boolean() })
+    .strict(),
+  z
     .object({
       ...common,
       action: z.literal("sendTest"),
@@ -151,7 +155,11 @@ const maskPhone = (phone: string) =>
 export async function virtualChannels(ctx: ContextoSessao, storeId: string) {
   const scope = await authorizeVirtual(ctx, storeId);
   const rows = await db.avChannelAccount.findMany({
-    where: { organizationId: scope.organizationId, storeId },
+    where: {
+      organizationId: scope.organizationId,
+      storeId,
+      ...visibleAccount(ctx),
+    },
     include: {
       connection: true,
       channelTests: { orderBy: { createdAt: "desc" }, take: 1 },
@@ -229,6 +237,8 @@ export async function virtualChannels(ctx: ContextoSessao, storeId: string) {
         mode: row.mode,
         active: row.active,
         teamRepliesEnabled: row.teamRepliesEnabled,
+        // Se a linha chegou até aqui e é particular, é desta pessoa.
+        privateToMe: row.privateToUserId !== null,
         teamBlockers,
         revision: connection?.revision ?? 0,
         credentialPresent,
@@ -254,6 +264,7 @@ export async function virtualChannels(ctx: ContextoSessao, storeId: string) {
   );
   return {
     accounts,
+    canMakePrivate: ctx.ehDiretor,
     managedEvolutionAvailable: Boolean(await managedEvolutionFor(ctx)),
     allowedEvolutionOrigins: allowedEvolutionOrigins(),
     legacyReservedInstance: process.env.EVOLUTION_INSTANCIA ?? null,
@@ -330,6 +341,7 @@ async function saveChannel(ctx: ContextoSessao, raw: unknown) {
               id: data.accountId,
               organizationId: scope.organizationId,
               storeId: data.storeId,
+              ...visibleAccount(ctx),
             },
             include: { connection: true },
           })
@@ -502,6 +514,7 @@ export async function changeVirtualChannel(
       id: data.accountId,
       organizationId: scope.organizationId,
       storeId: data.storeId,
+      ...visibleAccount(ctx),
     },
     include: { connection: true },
   });
@@ -515,7 +528,37 @@ export async function changeVirtualChannel(
     };
   if (connection.revision !== data.revision)
     fail("REVISION_CHANGED", "A configuração mudou. Atualize a tela.");
-  if (data.action === "activate" || data.action === "teamReplies") {
+  if (data.action === "privacy") {
+    // Esconder um número da rede tira o atendimento da vista de toda a equipe:
+    // é decisão de dono, não de gerente de loja.
+    if (data.onlyMe && !ctx.ehDiretor)
+      fail(
+        "OWNER_REQUIRED",
+        "Só quem tem acesso total pode deixar um número visível apenas para si.",
+        403,
+      );
+    await db.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`av:account:${row.id}`}))`;
+      // A condição repete a visibilidade: entre a leitura e a gravação, o
+      // número pode ter virado particular de outra pessoa.
+      const changed = await tx.avChannelAccount.updateMany({
+        where: { id: row.id, ...visibleAccount(ctx) },
+        data: data.onlyMe
+          ? {
+              privateToUserId: ctx.usuario.id,
+              // O alerta de pendência carrega trecho da conversa.
+              notificationUserId: ctx.usuario.id,
+            }
+          : { privateToUserId: null },
+      });
+      if (!changed.count)
+        fail("NOT_FOUND", "Selecione uma conta real desta unidade.", 404);
+      await virtualAudit(tx, scope, ctx.usuario.id, "CHANNEL_PRIVACY", {
+        accountId: row.id,
+        onlyMe: data.onlyMe,
+      });
+    });
+  } else if (data.action === "activate" || data.action === "teamReplies") {
     const team = data.action === "teamReplies";
     if (data.enabled) {
       const status = await virtualChannels(ctx, data.storeId),

@@ -265,6 +265,22 @@ revistos e controles:
 - **Prova de entrega errada.** Aceitar o número sem o nono dígito não troca a prova:
   ID do provedor, protocolo e janela de horário identificam o mesmo envio.
 
+- **Resposta sem protocolo.** Tirar o código do texto do cliente troca a prova por
+  comparação. O erro possível é deixar um envio como incerto, nunca repetir a
+  mensagem; IDs já usados por outra fala não servem de prova.
+
+## Número particular e atendimento no PDV — 30/12/2026
+
+- **Outra pessoa com acesso total lê conversa particular.** Permissão não resolve: o
+  coringa passa por qualquer uma. O filtro é pela pessoa, em toda consulta feita em
+  nome de alguém, com teste das 14 portas de leitura e escrita e um teste que cobra o
+  filtro em serviço novo. Banco, backup e servidor WhatsApp continuam acessíveis a quem
+  administra a VPS.
+- **Gerente esconde o número da loja.** Deixar particular exige acesso total e é
+  auditado (`CHANNEL_PRIVACY`).
+- **Balcão exposto.** A aba do PDV não carrega números particulares, nem do dono.
+- **Superfície nova no domínio do PDV.** Lista exata de rotas; configuração responde 404.
+
 ## Criticality calibration
 
 - `critical`: leitura irrestrita entre organizações ou execução remota sem autenticação. Não identificadas nesta revisão; seriam impeditivas de publicação.

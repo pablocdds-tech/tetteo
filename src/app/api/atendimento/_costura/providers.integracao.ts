@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import test, { after } from "node:test";
 import { db } from "@/server/db";
 import { encryptChannelValue } from "@/server/atendimento-credenciais";
+import { deliverVirtualOutbox } from "@/modules/crm/services/virtual-runtime";
 import { channelFor } from "./providers";
 
 const target = new URL(process.env.DATABASE_URL ?? "postgresql://invalid");
@@ -14,8 +15,7 @@ if (
 after(async () => db.$disconnect());
 const recipient = "+12025550123";
 
-/** A última porta antes da rede: confere a conta de novo, na hora do envio. */
-test("liberação da equipe deixa sair só o que uma pessoa escreveu, sem consultar modelo", async (t) => {
+async function realAccount() {
   const url = process.env.EVOLUTION_URL ?? "http://evolution_api:8080";
   const organization = await db.organizacao.create({
     data: { nome: "Envio fictício", slug: randomUUID() },
@@ -63,6 +63,80 @@ test("liberação da equipe deixa sair só o que uma pessoa escreveu, sem consul
       displayName: "Cliente fictício",
     },
   });
+  return { accountId, scope, conversation };
+}
+
+test("envio interrompido é conferido pelo texto, sem código para o cliente e sem reenviar", async (t) => {
+  const { accountId, scope, conversation } = await realAccount();
+  await db.avChannelAccount.update({
+    where: { id: accountId },
+    data: { teamRepliesEnabled: true },
+  });
+  // O mesmo "ok" já tinha saído antes pelo painel e pelo celular.
+  const reply = (extra: Record<string, unknown> = {}) =>
+    db.avMessageOutbox.create({
+      data: {
+        ...scope,
+        conversationId: conversation.id,
+        requestId: randomUUID(),
+        version: conversation.version,
+        author: "HUMAN",
+        text: "ok",
+        ...extra,
+      },
+    });
+  await reply({ state: "ACCEPTED", providerId: "do-painel" });
+  await db.avMessage.create({
+    data: {
+      ...scope,
+      conversationId: conversation.id,
+      externalId: "do-celular",
+      direction: "OUTBOUND",
+      author: "HUMAN",
+      text: "ok",
+    },
+  });
+  const pending = await reply();
+  const stored = (id: string) => ({
+    key: {
+      id,
+      fromMe: true,
+      remoteJid: `${recipient.slice(1)}@s.whatsapp.net`,
+    },
+    message: { conversation: "ok" },
+    messageTimestamp: Math.floor(Date.now() / 1000),
+  });
+  let records = [stored("do-painel"), stored("do-celular")];
+  const sent: string[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string | URL | Request, init?: RequestInit) => {
+      if (String(url).includes("/message/sendText/")) {
+        sent.push(JSON.parse(String(init?.body)).text);
+        throw new Error("conexão caiu depois do envio");
+      }
+      return Response.json({ messages: { records } });
+    },
+  );
+  const state = async () =>
+    db.avMessageOutbox.findUniqueOrThrow({ where: { id: pending.id } });
+  await deliverVirtualOutbox(20, channelFor);
+  assert.deepEqual(sent, ["ok"]);
+  assert.equal((await state()).state, "UNCERTAIN");
+  // As duas que existem têm dono: não provam nada, e nada é reenviado.
+  await deliverVirtualOutbox(20, channelFor);
+  assert.equal((await state()).state, "UNCERTAIN");
+  records = [...records, stored("a-nossa")];
+  await deliverVirtualOutbox(20, channelFor);
+  assert.equal((await state()).state, "ACCEPTED");
+  assert.equal((await state()).providerId, "a-nossa");
+  assert.deepEqual(sent, ["ok"]);
+});
+
+/** A última porta antes da rede: confere a conta de novo, na hora do envio. */
+test("liberação da equipe deixa sair só o que uma pessoa escreveu, sem consultar modelo", async (t) => {
+  const { accountId, scope, conversation } = await realAccount();
   const out = (author: "HUMAN" | "AGENT") =>
     db.avMessageOutbox.create({
       data: {

@@ -233,6 +233,23 @@
 .modal[data-amplo] {
   width: min(960px, calc(100vw - 32px));
 }
+.modal[data-na-area] {
+  position: absolute;
+  z-index: 30;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.modal[data-na-area] > header button {
+  width: 44px;
+  height: 44px;
+}
 .modal::backdrop {
   background: #0006;
 }

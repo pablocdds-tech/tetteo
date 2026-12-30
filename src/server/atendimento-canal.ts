@@ -13,6 +13,8 @@ export interface AtendimentoChannelAdapter {
     recipient: string;
     text: string;
     correlationId: string;
+    /** Resposta de pessoa: o cliente lê só o que foi escrito, sem código. */
+    hideReference?: boolean;
   }): Promise<ChannelSendResult>;
   sendMedia(input: {
     recipient: string;
@@ -31,6 +33,12 @@ export const channelMaySend = (
   account: { active: boolean; teamRepliesEnabled: boolean },
   author: string,
 ) => account.active || (account.teamRepliesEnabled && author === "HUMAN");
+/** O provedor pode devolver o texto com outra quebra de linha ou acentuação. */
+export function sameChannelText(a: string, b: string) {
+  const plain = (value: string) =>
+    value.normalize("NFC").replace(/\r\n?/g, "\n").trim();
+  return plain(a) === plain(b);
+}
 export const isDemoRecipient = (value: string) =>
   /^demo:[a-z0-9_-]{1,80}$/.test(value);
 /** O adaptador informa o país; números internacionais nunca recebem +55 à força. */

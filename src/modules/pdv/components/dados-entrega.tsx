@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { Botao } from "@/design-system/botao";
@@ -62,6 +62,9 @@ export function DadosEntrega({
   seedEntrega?: SeedEntregaCliente;
 }) {
   const router = useRouter();
+  // Dois pedidos podem estar montados na mesma página: um id fixo faria o botão
+  // de um confirmar o formulário do outro.
+  const formulario = useId();
   const [dados, setDados] = useState<DadosFormulario>(() =>
     structuredClone(
       seedEntrega
@@ -230,13 +233,13 @@ export function DadosEntrega({
             >
               Voltar
             </Botao>
-            <Botao type="submit" form="dados-entrega-pdv" disabled={bloqueado}>
+            <Botao type="submit" form={formulario} disabled={bloqueado}>
               Confirmar entrega
             </Botao>
           </>
         }
       >
-        <form id="dados-entrega-pdv" onSubmit={confirmar} className="space-y-5">
+        <form id={formulario} onSubmit={confirmar} className="space-y-5">
           {cliente && (
             <div className="border-line space-y-2 border-b pb-4">
               <p className="text-ink-2 text-sm">

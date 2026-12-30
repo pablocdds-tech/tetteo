@@ -7,6 +7,7 @@ import {
   lockVirtualConversation,
   virtualAudit,
 } from "./virtual-runtime";
+import { visibleAccount } from "./virtual-visibility";
 
 const bindingSchema = z
   .object({
@@ -32,6 +33,7 @@ export async function bindVirtualCustomer(
         id: data.conversationId,
         organizationId: scope.organizationId,
         storeId: data.storeId,
+        account: visibleAccount(context),
       },
       include: { account: { select: { mode: true } } },
     });

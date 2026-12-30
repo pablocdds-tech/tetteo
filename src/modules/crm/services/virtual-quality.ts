@@ -3,6 +3,7 @@ import type { ContextoSessao } from "@/core/sessao/nucleo";
 import { db } from "@/server/db";
 import { CrmError } from "./campaign-domain";
 import { authorizeVirtual } from "./virtual-runtime";
+import { visibleAccount } from "./virtual-visibility";
 
 const periodSchema = z.coerce
   .number()
@@ -43,6 +44,7 @@ export async function virtualQuality(
           organizationId: scope.organizationId,
           storeId,
           ...(accountId ? { id: accountId } : { mode: "DEMO" }),
+          ...visibleAccount(context),
         },
         select: { id: true },
       });

@@ -17,6 +17,13 @@ export const manifestoPdv: ManifestoDoApp = {
       icone: "lista-conferida",
     },
     {
+      rota: "/pdv/atendimento",
+      nome: "Atendimento",
+      titulo: "Atendimento",
+      icone: "entrada",
+      permissao: "crm.ver",
+    },
+    {
       rota: "/pdv/novo-pedido",
       nome: "Novo pedido",
       icone: "mais",

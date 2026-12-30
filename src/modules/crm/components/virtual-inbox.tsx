@@ -9,7 +9,7 @@ import {
   useState,
 } from "react";
 import Image from "next/image";
-import Link from "next/link";
+import { LinkIntegrado } from "@/core/shell/link-integrado";
 import { api } from "../client/api";
 import { useAuth } from "../client/context";
 import { useVirtualAccount } from "../client/virtual-channel-context";
@@ -21,11 +21,29 @@ import type {
   VirtualOperatorAction,
   VirtualStatus,
 } from "../virtual-types";
-import { VirtualCredit, VirtualHeader } from "./virtual-header";
+import {
+  VirtualCounterHeader,
+  VirtualCredit,
+  VirtualHeader,
+} from "./virtual-header";
 import VirtualCustomerPanel, {
   type RenderAddresses,
 } from "./virtual-customer-panel";
 import VirtualHistory from "./virtual-history";
+import { conversationDate, takeoverLabel } from "./virtual-inbox-labels";
+import {
+  closeOrder,
+  nextSelection,
+  openOrder,
+  orderOf,
+  type OpenOrder,
+  type RenderOrder,
+} from "./virtual-orders";
+import {
+  afterResize,
+  afterScroll,
+  type ScrollPosition,
+} from "./virtual-scroll";
 import historyStyles from "./virtual-history.module.css";
 import styles from "./virtual.module.css";
 
@@ -37,6 +55,13 @@ const LABELS: Record<VirtualStatus, string> = {
   PAUSED: "Pausadas",
   RESOLVED: "Resolvidas",
 };
+/** Sem IA no número, "pausada" não diz nada a quem está no balcão. */
+const TEAM_LABELS: Record<VirtualStatus, string> = {
+  ...LABELS,
+  OPEN: "Novas",
+  PAUSED: "Em atendimento",
+};
+const TEAM_FILTERS: VirtualStatus[] = ["OPEN", "PAUSED", "RESOLVED"];
 const DELIVERY: Record<string, string> = {
   PENDING: "Na fila",
   SENDING: "Enviando",
@@ -44,6 +69,7 @@ const DELIVERY: Record<string, string> = {
   DELIVERED: "Entrega confirmada pelo canal",
   FAILED: "Falha de envio",
   CANCELLED: "Envio descartado",
+  UNCERTAIN: "Envio sem confirmação do canal",
   RECEIVED: "Recebida",
   DISCARDED: "Envio descartado",
   NOTIFIED: "Notificação interna registrada",
@@ -374,10 +400,15 @@ function Escalation({
 
 export default function VirtualInbox({
   escalations = false,
+  counter = false,
   renderAddresses,
+  renderOrder,
 }: {
   escalations?: boolean;
+  /** Balcão: sem configuração, histórico técnico ou controles da IA parada. */
+  counter?: boolean;
   renderAddresses?: RenderAddresses;
+  renderOrder?: RenderOrder;
 }) {
   const { selectedAccountId, accountMode } = useVirtualAccount();
   return (
@@ -385,7 +416,9 @@ export default function VirtualInbox({
       key={`${accountMode}:${selectedAccountId}`}
       escalations={escalations}
       accountId={selectedAccountId}
+      counter={counter}
       renderAddresses={renderAddresses}
+      renderOrder={renderOrder}
     />
   );
 }
@@ -393,11 +426,15 @@ export default function VirtualInbox({
 function VirtualInboxForAccount({
   escalations,
   accountId,
+  counter,
   renderAddresses,
+  renderOrder,
 }: {
   escalations: boolean;
   accountId: string;
+  counter: boolean;
   renderAddresses?: RenderAddresses;
+  renderOrder?: RenderOrder;
 }) {
   const { selectedStoreId: storeId, user, can } = useAuth();
   const {
@@ -408,7 +445,7 @@ function VirtualInboxForAccount({
     loading: accountsLoading,
   } = useVirtualAccount();
   const editable = can("CRM", "EDIT");
-  const [status, setStatus] = useState<VirtualStatus | "">("");
+  const [status, setStatus] = useState<VirtualStatus | "OLD" | "">("");
   const [searchDraft, setSearchDraft] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -447,9 +484,33 @@ function VirtualInboxForAccount({
     signature: string;
     body: Record<string, unknown>;
   } | null>(null);
+  const [orders, setOrders] = useState<OpenOrder[]>([]);
+  const [finishedOrders, setFinishedOrders] = useState(0);
+  const ordersRef = useRef(orders);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const selectionRef = useRef("");
   const messagesRef = useRef<HTMLDivElement>(null);
-  const scrollPosition = useRef({ conversationId: "", nearBottom: true });
+  const scrollPosition = useRef<ScrollPosition>({
+    conversationId: "",
+    nearBottom: true,
+    width: 0,
+    height: 0,
+  });
+  // Abrir o pedido, um aviso ou uma resposta longa encolhem as mensagens. Quem
+  // lia a última continua nela.
+  const attachMessages = useCallback((pane: HTMLDivElement) => {
+    messagesRef.current = pane;
+    scrollPosition.current = afterResize(scrollPosition.current, pane);
+    const observer = new ResizeObserver(() => {
+      scrollPosition.current = afterResize(scrollPosition.current, pane);
+      if (scrollPosition.current.nearBottom) pane.scrollTop = pane.scrollHeight;
+    });
+    observer.observe(pane);
+    return () => {
+      observer.disconnect();
+      messagesRef.current = null;
+    };
+  }, []);
   const choose = useCallback((id: string) => {
     olderRequest.current += 1;
     scrollRestore.current = null;
@@ -466,9 +527,12 @@ function VirtualInboxForAccount({
   }, []);
   const listKey = `${storeId}:${accountId}:${status}:${search}:${page}:${escalations}`;
   const currentList = list?.key === listKey ? list.data : null;
-  const activeId = currentList?.items.some((item) => item.id === selected)
-    ? selected
-    : "";
+  const order = orderOf(orders, selected);
+  const activeId =
+    order || currentList?.items.some((item) => item.id === selected)
+      ? selected
+      : "";
+  const waitingOrders = orders.filter((item) => item !== order);
   const detailKey = `${storeId}:${activeId}`;
   const currentDetail = detail?.key === detailKey ? detail.data : null;
   const loadedPage = loadedMessages?.key === detailKey ? loadedMessages : null;
@@ -482,8 +546,14 @@ function VirtualInboxForAccount({
   // direto. Com ela ligada, responder sem assumir disputaria a conversa.
   const canSend = Boolean(account?.active || account?.teamRepliesEnabled);
   const needsTakeover = Boolean(account?.active && conversation?.agentEnabled);
+  const takeover = conversation
+    ? takeoverLabel({ ...conversation, accountActive: !!account?.active })
+    : null;
   const composerClosed =
     !canSend || needsTakeover || busy || conversation?.status === "RESOLVED";
+  // No balcão, controles de uma IA desligada só ocupam o lugar do pedido.
+  const showAgent = !counter || Boolean(account?.active);
+  const labels = showAgent ? LABELS : TEAM_LABELS;
   const lastMessageId = currentDetail?.messages.at(-1)?.id;
   const activeEscalations =
     currentDetail?.escalations.filter((task) => task.status !== "RESOLVED") ??
@@ -519,6 +589,7 @@ function VirtualInboxForAccount({
       scrollPosition.current.nearBottom
     ) {
       pane.scrollTop = pane.scrollHeight;
+      scrollPosition.current.nearBottom = true;
     }
     scrollPosition.current.conversationId = activeId;
   }, [activeId, lastMessageId]);
@@ -529,6 +600,25 @@ function VirtualInboxForAccount({
     }, 5000);
     return () => clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    ordersRef.current = orders;
+  }, [orders]);
+
+  function finishOrder(done: OpenOrder, message?: string) {
+    setOrders((current) => closeOrder(current, done.conversationId));
+    setFinishedOrders((value) => value + 1);
+    if (message) setNotice(`${done.customerName}: ${message}`);
+  }
+
+  // A coluna saiu e levou o foco com ela: volta para o botão que a abriu. Quem
+  // já estava em outro lugar, escrevendo a resposta por exemplo, fica onde está.
+  useEffect(() => {
+    if (!finishedOrders || document.activeElement !== document.body) return;
+    workspaceRef.current
+      ?.querySelector<HTMLElement>("[data-order-button]")
+      ?.focus({ preventScroll: true });
+  }, [finishedOrders]);
 
   useEffect(() => {
     if (!accountId) return;
@@ -546,9 +636,12 @@ function VirtualInboxForAccount({
       .then((data) => {
         if (alive) {
           setList({ key: listKey, data });
-          if (!data.items.some((item) => item.id === selectionRef.current)) {
-            choose(data.items[0]?.id ?? "");
-          }
+          const next = nextSelection(
+            selectionRef.current,
+            data.items,
+            ordersRef.current,
+          );
+          if (next !== selectionRef.current) choose(next);
         }
       })
       .catch((failure) => {
@@ -736,15 +829,19 @@ function VirtualInboxForAccount({
   }
 
   return (
-    <main className={styles.page}>
-      <VirtualHeader section={escalations ? "escalacoes" : "inbox"}>
-        {editable && accountMode === "DEMO" && (
-          <button className="btn" disabled={busy} onClick={() => void demo()}>
-            {busy ? "Aguarde…" : "Preparar exemplos fictícios"}
-          </button>
-        )}
-      </VirtualHeader>
-      {accountMode === "DEMO" && (
+    <main className={styles.page} data-order={order ? "" : undefined}>
+      {counter ? (
+        <VirtualCounterHeader />
+      ) : (
+        <VirtualHeader section={escalations ? "escalacoes" : "inbox"}>
+          {editable && accountMode === "DEMO" && (
+            <button className="btn" disabled={busy} onClick={() => void demo()}>
+              {busy ? "Aguarde…" : "Preparar exemplos fictícios"}
+            </button>
+          )}
+        </VirtualHeader>
+      )}
+      {!counter && accountMode === "DEMO" && (
         <div className={styles.demo} style={{ marginTop: 16 }}>
           <strong>Conversa de demonstração</strong>
           <span>
@@ -753,7 +850,7 @@ function VirtualInboxForAccount({
           </span>
         </div>
       )}
-      {account && account.provider !== "DEMO" && (
+      {!counter && account && account.provider !== "DEMO" && (
         <p className={historyStyles.accountNotice}>
           <strong>{account.name}.</strong>{" "}
           {account.active
@@ -763,7 +860,7 @@ function VirtualInboxForAccount({
               : "A IA está pausada. Você pode acompanhar as mensagens e consultar o histórico sem ativá-la."}
         </p>
       )}
-      {!escalations && account?.provider === "EVOLUTION" && (
+      {!counter && !escalations && account?.provider === "EVOLUTION" && (
         <VirtualHistory
           key={`${storeId}:${account.id}`}
           storeId={storeId}
@@ -772,7 +869,7 @@ function VirtualInboxForAccount({
           onUpdated={reloadInbox}
         />
       )}
-      {!escalations && account?.provider === "META" && (
+      {!counter && !escalations && account?.provider === "META" && (
         <p className={historyStyles.accountNotice}>
           A API oficial da Meta mostra novas mensagens recebidas após a conexão.
           Ela não oferece a importação retroativa do histórico do celular.
@@ -797,7 +894,11 @@ function VirtualInboxForAccount({
           {notice}
         </p>
       )}
-      <div className={styles.workspace}>
+      <div
+        className={styles.workspace}
+        ref={workspaceRef}
+        data-order={order ? "" : undefined}
+      >
         <aside className={styles.inbox} aria-label="Lista de conversas">
           <div className={styles.filters}>
             <p className={styles.muted}>{unitName}</p>
@@ -826,23 +927,62 @@ function VirtualInboxForAccount({
               >
                 Todas
               </button>
-              {Object.entries(LABELS).map(([key, label]) => (
+              {Object.entries(labels)
+                .filter(
+                  ([key]) =>
+                    showAgent ||
+                    TEAM_FILTERS.includes(key as VirtualStatus) ||
+                    (currentList?.counts[key as VirtualStatus] ?? 0) > 0,
+                )
+                .map(([key, label]) => (
+                  <button
+                    key={key}
+                    aria-pressed={status === key}
+                    onClick={() => {
+                      setStatus(key as VirtualStatus);
+                      setPage(1);
+                    }}
+                  >
+                    {label}
+                    <span>
+                      {currentList?.counts[key as VirtualStatus] ?? "—"}
+                    </span>
+                  </button>
+                ))}
+              {(status === "OLD" || Boolean(currentList?.oldCount)) && (
                 <button
-                  key={key}
-                  aria-pressed={status === key}
+                  aria-pressed={status === "OLD"}
                   onClick={() => {
-                    setStatus(key as VirtualStatus);
+                    setStatus("OLD");
                     setPage(1);
                   }}
                 >
-                  {label}
-                  <span>
-                    {currentList?.counts[key as VirtualStatus] ?? "—"}
-                  </span>
+                  Antigas
+                  <span>{currentList?.oldCount ?? "—"}</span>
+                </button>
+              )}
+            </div>
+          </div>
+          {waitingOrders.length > 0 && (
+            <div
+              className={styles.waitingOrders}
+              role="group"
+              aria-label="Pedidos em outras conversas"
+            >
+              <span>Pedidos em outras conversas</span>
+              {waitingOrders.map((item) => (
+                <button
+                  type="button"
+                  className="btn"
+                  key={item.conversationId}
+                  disabled={busy}
+                  onClick={() => choose(item.conversationId)}
+                >
+                  {item.customerName}
                 </button>
               ))}
             </div>
-          </div>
+          )}
           <div
             className={styles.conversationList}
             aria-busy={!currentList && !error}
@@ -853,7 +993,9 @@ function VirtualInboxForAccount({
                   ? "Carregando contas…"
                   : accountMode === "DEMO"
                     ? "Prepare os exemplos fictícios para experimentar o atendimento."
-                    : "Conecte um WhatsApp desta unidade para acompanhar as conversas."}
+                    : counter
+                      ? "Nenhum WhatsApp de atendimento nesta loja. Um gestor conecta em Severina → Conectar WhatsApp."
+                      : "Conecte um WhatsApp desta unidade para acompanhar as conversas."}
               </p>
             )}
             {accountId && !currentList && !error && (
@@ -869,12 +1011,11 @@ function VirtualInboxForAccount({
               >
                 <span className={styles.rowTitle}>
                   <strong>{item.customerName}</strong>
-                  <time dateTime={item.lastMessageAt}>
-                    {new Date(item.lastMessageAt).toLocaleTimeString("pt-BR", {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                      timeZone: "America/Sao_Paulo",
-                    })}
+                  <time
+                    dateTime={item.lastMessageAt}
+                    title={when(item.lastMessageAt)}
+                  >
+                    {conversationDate(item.lastMessageAt)}
                   </time>
                 </span>
                 <span className={styles.preview}>
@@ -884,11 +1025,13 @@ function VirtualInboxForAccount({
                   <span
                     className={`${styles.badge} ${item.status === "ESCALATED" ? styles.warning : ""}`}
                   >
-                    {LABELS[item.status]}
+                    {item.old ? "Antiga" : labels[item.status]}
                   </span>
-                  <span className={styles.badge}>
-                    {item.agentEnabled ? "IA ativa" : "Controle humano"}
-                  </span>
+                  {account?.active && (
+                    <span className={styles.badge}>
+                      {item.agentEnabled ? "IA ativa" : "Controle humano"}
+                    </span>
+                  )}
                   {item.latestEscalation?.acknowledgedAt && (
                     <span className={`${styles.badge} ${styles.success}`}>
                       Equipe ciente
@@ -917,9 +1060,11 @@ function VirtualInboxForAccount({
                       ? "Prepare os exemplos fictícios para experimentar o atendimento."
                       : escalations
                         ? "Não há solicitações pendentes da equipe nesta conta."
-                        : account?.provider === "EVOLUTION"
-                          ? "Nenhuma conversa salva neste WhatsApp. Use Sincronizar histórico ou aguarde novas mensagens."
-                          : "Nenhuma conversa salva neste WhatsApp. As novas mensagens aparecerão aqui após o recebimento pelo sistema."}
+                        : counter
+                          ? "As mensagens dos clientes aparecem aqui assim que chegarem."
+                          : account?.provider === "EVOLUTION"
+                            ? "Nenhuma conversa salva neste WhatsApp. Use Sincronizar histórico ou aguarde novas mensagens."
+                            : "Nenhuma conversa salva neste WhatsApp. As novas mensagens aparecerão aqui após o recebimento pelo sistema."}
                 </p>
               </div>
             )}
@@ -973,18 +1118,21 @@ function VirtualInboxForAccount({
                   <h2>{currentDetail.customer.name}</h2>
                   <p className={styles.metadata}>
                     {conversation?.unitName} · {conversation?.channel} ·{" "}
-                    {conversation && LABELS[conversation.status]}
+                    {conversation &&
+                      (conversation.old
+                        ? "Antiga"
+                        : labels[conversation.status])}
                   </p>
                 </div>
                 {editable && (
                   <div className={styles.actions}>
-                    {conversation?.agentEnabled && (
+                    {takeover && (
                       <button
-                        className="btn btn-primary"
+                        className={needsTakeover ? "btn btn-primary" : "btn"}
                         disabled={busy}
                         onClick={() => void act("takeover")}
                       >
-                        Assumir atendimento
+                        {takeover}
                       </button>
                     )}
                     {conversation?.status === "RESOLVED" ? (
@@ -1009,7 +1157,7 @@ function VirtualInboxForAccount({
               </header>
               <div className={styles.conversationBody}>
                 <div className={styles.thread}>
-                  {!conversation?.agentEnabled && (
+                  {showAgent && !conversation?.agentEnabled && (
                     <div className={styles.pauseBanner}>
                       <strong>
                         IA pausada{" "}
@@ -1055,15 +1203,14 @@ function VirtualInboxForAccount({
                   )}
                   <div
                     className={styles.messages}
-                    ref={messagesRef}
+                    ref={attachMessages}
                     onScroll={() => {
                       const pane = messagesRef.current;
                       if (pane)
-                        scrollPosition.current.nearBottom =
-                          pane.scrollHeight -
-                            pane.scrollTop -
-                            pane.clientHeight <
-                          80;
+                        scrollPosition.current = afterScroll(
+                          scrollPosition.current,
+                          pane,
+                        );
                     }}
                     aria-label="Histórico de mensagens"
                   >
@@ -1165,12 +1312,12 @@ function VirtualInboxForAccount({
                             ) : user.role === "MANAGER" ? (
                               <>
                                 Este WhatsApp ainda não envia pelo Tetteo.{" "}
-                                <Link
+                                <LinkIntegrado
                                   className={styles.textLink}
                                   href="/assistente/conectar"
                                 >
                                   Liberar respostas da equipe
-                                </Link>
+                                </LinkIntegrado>
                               </>
                             ) : (
                               "Este WhatsApp ainda não envia pelo Tetteo. Um gestor libera em Conectar WhatsApp."
@@ -1221,6 +1368,7 @@ function VirtualInboxForAccount({
                 <aside
                   className={styles.context}
                   aria-label="Contexto do atendimento"
+                  hidden={Boolean(order)}
                 >
                   {conversation && (
                     <VirtualCustomerPanel
@@ -1229,9 +1377,21 @@ function VirtualInboxForAccount({
                       conversationId={conversation.id}
                       version={conversation.version}
                       editable={editable}
-                      manager={user.role === "MANAGER"}
+                      manager={user.role === "MANAGER" && showAgent}
                       onBound={reloadInbox}
                       renderAddresses={renderAddresses}
+                      refresh={finishedOrders}
+                      onOrder={
+                        renderOrder &&
+                        ((customer) =>
+                          setOrders((current) =>
+                            openOrder(current, {
+                              conversationId: conversation.id,
+                              customerId: customer.id,
+                              customerName: customer.name,
+                            }),
+                          ))
+                      }
                     />
                   )}
                   {currentDetail.customer.preferences.length > 0 && (
@@ -1249,31 +1409,35 @@ function VirtualInboxForAccount({
                       </ul>
                     </section>
                   )}
-                  <section>
-                    <h3>Reservas</h3>
-                    {currentDetail.reservations.length ? (
-                      <ul>
-                        {currentDetail.reservations.map((reservation) => (
-                          <li key={reservation.id}>
-                            <strong>
-                              {reservation.date} às {reservation.time}
-                            </strong>
-                            <br />
-                            {reservation.partySize} pessoas ·{" "}
-                            {RESERVATION_STATUS[reservation.status] ??
-                              reservation.status}
-                            <br />
-                            <span className={styles.metadata}>
-                              {reservation.id}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className={styles.muted}>Nenhuma reserva vinculada.</p>
-                    )}
-                  </section>
-                  {editable && (
+                  {(!counter || currentDetail.reservations.length > 0) && (
+                    <section>
+                      <h3>Reservas</h3>
+                      {currentDetail.reservations.length ? (
+                        <ul>
+                          {currentDetail.reservations.map((reservation) => (
+                            <li key={reservation.id}>
+                              <strong>
+                                {reservation.date} às {reservation.time}
+                              </strong>
+                              <br />
+                              {reservation.partySize} pessoas ·{" "}
+                              {RESERVATION_STATUS[reservation.status] ??
+                                reservation.status}
+                              <br />
+                              <span className={styles.metadata}>
+                                {reservation.id}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={styles.muted}>
+                          Nenhuma reserva vinculada.
+                        </p>
+                      )}
+                    </section>
+                  )}
+                  {editable && showAgent && (
                     <section>
                       <h3>Controle da IA</h3>
                       {conversation?.agentEnabled ? (
@@ -1375,78 +1539,100 @@ function VirtualInboxForAccount({
                       <p>{currentDetail.summary}</p>
                     </section>
                   )}
-                  <section>
-                    <h3>Escalações</h3>
-                    {currentDetail.escalations.length ? (
-                      currentDetail.escalations.map((task) => (
-                        <Escalation
-                          key={task.id}
-                          task={task}
-                          busy={busy}
-                          editable={editable}
-                          act={(action, extra) => void act(action, extra)}
-                        />
-                      ))
-                    ) : (
-                      <p className={styles.muted}>
-                        Nenhuma pendência para a equipe.
-                      </p>
-                    )}
-                  </section>
-                  <details>
-                    <summary>Origem do nome</summary>
-                    <dl>
-                      <dt>Nome na conversa</dt>
-                      <dd>{currentDetail.customer.name}</dd>
-                      <dt>De onde veio</dt>
-                      <dd>
-                        {NAME_SOURCE[
-                          currentDetail.customer.nameSource ?? "UNKNOWN"
-                        ] ?? NAME_SOURCE.UNKNOWN}
-                      </dd>
-                      <dt>Atualizado em</dt>
-                      <dd>
-                        {currentDetail.customer.nameUpdatedAt
-                          ? when(currentDetail.customer.nameUpdatedAt)
-                          : "Data não informada"}
-                      </dd>
-                      <dt>O que a IA reconhece</dt>
-                      <dd>{currentDetail.customer.source}</dd>
-                    </dl>
-                  </details>
-                  <section>
-                    <h3>Últimas execuções</h3>
-                    {currentDetail.runs.length ? (
-                      <ul>
-                        {currentDetail.runs.slice(0, 3).map((run) => (
-                          <li key={run.id}>
-                            <strong>
-                              {RUN_STATUS[run.status] ?? run.status}
-                            </strong>
-                            <br />
-                            <span className={styles.metadata}>
-                              {run.tokens} tokens · {amount(run.costMicros)} ·{" "}
-                              {(run.latencyMs / 1000).toFixed(1)} s
-                            </span>
-                            {run.error && (
-                              <p className={styles.danger}>{run.error}</p>
-                            )}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className={styles.muted}>
-                        Aguardando o processamento da fila.
-                      </p>
-                    )}
-                  </section>
+                  {(showAgent || currentDetail.escalations.length > 0) && (
+                    <section>
+                      <h3>Escalações</h3>
+                      {currentDetail.escalations.length ? (
+                        currentDetail.escalations.map((task) => (
+                          <Escalation
+                            key={task.id}
+                            task={task}
+                            busy={busy}
+                            editable={editable}
+                            act={(action, extra) => void act(action, extra)}
+                          />
+                        ))
+                      ) : (
+                        <p className={styles.muted}>
+                          Nenhuma pendência para a equipe.
+                        </p>
+                      )}
+                    </section>
+                  )}
+                  {!counter && (
+                    <details>
+                      <summary>Origem do nome</summary>
+                      <dl>
+                        <dt>Nome na conversa</dt>
+                        <dd>{currentDetail.customer.name}</dd>
+                        <dt>De onde veio</dt>
+                        <dd>
+                          {NAME_SOURCE[
+                            currentDetail.customer.nameSource ?? "UNKNOWN"
+                          ] ?? NAME_SOURCE.UNKNOWN}
+                        </dd>
+                        <dt>Atualizado em</dt>
+                        <dd>
+                          {currentDetail.customer.nameUpdatedAt
+                            ? when(currentDetail.customer.nameUpdatedAt)
+                            : "Data não informada"}
+                        </dd>
+                        <dt>O que a IA reconhece</dt>
+                        <dd>{currentDetail.customer.source}</dd>
+                      </dl>
+                    </details>
+                  )}
+                  {!counter && (
+                    <section>
+                      <h3>Últimas execuções</h3>
+                      {currentDetail.runs.length ? (
+                        <ul>
+                          {currentDetail.runs.slice(0, 3).map((run) => (
+                            <li key={run.id}>
+                              <strong>
+                                {RUN_STATUS[run.status] ?? run.status}
+                              </strong>
+                              <br />
+                              <span className={styles.metadata}>
+                                {run.tokens} tokens · {amount(run.costMicros)} ·{" "}
+                                {(run.latencyMs / 1000).toFixed(1)} s
+                              </span>
+                              {run.error && (
+                                <p className={styles.danger}>{run.error}</p>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className={styles.muted}>
+                          Aguardando o processamento da fila.
+                        </p>
+                      )}
+                    </section>
+                  )}
                 </aside>
               </div>
             </>
           )}
         </section>
+        {/* Ficam montados: trocar de conversa não apaga um pedido começado. */}
+        {orders.map((item) => (
+          <aside
+            key={item.conversationId}
+            className={styles.order}
+            data-outro-app
+            aria-label={`Pedido de ${item.customerName}`}
+            hidden={item !== order}
+          >
+            {renderOrder?.({
+              customerId: item.customerId,
+              onClose: () => finishOrder(item),
+              onDone: (message) => finishOrder(item, message),
+            })}
+          </aside>
+        ))}
       </div>
-      <VirtualCredit />
+      {!counter && <VirtualCredit />}
     </main>
   );
 }

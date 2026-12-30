@@ -6,6 +6,7 @@ import { useAuth } from "../client/context";
 import { useVirtualAccount } from "../client/virtual-channel-context";
 import type { VirtualHealth, VirtualInboxResult } from "../virtual-types";
 import { VirtualCredit, VirtualHeader } from "./virtual-header";
+import { conversationDate } from "./virtual-inbox-labels";
 import styles from "./virtual-overview.module.css";
 import common from "./virtual.module.css";
 const STATUS: Record<string, string> = {
@@ -134,12 +135,13 @@ export default function VirtualOverview() {
                       <p>{item.lastMessage}</p>
                     </div>
                     <div>
-                      <span>{STATUS[item.status] ?? item.status}</span>
+                      <span>
+                        {item.old
+                          ? "Antiga"
+                          : (STATUS[item.status] ?? item.status)}
+                      </span>
                       <time dateTime={item.lastMessageAt}>
-                        {new Date(item.lastMessageAt).toLocaleTimeString(
-                          "pt-BR",
-                          { hour: "2-digit", minute: "2-digit" },
-                        )}
+                        {conversationDate(item.lastMessageAt)}
                       </time>
                     </div>
                   </Link>

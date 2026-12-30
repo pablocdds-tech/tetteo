@@ -36,7 +36,11 @@ export type VirtualInboxItem = {
   lastMessage: string;
   lastMessageAt: string;
   owner: string | null;
+  /** O responsável é quem está consultando. */
+  mine: boolean;
   status: VirtualStatus;
+  /** Veio do histórico do aparelho e ninguém escreveu desde então. */
+  old: boolean;
   agentEnabled: boolean;
   version: number;
   pauseUntil: string | null;
@@ -47,7 +51,9 @@ export type VirtualInboxResult = {
   total: number;
   page: number;
   pageSize: number;
+  /** `OPEN` não inclui as antigas, contadas à parte em `oldCount`. */
   counts: Record<VirtualStatus, number>;
+  oldCount: number;
 };
 export type VirtualConversationDetail = {
   olderCursor?: string | null;

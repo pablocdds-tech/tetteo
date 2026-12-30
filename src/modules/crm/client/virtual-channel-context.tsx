@@ -22,6 +22,8 @@ export type VirtualChannelAccount = {
   /** A IA. As respostas escritas por pessoas dependem do campo seguinte. */
   active: boolean;
   teamRepliesEnabled: boolean;
+  /** Visível só para quem está logado; os demais nem sabem que existe. */
+  privateToMe: boolean;
   revision: number;
   credentialPresent: boolean;
   settings: {
@@ -52,6 +54,7 @@ export type VirtualChannelsResult = {
   allowedEvolutionOrigins: string[];
   legacyReservedInstance: string | null;
   managedEvolutionAvailable?: boolean;
+  canMakePrivate?: boolean;
   createdAccountId?: string;
 };
 type AccountContextValue = {
@@ -70,12 +73,20 @@ const AccountContext = createContext<AccountContextValue | null>(null);
 const modeOf = (account: VirtualChannelAccount): AccountMode =>
   account.provider === "DEMO" ? "DEMO" : "REAL";
 // O número que a loja usa para responder abre primeiro; um antigo, ainda
-// marcado como verificado, não pode tomar o lugar dele.
+// marcado como verificado, ou o particular de alguém não tomam o lugar dele.
 function preferredAccount(accounts: VirtualChannelAccount[]) {
   return (
     accounts.find(
       (item) =>
-        item.provider !== "DEMO" && (item.active || item.teamRepliesEnabled),
+        item.provider !== "DEMO" &&
+        !item.privateToMe &&
+        (item.active || item.teamRepliesEnabled),
+    ) ??
+    accounts.find(
+      (item) =>
+        item.provider !== "DEMO" &&
+        !item.privateToMe &&
+        item.connectionState === "VERIFIED",
     ) ??
     accounts.find(
       (item) => item.provider !== "DEMO" && item.connectionState === "VERIFIED",
@@ -87,8 +98,11 @@ function preferredAccount(accounts: VirtualChannelAccount[]) {
 
 export function VirtualAccountProvider({
   children,
+  sharedOnly = false,
 }: {
   children: React.ReactNode;
+  /** Tela da loja: sem número particular e sem demonstração. */
+  sharedOnly?: boolean;
 }) {
   const { selectedStoreId: storeId } = useAuth();
   const [data, setData] = useState<{
@@ -141,8 +155,16 @@ export function VirtualAccountProvider({
       .get<VirtualChannelsResult>(
         `/api/crm/virtual/channels?storeId=${encodeURIComponent(storeId)}`,
       )
-      .then((result) => {
+      .then((loaded) => {
         if (!alive) return;
+        const result = sharedOnly
+          ? {
+              ...loaded,
+              accounts: loaded.accounts.filter(
+                (item) => item.provider !== "DEMO" && !item.privateToMe,
+              ),
+            }
+          : loaded;
         setData({ storeId, result });
         setError("");
         setSelection((current) => {
@@ -171,7 +193,7 @@ export function VirtualAccountProvider({
     return () => {
       alive = false;
     };
-  }, [storeId, revision]);
+  }, [storeId, revision, sharedOnly]);
   useEffect(() => {
     const timer = setInterval(() => {
       if (!document.hidden) refreshAccounts();
