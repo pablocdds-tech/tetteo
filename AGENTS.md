@@ -32,3 +32,12 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
   `migrate reset`, `db push` ou bancos de produção nos testes.
 - Em caso de conflito ou verificação falha, preserve o trabalho e informe
   o impedimento. Confirme o deploy antes de afirmar que o domínio atualizou.
+
+## Segundo cérebro (Notion)
+
+- Decisões, procedimentos e tarefas do negócio ficam na página privada
+  [Cérebro Vitaliano](https://app.notion.com/p/446c13891d688191acb1de4d3525bd42).
+  Se o Notion estiver conectado, leia a subpágina "Regras para a IA" no começo
+  da tarefa e siga o que ela diz. Sem acesso, avise e continue.
+- Os números (vendas, estoque, ficha técnica e financeiro) vêm do Tetteo, não
+  do Notion. Nunca guarde senhas, tokens ou dados de clientes no Notion.
