@@ -41,7 +41,11 @@ export async function segredoConfere(
   if (!recebido) return false;
   let esperado: string;
   try {
-    esperado = (await readFile(arquivo, "utf8")).trim();
+    // O caminho é dinâmico de propósito (pasta temporária do contêiner): sem
+    // este aviso ao Turbopack, o Next rastrearia o projeto inteiro.
+    esperado = (
+      await readFile(/*turbopackIgnore: true*/ arquivo, "utf8")
+    ).trim();
   } catch {
     return false;
   }
