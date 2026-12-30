@@ -216,6 +216,7 @@ export async function consultarFinanceiro(
       pessoas,
       planos,
       centros,
+      regrasDeRateio,
       empresas,
       contas,
       integracoes,
@@ -242,6 +243,20 @@ export async function consultarFinanceiro(
       tx.centroCustoFinanceiro.findMany({
         where: { ...base, ativo: true },
         orderBy: { nome: "asc" },
+      }),
+      tx.regraDeRateio.findMany({
+        where: { ...base, ativa: true },
+        orderBy: { nome: "asc" },
+        include: {
+          linhas: {
+            orderBy: { ordem: "asc" },
+            select: {
+              centroCustoId: true,
+              pontosBase: true,
+              ordem: true,
+            },
+          },
+        },
       }),
       tx.empresaFinanceira.findMany({
         where: { ...base, ativa: true },
@@ -389,6 +404,7 @@ export async function consultarFinanceiro(
       pessoas,
       planos,
       centros,
+      regrasDeRateio,
       empresas,
       contas: saldos,
       integracoes,
@@ -490,6 +506,21 @@ export async function salvarLancamentoIntegrado(
         }))
       )
         throw new Error("Centro de custo inválido.");
+      if (dados.centroCustoId && dados.regraRateioId)
+        throw new Error(
+          "Escolha centro único ou regra de rateio, não os dois no mesmo lançamento.",
+        );
+      if (
+        dados.regraRateioId &&
+        !(await tx.regraDeRateio.count({
+          where: {
+            id: dados.regraRateioId,
+            ...escopo(ctx, unidadeId),
+            ativa: true,
+          },
+        }))
+      )
+        throw new Error("Regra de rateio inválida ou inativa.");
       const antes = dados.id
         ? await tx.lancamento.findFirst({
             where: { id: dados.id, unidadeId, ...visivel(ctx) },

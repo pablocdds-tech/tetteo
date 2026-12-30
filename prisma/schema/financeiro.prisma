@@ -59,24 +59,24 @@ model ContaFinanceira {
   /// O saldo do dia em que a conta entrou no sistema. Sem ele, o saldo atual
   /// seria a soma dos lançamentos digitados — que começa em zero e mente até
   /// alguém ter lançado a história inteira.
-  saldoInicial Decimal  @default(0) @db.Decimal(14, 2)
+  saldoInicial         Decimal  @default(0) @db.Decimal(14, 2)
   saldoInicialCentavos BigInt?
-  iniciadaEm   DateTime @default(now())
-  corteAplicado Boolean @default(false)
+  iniciadaEm           DateTime @default(now())
+  corteAplicado        Boolean  @default(false)
 
   ativa Boolean @default(true)
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
-  baixasV2 BaixaFinanceira[]
-  configuracoesPdv ConfiguracaoRecebimentoPdv[]
-  integracoesInter IntegracaoInter[]
-  transferenciasV2Origem TransferenciaInterna[] @relation("TransferenciaInternaOrigem")
-  transferenciasV2Destino TransferenciaInterna[] @relation("TransferenciaInternaDestino")
+  baixasV2                BaixaFinanceira[]
+  configuracoesPdv        ConfiguracaoRecebimentoPdv[]
+  integracoesInter        IntegracaoInter[]
+  transferenciasV2Origem  TransferenciaInterna[]       @relation("TransferenciaInternaOrigem")
+  transferenciasV2Destino TransferenciaInterna[]       @relation("TransferenciaInternaDestino")
   lancamentos             Lancamento[]
-  transferenciasEnviadas  TransferenciaFinanceira[] @relation("TransferenciaOrigem")
-  transferenciasRecebidas TransferenciaFinanceira[] @relation("TransferenciaDestino")
+  transferenciasEnviadas  TransferenciaFinanceira[]    @relation("TransferenciaOrigem")
+  transferenciasRecebidas TransferenciaFinanceira[]    @relation("TransferenciaDestino")
 
   @@unique([unidadeId, id])
   @@unique([unidadeId, empresaId, id])
@@ -88,20 +88,20 @@ model ContaFinanceira {
 
 /// Uma operação física pode movimentar vários CNPJs.
 model EmpresaFinanceira {
-  id             String                    @id @default(cuid())
-  organizacaoId  String
-  unidadeId      String
-  nome           String
-  razaoSocial    String
-  cnpj           String
-  regime         String
-  emiteNota      Boolean                   @default(false)
-  ativa          Boolean                   @default(true)
-  criadoEm       DateTime                  @default(now())
-  contas         ContaFinanceira[]
+  id               String                       @id @default(cuid())
+  organizacaoId    String
+  unidadeId        String
+  nome             String
+  razaoSocial      String
+  cnpj             String
+  regime           String
+  emiteNota        Boolean                      @default(false)
+  ativa            Boolean                      @default(true)
+  criadoEm         DateTime                     @default(now())
+  contas           ContaFinanceira[]
   integracoesInter IntegracaoInter[]
-  lancamentos Lancamento[]
-  transferencias TransferenciaFinanceira[]
+  lancamentos      Lancamento[]
+  transferencias   TransferenciaFinanceira[]
   configuracoesPdv ConfiguracaoRecebimentoPdv[]
 
   @@unique([unidadeId, id])
@@ -111,24 +111,24 @@ model EmpresaFinanceira {
 
 /// Um registro produz as duas pernas. Não é lançamento de receita/despesa.
 model TransferenciaFinanceira {
-  id          String                   @id @default(cuid())
-  unidadeId   String
-  empresaId   String
-  empresa     EmpresaFinanceira        @relation(fields: [unidadeId, empresaId], references: [unidadeId, id])
-  origemId    String
-  origem      ContaFinanceira          @relation("TransferenciaOrigem", fields: [unidadeId, empresaId, origemId], references: [unidadeId, empresaId, id])
-  destinoId   String
-  destino     ContaFinanceira          @relation("TransferenciaDestino", fields: [unidadeId, empresaId, destinoId], references: [unidadeId, empresaId, id])
+  id            String                   @id @default(cuid())
+  unidadeId     String
+  empresaId     String
+  empresa       EmpresaFinanceira        @relation(fields: [unidadeId, empresaId], references: [unidadeId, id])
+  origemId      String
+  origem        ContaFinanceira          @relation("TransferenciaOrigem", fields: [unidadeId, empresaId, origemId], references: [unidadeId, empresaId, id])
+  destinoId     String
+  destino       ContaFinanceira          @relation("TransferenciaDestino", fields: [unidadeId, empresaId, destinoId], references: [unidadeId, empresaId, id])
   valorCentavos BigInt
-  data        DateTime                 @db.Date
-  descricao   String
-  criadoPorId String
-  criadoEm    DateTime                 @default(now())
-  chave       String
-  assinatura  String
-  estornoDeId String?                  @unique
-  estornoDe   TransferenciaFinanceira? @relation("EstornoTransferencia", fields: [estornoDeId], references: [id])
-  estorno     TransferenciaFinanceira? @relation("EstornoTransferencia")
+  data          DateTime                 @db.Date
+  descricao     String
+  criadoPorId   String
+  criadoEm      DateTime                 @default(now())
+  chave         String
+  assinatura    String
+  estornoDeId   String?                  @unique
+  estornoDe     TransferenciaFinanceira? @relation("EstornoTransferencia", fields: [estornoDeId], references: [id])
+  estorno       TransferenciaFinanceira? @relation("EstornoTransferencia")
 
   @@unique([unidadeId, chave])
   @@index([unidadeId, origemId, data])
@@ -173,14 +173,14 @@ enum GrupoDre {
 /// categorizar nada — e uma despesa sem categoria vale menos do que uma
 /// despesa na categoria errada.
 model CategoriaFinanceira {
-  id            String @id @default(cuid())
+  id            String                @id @default(cuid())
   organizacaoId String
-  entraDre Boolean @default(true)
-  codigo String?
-  paiId String?
-  pai CategoriaFinanceira? @relation("PlanoHierarquia", fields: [paiId], references: [id])
-  filhos CategoriaFinanceira[] @relation("PlanoHierarquia")
-  pessoas PessoaFinanceira[]
+  entraDre      Boolean               @default(true)
+  codigo        String?
+  paiId         String?
+  pai           CategoriaFinanceira?  @relation("PlanoHierarquia", fields: [paiId], references: [id])
+  filhos        CategoriaFinanceira[] @relation("PlanoHierarquia")
+  pessoas       PessoaFinanceira[]
 
   nome String
   tipo TipoDeCategoria
@@ -202,7 +202,7 @@ model CategoriaFinanceira {
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
-  lancamentos Lancamento[]
+  lancamentos      Lancamento[]
   configuracoesPdv ConfiguracaoRecebimentoPdv[]
 
   @@unique([organizacaoId, nome])
@@ -212,24 +212,25 @@ model CategoriaFinanceira {
 
 /// Mapeamento manual por unidade. Ausência de configuração não presume conta ou taxa.
 model ConfiguracaoRecebimentoPdv {
-  id String @id @default(cuid())
-  organizacaoId String
-  unidadeId String
-  forma String
-  ativa Boolean @default(false)
-  empresaId String?
-  empresa EmpresaFinanceira? @relation(fields:[unidadeId,empresaId],references:[unidadeId,id])
-  contaId String?
-  conta ContaFinanceira? @relation(fields:[unidadeId,empresaId,contaId],references:[unidadeId,empresaId,id])
-  categoriaId String?
-  categoria CategoriaFinanceira? @relation(fields:[categoriaId],references:[id])
-  taxaBps Int?
-  prazoDias Int?
-  baixarNoRecebimento Boolean @default(false)
-  versao Int @default(0)
-  atualizadoEm DateTime @updatedAt
-  @@unique([unidadeId,forma])
-  @@index([organizacaoId,unidadeId])
+  id                  String               @id @default(cuid())
+  organizacaoId       String
+  unidadeId           String
+  forma               String
+  ativa               Boolean              @default(false)
+  empresaId           String?
+  empresa             EmpresaFinanceira?   @relation(fields: [unidadeId, empresaId], references: [unidadeId, id])
+  contaId             String?
+  conta               ContaFinanceira?     @relation(fields: [unidadeId, empresaId, contaId], references: [unidadeId, empresaId, id])
+  categoriaId         String?
+  categoria           CategoriaFinanceira? @relation(fields: [categoriaId], references: [id])
+  taxaBps             Int?
+  prazoDias           Int?
+  baixarNoRecebimento Boolean              @default(false)
+  versao              Int                  @default(0)
+  atualizadoEm        DateTime             @updatedAt
+
+  @@unique([unidadeId, forma])
+  @@index([organizacaoId, unidadeId])
   @@map("configuracao_recebimento_pdv")
 }
 
@@ -253,26 +254,31 @@ model Lancamento {
   id        String @id @default(cuid())
   unidadeId String
 
-  empresaId String?
-  empresa EmpresaFinanceira? @relation(fields: [unidadeId, empresaId], references: [unidadeId, id])
-  pessoaId String?
-  pessoa PessoaFinanceira? @relation(fields: [unidadeId, pessoaId], references: [unidadeId, id])
-  centroCustoId String?
-  centroCusto CentroCustoFinanceiro? @relation(fields: [unidadeId, centroCustoId], references: [unidadeId, id])
-  competencia DateTime? @db.Date
-  desconto Decimal @default(0) @db.Decimal(14, 2)
-  multa Decimal @default(0) @db.Decimal(14, 2)
-  juros Decimal @default(0) @db.Decimal(14, 2)
-  composeDre Boolean @default(true)
-  restritoMaster Boolean @default(false)
-  tipoPagamento String?
-  historico String?
-  numeroPedido String?
-  numeroNotaFiscal String?
-  versao Int @default(0)
-  chaveCriacao String?
+  empresaId         String?
+  empresa           EmpresaFinanceira?     @relation(fields: [unidadeId, empresaId], references: [unidadeId, id])
+  pessoaId          String?
+  pessoa            PessoaFinanceira?      @relation(fields: [unidadeId, pessoaId], references: [unidadeId, id])
+  centroCustoId     String?
+  centroCusto       CentroCustoFinanceiro? @relation(fields: [unidadeId, centroCustoId], references: [unidadeId, id])
+  /// Alternativa ao centroCustoId: a despesa é dividida entre vários centros
+  /// pela regra apontada. Os dois campos são mutuamente exclusivos — a
+  /// validação está em [services/rateio.ts] e nos schemas Zod.
+  regraRateioId     String?
+  regraRateio       RegraDeRateio?         @relation(fields: [unidadeId, regraRateioId], references: [unidadeId, id])
+  competencia       DateTime?              @db.Date
+  desconto          Decimal                @default(0) @db.Decimal(14, 2)
+  multa             Decimal                @default(0) @db.Decimal(14, 2)
+  juros             Decimal                @default(0) @db.Decimal(14, 2)
+  composeDre        Boolean                @default(true)
+  restritoMaster    Boolean                @default(false)
+  tipoPagamento     String?
+  historico         String?
+  numeroPedido      String?
+  numeroNotaFiscal  String?
+  versao            Int                    @default(0)
+  chaveCriacao      String?
   assinaturaCriacao String?
-  baixas BaixaFinanceira[]
+  baixas            BaixaFinanceira[]
 
   direcao DirecaoDoLancamento
   status  StatusLancamento    @default(ABERTO)
@@ -324,139 +330,195 @@ model Lancamento {
   criadoPorId  String?
   quitadoPorId String?
 
+  @@unique([unidadeId, id])
+  @@unique([unidadeId, chaveCriacao])
   @@index([unidadeId, status, vencimento])
   @@index([unidadeId, direcao, vencimento])
   @@index([grupoParcelas])
-  @@unique([unidadeId, id])
-  @@unique([unidadeId, chaveCriacao])
   @@map("lancamento")
 }
 
-
 /// Cadastro financeiro único para clientes e fornecedores, por unidade.
 model PessoaFinanceira {
-  id String @id @default(cuid())
-  organizacaoId String
-  unidadeId String
-  nome String
-  tipoDocumento String @default("cnpj")
-  documento String?
-  telefone String?
-  email String?
-  categoria String?
-  contato String?
-  endereco String?
-  cidade String?
-  categoriaId String?
-  plano CategoriaFinanceira? @relation(fields: [categoriaId], references: [id])
-  operacaoPadrao DirecaoDoLancamento @default(PAGAR)
-  prazoDias Int @default(0)
-  chavePix String?
-  observacoes String?
-  ehFuncionario Boolean @default(false)
-  ativa Boolean @default(true)
-  criadoEm DateTime @default(now())
-  lancamentos Lancamento[]
+  id             String               @id @default(cuid())
+  organizacaoId  String
+  unidadeId      String
+  nome           String
+  tipoDocumento  String               @default("cnpj")
+  documento      String?
+  telefone       String?
+  email          String?
+  categoria      String?
+  contato        String?
+  endereco       String?
+  cidade         String?
+  categoriaId    String?
+  plano          CategoriaFinanceira? @relation(fields: [categoriaId], references: [id])
+  operacaoPadrao DirecaoDoLancamento  @default(PAGAR)
+  prazoDias      Int                  @default(0)
+  chavePix       String?
+  observacoes    String?
+  ehFuncionario  Boolean              @default(false)
+  ativa          Boolean              @default(true)
+  criadoEm       DateTime             @default(now())
+  lancamentos    Lancamento[]
+
   @@unique([organizacaoId, unidadeId, documento])
-  @@index([organizacaoId, unidadeId, ativa])
   @@unique([unidadeId, id])
+  @@index([organizacaoId, unidadeId, ativa])
   @@map("pessoa_financeira")
 }
 
 model CentroCustoFinanceiro {
-  id String @id @default(cuid())
-  organizacaoId String
-  unidadeId String
-  nome String
-  ativo Boolean @default(true)
-  lancamentos Lancamento[]
+  id             String          @id @default(cuid())
+  organizacaoId  String
+  unidadeId      String
+  nome           String
+  ativo          Boolean         @default(true)
+  lancamentos    Lancamento[]
+  linhasDeRateio LinhaDeRateio[]
+
   @@unique([unidadeId, nome])
   @@unique([unidadeId, id])
   @@map("centro_custo_financeiro")
 }
 
-model IntegracaoInter {
-  id String @id @default(cuid())
+/// Uma receita regular de divisão. Cadastrada uma vez e reutilizada em
+/// vários lançamentos: "Energia elétrica 70/30", "Aluguel por área".
+///
+/// A soma das linhas precisa dar 100% exato (10 000 pontos-base). A
+/// validação está no schema Zod ([schemas/rateio.ts]) e também em banco
+/// quando o service ratearInteiros divide o valor (último centro recebe
+/// o resto para preservar os centavos).
+model RegraDeRateio {
+  id            String          @id @default(cuid())
   organizacaoId String
-  unidadeId String
-  empresaId String
-  empresa EmpresaFinanceira @relation(fields: [unidadeId, empresaId], references: [unidadeId, id])
-  contaId String
-  conta ContaFinanceira @relation(fields: [unidadeId, empresaId, contaId], references: [unidadeId, empresaId, id])
-  envKey String @unique
-  ambiente String @default("sandbox")
-  ativa Boolean @default(true)
+  unidadeId     String
+  nome          String
+  /// Quando desativada, a regra não aparece para novos lançamentos, mas os
+  /// que já a usam continuam calculando pelo mesmo %. Para um corte
+  /// histórico, crie uma regra nova e migre os lançamentos abertos.
+  ativa         Boolean         @default(true)
+  linhas        LinhaDeRateio[]
+  lancamentos   Lancamento[]
+  criadoEm      DateTime        @default(now())
+  atualizadoEm  DateTime        @updatedAt
+
+  @@unique([unidadeId, nome])
+  @@unique([unidadeId, id])
+  @@index([unidadeId, ativa])
+  @@map("regra_de_rateio")
+}
+
+/// Uma linha da regra: um centro de custo com sua fatia em pontos-base
+/// (10 000 = 100%). Pontos-base evitam o erro de arredondamento que %
+/// com casas decimais sempre traz.
+///
+/// `ordem` é o desempate determinístico: quando a divisão em centavos
+/// deixar sobra, a última linha pela ordem crescente recebe os centavos
+/// que sobraram. Assim o rateio dá sempre a mesma resposta.
+model LinhaDeRateio {
+  id            String                @id @default(cuid())
+  unidadeId     String
+  regraId       String
+  regra         RegraDeRateio         @relation(fields: [unidadeId, regraId], references: [unidadeId, id], onDelete: Cascade)
+  centroCustoId String
+  centroCusto   CentroCustoFinanceiro @relation(fields: [unidadeId, centroCustoId], references: [unidadeId, id])
+  pontosBase    Int
+  ordem         Int
+
+  @@unique([regraId, centroCustoId])
+  @@unique([unidadeId, id])
+  @@index([unidadeId, regraId])
+  @@map("linha_de_rateio")
+}
+
+model IntegracaoInter {
+  id                  String            @id @default(cuid())
+  organizacaoId       String
+  unidadeId           String
+  empresaId           String
+  empresa             EmpresaFinanceira @relation(fields: [unidadeId, empresaId], references: [unidadeId, id])
+  contaId             String
+  conta               ContaFinanceira   @relation(fields: [unidadeId, empresaId, contaId], references: [unidadeId, empresaId, id])
+  envKey              String            @unique
+  ambiente            String            @default("sandbox")
+  ativa               Boolean           @default(true)
   ultimaSincronizacao DateTime?
-  ultimoErro String?
-  pendencias PendenciaInter[]
+  ultimoErro          String?
+  pendencias          PendenciaInter[]
+
   @@unique([unidadeId, empresaId, ambiente])
   @@map("integracao_inter")
 }
 
 model BaixaFinanceira {
-  id String @id @default(cuid())
-  organizacaoId String
-  unidadeId String
-  lancamentoId String
-  lancamento Lancamento @relation(fields: [unidadeId, lancamentoId], references: [unidadeId, id])
-  contaId String
-  conta ContaFinanceira @relation(fields: [unidadeId, contaId], references: [unidadeId, id])
-  dataPagamento DateTime @db.Date
-  valor Decimal @db.Decimal(14, 2)
-  tipoPagamento String
-  complemento String?
-  origem String @default("manual")
-  interTransacaoId String? @unique
-  chave String @unique
-  criadoPorId String
-  criadoEm DateTime @default(now())
-  estornadoEm DateTime?
-  estornadoPorId String?
+  id               String          @id @default(cuid())
+  organizacaoId    String
+  unidadeId        String
+  lancamentoId     String
+  lancamento       Lancamento      @relation(fields: [unidadeId, lancamentoId], references: [unidadeId, id])
+  contaId          String
+  conta            ContaFinanceira @relation(fields: [unidadeId, contaId], references: [unidadeId, id])
+  dataPagamento    DateTime        @db.Date
+  valor            Decimal         @db.Decimal(14, 2)
+  tipoPagamento    String
+  complemento      String?
+  origem           String          @default("manual")
+  interTransacaoId String?         @unique
+  chave            String          @unique
+  criadoPorId      String
+  criadoEm         DateTime        @default(now())
+  estornadoEm      DateTime?
+  estornadoPorId   String?
+
   @@index([unidadeId, lancamentoId])
   @@map("baixa_financeira")
 }
 
 model PendenciaInter {
-  id String @id @default(cuid())
-  organizacaoId String
-  unidadeId String
-  integracaoId String
-  integracao IntegracaoInter @relation(fields: [integracaoId], references: [id])
-  interTransacaoId String @unique
-  tipo String
-  data DateTime @db.Date
-  direcao DirecaoDoLancamento
-  valor Decimal @db.Decimal(14, 2)
-  tipoTransacao String
-  titulo String
-  descricao String
-  contraparteNome String?
+  id                   String              @id @default(cuid())
+  organizacaoId        String
+  unidadeId            String
+  integracaoId         String
+  integracao           IntegracaoInter     @relation(fields: [integracaoId], references: [id])
+  interTransacaoId     String              @unique
+  tipo                 String
+  data                 DateTime            @db.Date
+  direcao              DirecaoDoLancamento
+  valor                Decimal             @db.Decimal(14, 2)
+  tipoTransacao        String
+  titulo               String
+  descricao            String
+  contraparteNome      String?
   contraparteDocumento String?
-  candidatosIds Json
-  status String @default("pendente")
-  resolvidaEm DateTime?
-  resolvidaPorId String?
-  baixaId String?
+  candidatosIds        Json
+  status               String              @default("pendente")
+  resolvidaEm          DateTime?
+  resolvidaPorId       String?
+  baixaId              String?
+
   @@index([unidadeId, status, data])
   @@map("pendencia_inter")
 }
 
 /// Transferências entre CNPJs da mesma unidade, separadas de receitas/despesas.
 model TransferenciaInterna {
-  id String @id @default(cuid())
+  id            String          @id @default(cuid())
   organizacaoId String
-  unidadeId String
-  origemId String
-  origem ContaFinanceira @relation("TransferenciaInternaOrigem", fields: [unidadeId, origemId], references: [unidadeId, id])
-  destinoId String
-  destino ContaFinanceira @relation("TransferenciaInternaDestino", fields: [unidadeId, destinoId], references: [unidadeId, id])
-  data DateTime @db.Date
-  valor Decimal @db.Decimal(14, 2)
-  descricao String
-  chave String @unique
-  criadoPorId String
-  criadoEm DateTime @default(now())
-  estornadoEm DateTime?
+  unidadeId     String
+  origemId      String
+  origem        ContaFinanceira @relation("TransferenciaInternaOrigem", fields: [unidadeId, origemId], references: [unidadeId, id])
+  destinoId     String
+  destino       ContaFinanceira @relation("TransferenciaInternaDestino", fields: [unidadeId, destinoId], references: [unidadeId, id])
+  data          DateTime        @db.Date
+  valor         Decimal         @db.Decimal(14, 2)
+  descricao     String
+  chave         String          @unique
+  criadoPorId   String
+  criadoEm      DateTime        @default(now())
+  estornadoEm   DateTime?
+
   @@index([unidadeId, data])
   @@map("transferencia_interna")
 }

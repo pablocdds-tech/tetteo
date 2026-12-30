@@ -1530,6 +1530,13 @@ function FormLancamento({
           valor: String(edicao?.centroCustoId ?? ""),
         },
         {
+          nome: "regraRateioId",
+          rotulo: "Regra de rateio (em vez de centro único)",
+          opcoes: dados.regrasDeRateio,
+          opcional: true,
+          valor: String(edicao?.regraRateioId ?? ""),
+        },
+        {
           nome: "descricao",
           rotulo: "Complemento",
           valor: String(edicao?.descricao ?? ""),

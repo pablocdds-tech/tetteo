@@ -46,6 +46,9 @@ export const lancamentoIntegrado = z
     pessoaId: opcional,
     categoriaId: id,
     centroCustoId: opcional,
+    /// Alternativa ao centro único: aplica uma regra de rateio.
+    /// Mutex com centroCustoId checada no service (serviços/integrado).
+    regraRateioId: opcional,
     direcao: z.enum(["PAGAR", "RECEBER"]),
     descricao: texto(300).min(2),
     valor: dinheiroIntegrado,
@@ -154,6 +157,11 @@ export const filtroIntegrado = z.object({
   direcao: z.enum(["PAGAR", "RECEBER", ""]).default(""),
   status: z.enum(["ABERTO", "QUITADO", "CANCELADO", ""]).default(""),
   empresaId: texto(128).default(""),
+  /// Quando presente, o DRE por centro filtra os movimentos pelo centro
+  /// (incluindo as fatias de uma regra que cai nele). Não aplica à
+  /// listagem paginada de lançamentos — para isso basta sortear o item
+  /// na própria tela.
+  centroCustoId: texto(128).default(""),
   de: diaIntegrado.optional(),
   ate: diaIntegrado.optional(),
 });
