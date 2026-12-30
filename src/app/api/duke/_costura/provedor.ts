@@ -1,5 +1,7 @@
+import { readEvolutionMessageMedia } from "@/connectors/whatsapp/atendimento-evolution-midia";
 import { criarProvedorEvolution } from "@/connectors/whatsapp/evolution";
 import type { ProvedorWhatsapp } from "@/connectors/whatsapp/tipos";
+import { ChannelMediaError } from "@/server/atendimento-midia";
 
 /**
  * O EVOLUTION DO DUKE.
@@ -24,6 +26,53 @@ export function provedorDoAmbiente(
     const chave = env.AV_EVOLUTION_API_KEY?.trim();
     if (!url || !chave) return null;
     return criarProvedorEvolution({ url, instancia: canal.instancia, chave });
+  };
+}
+
+/**
+ * O ÁUDIO DE UMA MENSAGEM.
+ *
+ * O Duke pede ao Evolution o arquivo pelo identificador da mensagem que a
+ * própria instância guardou: nunca por endereço, chave de mídia ou caminho
+ * vindos de quem enviou. Os bytes são conferidos (tipo e tamanho) antes de
+ * voltar, e não são gravados em lugar nenhum.
+ */
+export type AudioBaixado =
+  | { tipo: "ok"; bytes: Uint8Array; arquivo: string }
+  | { tipo: "falha"; motivo: "indisponivel" | "grande-demais" | "formato" };
+
+export type MidiaDoCanal = (
+  canal: { instancia: string },
+  pedido: { idMensagem: string },
+) => Promise<AudioBaixado>;
+
+export function midiaDoAmbiente(env: Ambiente = process.env): MidiaDoCanal {
+  return async (canal, pedido) => {
+    const url = env.EVOLUTION_URL?.trim().replace(/\/+$/, "");
+    const chave = env.AV_EVOLUTION_API_KEY?.trim();
+    if (!url || !chave) return { tipo: "falha", motivo: "indisponivel" };
+    try {
+      const midia = await readEvolutionMessageMedia(
+        {
+          settings: { url, instance: canal.instancia },
+          secrets: { apiKey: chave },
+        },
+        { providerMessageId: pedido.idMensagem, kind: "AUDIO" },
+      );
+      return { tipo: "ok", bytes: midia.bytes, arquivo: midia.contentType };
+    } catch (erro) {
+      // O erro do provedor pode trazer credencial ou conteúdo: só o código sai.
+      const codigo = erro instanceof ChannelMediaError ? erro.code : null;
+      return {
+        tipo: "falha",
+        motivo:
+          codigo === "MEDIA_LIMIT"
+            ? "grande-demais"
+            : codigo === "MEDIA_TYPE"
+              ? "formato"
+              : "indisponivel",
+      };
+    }
   };
 }
 
