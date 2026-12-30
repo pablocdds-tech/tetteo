@@ -26,6 +26,16 @@ Tudo roda na pasta do projeto, no computador do dono.
    npx tsx scripts/chatgpt-plano/duke.ts entrar
    ```
 
+   A página abre no navegador padrão do sistema. Se a conta do ChatGPT está
+   aberta em outro navegador, peça por ele, para não cair em outra conta:
+
+   ```bash
+   npx tsx scripts/chatgpt-plano/duke.ts entrar --navegador chrome
+   ```
+
+   Os nomes aceitos são `chrome` e `edge`. O login espera 5 minutos; passado
+   esse tempo, nada é salvo e basta rodar de novo.
+
 2. **Provar.** Lista os modelos da conta, faz uma pergunta real, força uma
    renovação e pergunta de novo.
 

@@ -1,7 +1,7 @@
 /**
  * O LOGIN DO DUKE NO COMPUTADOR DO DONO.
  *
- *   npx tsx scripts/chatgpt-plano/duke.ts entrar
+ *   npx tsx scripts/chatgpt-plano/duke.ts entrar [--navegador <chrome|edge>]
  *   npx tsx scripts/chatgpt-plano/duke.ts provar [--modelo <slug>]
  *   npx tsx scripts/chatgpt-plano/duke.ts enviar --email <login no Tetteo>
  *   npx tsx scripts/chatgpt-plano/duke.ts situacao
@@ -18,7 +18,7 @@
  */
 
 import { spawn } from "node:child_process";
-import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { access, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import os from "node:os";
 import path from "node:path";
@@ -48,6 +48,12 @@ import {
 } from "../../src/server/ia/chatgpt-plano/id-token";
 import { listarModelos } from "../../src/server/ia/chatgpt-plano/modelos";
 import { motorChatgpt } from "../../src/server/ia/chatgpt-plano/motor";
+import {
+  aberturaPadrao,
+  aberturasDoNavegador,
+  navegadorPedido,
+  type Navegador,
+} from "../../src/server/ia/chatgpt-plano/navegador";
 import {
   montarRegistro,
   registroDeCredencial,
@@ -172,7 +178,12 @@ function abrirOuvinte(): Promise<Ouvinte> {
             chegou,
             new Promise<never>((_, r) => {
               setTimeout(
-                () => r(new Error("O login não foi concluído em 5 minutos.")),
+                () =>
+                  r(
+                    new Error(
+                      "O login não foi concluído em 5 minutos. Se a página da OpenAI mostrou um erro, anote o que ela disse.",
+                    ),
+                  ),
                 300_000,
               ).unref();
             }),
@@ -184,14 +195,45 @@ function abrirOuvinte(): Promise<Ouvinte> {
   });
 }
 
-function abrirNavegador(endereco: string, aoFalhar: () => void): void {
-  const [comando, argumentos]: [string, string[]] =
-    process.platform === "win32"
-      ? ["rundll32", ["url.dll,FileProtocolHandler", endereco]]
-      : process.platform === "darwin"
-        ? ["open", [endereco]]
-        : ["xdg-open", [endereco]];
-  const processo = spawn(comando, argumentos, {
+async function existe(caminho: string): Promise<boolean> {
+  try {
+    await access(caminho);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Abre no navegador pedido; sem pedido, ou sem achá-lo, no padrão do sistema. */
+async function abrirNavegador(
+  endereco: string,
+  navegador: Navegador | null,
+  aoFalhar: () => void,
+): Promise<void> {
+  let abertura = aberturaPadrao(process.platform, endereco);
+  if (navegador) {
+    const tentativas = aberturasDoNavegador(
+      navegador,
+      process.platform,
+      process.env,
+      endereco,
+    );
+    let achada: (typeof tentativas)[number] | undefined;
+    for (const tentativa of tentativas) {
+      if (!tentativa.exigeArquivo || (await existe(tentativa.comando))) {
+        achada = tentativa;
+        break;
+      }
+    }
+    if (achada) {
+      abertura = achada;
+    } else {
+      console.log(
+        `Não achei o ${navegador} neste computador. Abrindo no navegador padrão.`,
+      );
+    }
+  }
+  const processo = spawn(abertura.comando, abertura.argumentos, {
     stdio: "ignore",
     detached: true,
   });
@@ -199,7 +241,7 @@ function abrirNavegador(endereco: string, aoFalhar: () => void): void {
   processo.unref();
 }
 
-async function entrar(): Promise<void> {
+async function entrar(navegador: Navegador | null): Promise<void> {
   const maquinaLida = (await ler("maquina.json")) as {
     hostId?: unknown;
   } | null;
@@ -221,13 +263,20 @@ async function entrar(): Promise<void> {
   console.log(
     "Abrindo a página da OpenAI no navegador. Entre na sua conta e autorize o Tetteo.",
   );
-  abrirNavegador(enderecoDeAutorizacao(tentativa, dicas), () => {
-    // Sem a dica do ID token: endereço com ela não deve ir para a tela.
-    console.log("Não consegui abrir o navegador. Abra este endereço:");
-    console.log(
-      enderecoDeAutorizacao(tentativa, { hostId, loginHint: dicas.loginHint }),
-    );
-  });
+  await abrirNavegador(
+    enderecoDeAutorizacao(tentativa, dicas),
+    navegador,
+    () => {
+      // Sem a dica do ID token: endereço com ela não deve ir para a tela.
+      console.log("Não consegui abrir o navegador. Abra este endereço:");
+      console.log(
+        enderecoDeAutorizacao(tentativa, {
+          hostId,
+          loginHint: dicas.loginHint,
+        }),
+      );
+    },
+  );
 
   let parametros: URLSearchParams;
   try {
@@ -330,10 +379,13 @@ const pergunta = (texto: string): PedidoAoMotor => ({
 async function provar(modeloPedido: string | undefined): Promise<void> {
   let registro = await credencialCompleta();
 
+  // Só renova antes se o acesso não dá nem para a primeira pergunta. A OpenAI
+  // libera a renovação poucos minutos antes do vencimento: com margem maior
+  // aqui, a prova pediria cedo demais e nunca chegaria à renovação forçada.
   const vence = Date.parse(registro.saved_at) + registro.expires_in * 1000;
-  if (vence - Date.now() < 10 * 60_000) {
+  if (vence - Date.now() < 60_000) {
     registro = await renovarLocal(registro);
-    console.log("O acesso estava vencendo e foi renovado antes da prova.");
+    console.log("O acesso tinha vencido e foi renovado antes da prova.");
   }
 
   const modelos = await listarModelos(registro.access_token);
@@ -532,7 +584,7 @@ function opcao(nome: string): string | undefined {
 }
 
 const comandos: Record<string, () => Promise<void>> = {
-  entrar,
+  entrar: async () => entrar(navegadorPedido(opcao("navegador"))),
   provar: () => provar(opcao("modelo")),
   enviar: () => {
     const email = opcao("email");
@@ -547,7 +599,7 @@ const comandos: Record<string, () => Promise<void>> = {
 const executar = comando ? comandos[comando] : undefined;
 if (!executar) {
   console.log(
-    "Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao> [--modelo <slug>] [--email <login no Tetteo>]",
+    "Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao> [--navegador <chrome|edge>] [--modelo <slug>] [--email <login no Tetteo>]",
   );
   process.exitCode = 1;
 } else {
