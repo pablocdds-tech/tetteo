@@ -232,3 +232,52 @@ do ciclo (marco 2) parte daqui.
   token novos, e a pergunta seguinte foi respondida. O servidor continua
   esperando o horário informado antes de renovar; nos minutos entre a margem
   de 10 minutos e esse horário ele segue com o acesso ainda válido.
+
+## O que a prova do marco 2 mostrou
+
+Registrado na prova do marco 2, em 30/12/2026, com a conta do dono, pelo
+comando `perguntar`. Foram três perguntas: vendas e ticket médio do dia
+anterior, movimento do dia e pedidos com a conferência do último caixa. O
+plano do canal (marco 3) parte daqui.
+
+- **Ida e volta com ferramenta:** funcionou. O modelo pediu a consulta,
+  recebeu o resultado devolvido pelo Tetteo e escreveu a resposta. O formato
+  de devolução do marco 1 (`function_call_output` com o identificador da
+  chamada) foi aceito sem ajuste.
+- **Várias consultas:** na pergunta sobre pedidos e caixa o modelo pediu duas
+  consultas na mesma rodada (`pedidos_em_andamento` e `caixas_recentes`) e, na
+  rodada seguinte, `conferir_caixa` com o identificador que veio da anterior.
+  Foram 3 chamadas ao modelo.
+- **Tempo e consumo:** as três perguntas levaram 5,1 s, 7,2 s e 8,3 s. O
+  consumo informado foi de 3.083, 4.695 e 5.178 tokens de entrada e 132, 147 e
+  222 de saída. Cada consulta ao banco levou de 12 a 443 ms.
+- **Fidelidade:** os valores das três respostas foram conferidos contra o
+  banco, por consulta só de leitura, e bateram: total e quantidade de vendas,
+  ticket médio, movimento do dia até o horário lido da Saipos, pedidos em
+  andamento e a conferência do caixa. O modelo citou período, unidade e fonte
+  e avisou que o dia estava em andamento.
+- **Itens de saída:** a rota de prova não devolve os tipos dos itens. Não foi
+  observado se vieram itens `reasoning` nas rodadas com ferramenta.
+- **Modelos pelo servidor:** a lista da conta veio igual à do marco 1, agora
+  com o token guardado no servidor, e o modelo `gpt-6.2-sol` foi gravado.
+- **Renovação pelo servidor:** o registro mostrou
+  `[duke] sessão do ChatGPT: renovada` na primeira batida do relógio depois do
+  horário liberado pela OpenAI.
+
+O que a prova mostrou e fica para o plano do marco 3:
+
+- **Negrito.** O modelo usou `**negrito**` numa resposta. No WhatsApp isso
+  aparece com os asteriscos. As instruções precisam proibir marcação, ou a
+  saída precisa convertê-la.
+- **Unidade preenchida sem pedido.** Sem unidade padrão, o modelo informou a
+  unidade em todas as consultas, embora as instruções digam para só fazer
+  isso a pedido. O dono enxerga uma unidade só, então o resultado foi o
+  mesmo. Quando há uma unidade só, o sistema deve tratá-la como a padrão.
+- **Consulta repetida.** Na pergunta sobre o movimento do dia o modelo chamou
+  a mesma consulta duas vezes, com os mesmos argumentos, e gastou uma chamada
+  a mais ao modelo. As instruções devem dizer que repetir não muda o
+  resultado.
+- **Rotas atrás do login, vistas de dentro do contêiner.** Chamadas por
+  `127.0.0.1`, as rotas que não são exceção respondem 400 (o login recusa o
+  endereço), e não o redirecionamento 307 visto de fora. As três rotas
+  internas respondem 401 sem o segredo.

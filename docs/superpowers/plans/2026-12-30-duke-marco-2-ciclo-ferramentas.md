@@ -14,7 +14,7 @@
 
 As tarefas 1 a 10 foram **escritas e testadas no ramo `claude/duke-marco-2` em 30/12/2026, durante a escrita do plano**, para o plano não sair com código que não roda. Os blocos de código abaixo são cópia exata dos arquivos do ramo. Os testes foram escritos junto com o código; o passo de ver cada teste falhar antes não foi registrado.
 
-Falta a tarefa 11: verificação completa, publicação e a prova com o modelo real.
+A tarefa 11 foi feita no mesmo dia: verificação completa (1.154 testes de unidade e 548 com banco), publicação pelo pull request 30, modelo `gpt-6.2-sol` gravado no servidor e prova com três perguntas reais, com os valores conferidos contra o banco. O resultado está em `docs/duke.md`, seção "O que a prova do marco 2 mostrou".
 
 ## Os cinco planos da fase 1
 
@@ -6690,7 +6690,7 @@ A ordem é de propósito: tudo verificado no ramo, depois publicado, e só entã
 - Consumes: tudo.
 - Produces: o marco 2 em produção, o modelo do dono gravado no servidor e o registro de como o modelo real se comporta com as ferramentas, para o plano do marco 3.
 
-- [ ] **Step 1: Rodar tudo**
+- [x] **Step 1: Rodar tudo**
 
 ```bash
 npm run check
@@ -6700,7 +6700,7 @@ npm run build
 
 Expected: os três terminam sem erro. Em `npm run build`, as rotas `ƒ /api/duke/conexao/modelo` e `ƒ /api/duke/prova` aparecem na lista, e não há aviso novo do Turbopack além dos três antigos.
 
-- [ ] **Step 2: Varrer o que vai ser publicado**
+- [x] **Step 2: Varrer o que vai ser publicado**
 
 ```bash
 git diff origin/main...HEAD | grep -n -E "eyJ[A-Za-z0-9_-]{30,}|oaiapp_[A-Za-z0-9]{12,}|sk-[A-Za-z0-9]{20,}|call_[a-f0-9]{20,}|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}" | grep -v -E "127\.0\.0\.1|203\.0\.113\." || echo "nada encontrado"
@@ -6709,7 +6709,7 @@ git status --short
 
 Expected: `nada encontrado`, e nenhum `.env.local`, `credencial.json` ou `destino.json` na lista.
 
-- [ ] **Step 3: Atualizar o ramo e abrir o pull request**
+- [x] **Step 3: Atualizar o ramo e abrir o pull request**
 
 ```bash
 git fetch origin main
@@ -6744,7 +6744,7 @@ EOF
 
 Expected: o endereço do pull request. Se o `merge` trouxer conflito, resolva preservando as duas partes e repita as verificações antes do `push`.
 
-- [ ] **Step 4: Integrar e conferir a publicação**
+- [x] **Step 4: Integrar e conferir a publicação**
 
 ```bash
 gh pr merge --merge
@@ -6758,7 +6758,7 @@ Depois, no PowerShell, só para consultar, até a publicação do merge aparecer
 
 No servidor, pelo SSH já configurado, confira que as duas rotas novas respondem **401** sem o segredo e que `/api/duke/conexao/importar` continua respondendo 401.
 
-- [ ] **Step 5: Gravar o modelo escolhido pelo dono**
+- [x] **Step 5: Gravar o modelo escolhido pelo dono**
 
 ```bash
 npx tsx scripts/chatgpt-plano/duke.ts modelo --email <login do dono no Tetteo>
@@ -6767,7 +6767,7 @@ npx tsx scripts/chatgpt-plano/duke.ts modelo --email <login do dono no Tetteo> -
 
 Expected: a lista de modelos da conta e `Modelo do Duke no servidor: gpt-6.2-sol (gravado agora).` Se o `slug` não estiver mais na lista, mostre a lista ao dono e peça a escolha: **não escolha por ele.**
 
-- [ ] **Step 6: A prova com o modelo real**
+- [x] **Step 6: A prova com o modelo real**
 
 Três perguntas, na ordem. Mostre ao dono cada resposta inteira, com o modelo e as consultas usadas.
 
@@ -6781,9 +6781,11 @@ Expected, em cada uma: `Duke: …` com números; a linha `Modelo: gpt-6.2-sol | 
 
 Confira cada número da resposta contra a tela do Tetteo (Analytics › Vendas e PDV › Caixa). **Número diferente da tela é defeito: pare e investigue antes de seguir.**
 
+> **Na execução:** a conferência foi feita contra o banco, por consulta só de leitura, e não contra a tela: o conector antigo de vendas devolve dados fictícios e a tela exige o login do dono. Os valores das três respostas bateram.
+
 Se a primeira pergunta devolver "Tive um problema interno." ou a linha das consultas não aparecer, a API real trata a devolução do resultado de um jeito diferente do que `montarCorpo` espera. Olhe o log do contêiner por `[duke] o motor não respondeu (…)`, reproduza o formato real num teste novo de `motor.test.ts`, ajuste até o teste e a prova passarem, e publique a correção antes de continuar.
 
-- [ ] **Step 7: Registrar o que a prova mostrou**
+- [x] **Step 7: Registrar o que a prova mostrou**
 
 Em `docs/duke.md`, acrescente no fim a seção abaixo, trocando cada descrição pelo que o Step 6 mostrou. Nenhum token, nenhum e-mail e **nenhum número do negócio**.
 
@@ -6808,7 +6810,7 @@ git commit -m "docs(duke): o que a prova do marco 2 mostrou" -m "Co-Authored-By:
 
 Como o ramo já foi integrado, este commit vai num ramo novo a partir da `main` atualizada, com pull request próprio.
 
-- [ ] **Step 8: Diário, Notion e resumo ao dono**
+- [x] **Step 8: Diário, Notion e resumo ao dono**
 
 ```bash
 node "C:/Users/Lenovo/.agents/diario/diario.mjs" anotar claude 'Duke marco 2 em producao: ciclo do agente e cinco consultas (vendas do periodo, movimento de hoje, pedidos em andamento, caixas recentes, conferir caixa), modelo gravado no servidor e prova real pelo comando perguntar. Proximo e o marco 3 (WhatsApp)' 'docs/duke.md; docs/superpowers/plans/2026-12-30-duke-marco-2-ciclo-ferramentas.md'
