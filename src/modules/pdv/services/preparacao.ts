@@ -118,6 +118,9 @@ export async function obterPreparacaoPdv(
           a.nivel === "BLOQUEIO" && codigos.some((c) => a.codigo.startsWith(c)),
       ),
     );
+  const semReceita = produtos.filter((p) =>
+    p.pendencias.some((a) => a.codigo === "consumo_ausente"),
+  ).length;
   return {
     unidadeId: escopo.unidadeId,
     unidadeNome: ctx.unidadeAtiva!.nome,
@@ -142,11 +145,12 @@ export async function obterPreparacaoPdv(
       {
         id: "receitas",
         titulo: "Receitas e consumo",
-        descricao:
-          "Receitas, rendimentos, conversões e referências ativas conferidos para a base e os complementos vinculados.",
-        status: comPendencia(["receita_", "consumo_ausente"])
+        descricao: semReceita
+          ? `${semReceita} ${semReceita === 1 ? "produto está" : "produtos estão"} sem ficha técnica preenchida: vendem normalmente, mas não baixam o estoque nem entram no custo.`
+          : "Receitas, rendimentos, conversões e referências ativas conferidos para a base e os complementos vinculados.",
+        status: comPendencia(["receita_"])
           ? "PENDENTE"
-          : !produtos.length
+          : !produtos.length || semReceita
             ? "ATENCAO"
             : "OK",
         href: "/cardapio/fichas",

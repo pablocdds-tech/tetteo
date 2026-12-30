@@ -26,6 +26,8 @@ export type ProdutoPdv = {
   precoCentavos: number;
   codigo: string;
   grupos: GrupoComplemento[];
+  /** Sem ingrediente na ficha nem nas opções: vende, mas não baixa estoque. */
+  semReceita?: boolean;
 };
 export type ItemCarrinho = {
   produtoId: string;

@@ -1,0 +1,196 @@
+.arquivo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding: 20px;
+  border: 1px dashed var(--line-2);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.arquivo > div {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.arquivo strong {
+  overflow-wrap: anywhere;
+}
+.arquivo p {
+  margin-top: 4px;
+  max-width: 62ch;
+  font-size: 14px;
+  color: var(--ink-3);
+}
+/* A região de recados fica sempre na página; vazia, não ocupa o vão. */
+.recados:empty {
+  margin-top: -20px;
+}
+.aviso,
+.erro,
+.ok {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px 16px;
+  border-radius: 4px;
+  font-size: 14px;
+  line-height: 20px;
+}
+.aviso svg,
+.erro svg,
+.ok svg {
+  flex: none;
+  margin-top: 1px;
+}
+.aviso {
+  background: var(--warn-sub);
+  color: var(--ink);
+}
+.aviso svg {
+  color: var(--warn);
+}
+.erro {
+  background: var(--bad-sub);
+  color: var(--bad);
+}
+.ok {
+  background: var(--ok-sub);
+  color: var(--ink);
+}
+.ok svg {
+  color: var(--ok);
+}
+.categoria {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+}
+.categoria > legend {
+  float: left;
+  width: 100%;
+}
+.categoria > legend + * {
+  clear: both;
+}
+.categoria > legend,
+.categoria > h2 {
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.item + .item,
+.fora + .fora {
+  border-top: 1px solid var(--line);
+}
+.item > label {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto minmax(150px, auto);
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 20px;
+  font-size: 14px;
+  cursor: pointer;
+}
+.item input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--accent);
+}
+.nome {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.preco {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.mudancas,
+.opcoes {
+  padding: 0 20px 14px 52px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.mudancas li {
+  padding: 2px 0;
+}
+.opcoes summary {
+  min-height: 32px;
+  padding: 6px 0;
+  color: var(--ink-3);
+  cursor: pointer;
+}
+.opcoes h3 {
+  margin-top: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.opcoes p {
+  margin: 2px 0 6px;
+  color: var(--ink-3);
+}
+.opcoes ul {
+  columns: 260px;
+  column-gap: 32px;
+}
+.opcoes li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+  break-inside: avoid;
+  border-bottom: 1px solid var(--line);
+  font-variant-numeric: tabular-nums;
+}
+.fora {
+  padding: 12px 20px;
+  font-size: 14px;
+}
+.fora p {
+  margin-top: 2px;
+  color: var(--ink-3);
+}
+.rodape {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 20px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: var(--surface);
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .arquivo > button,
+  .rodape button {
+    min-height: 44px;
+  }
+  .arquivo > button {
+    width: 100%;
+  }
+  .item > label {
+    grid-template-columns: 20px minmax(0, 1fr) auto;
+    padding: 12px 16px;
+  }
+  .preco {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+  .mudancas,
+  .opcoes {
+    padding: 0 16px 12px 48px;
+  }
+  .opcoes summary {
+    min-height: 44px;
+    padding: 12px 0;
+  }
+}

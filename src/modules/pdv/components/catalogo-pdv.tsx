@@ -13,6 +13,7 @@ import styles from "./secoes-pdv.module.css";
 import { lerNumeroBr } from "@/lib/numero";
 
 import { salvarComplementosAcao } from "../acoes";
+import { precoMinimo } from "../schemas/preco-minimo";
 import type { GrupoComplemento, ProdutoPdv } from "../types";
 
 const moeda = (valor: number) =>
@@ -24,9 +25,11 @@ type GrupoEdicao = Omit<GrupoComplemento, "opcoes"> & {
 export function CatalogoPdv({
   produtos,
   podeConfigurar,
+  podeImportar = false,
 }: {
   produtos: ProdutoPdv[];
   podeConfigurar: boolean;
+  podeImportar?: boolean;
 }) {
   const proprio = useAmbienteProprio();
   const [busca, setBusca] = useState("");
@@ -36,6 +39,7 @@ export function CatalogoPdv({
   const categorias = [
     ...new Set(produtos.map((p) => p.categoria || "Sem categoria")),
   ].sort((a, b) => a.localeCompare(b, "pt-BR"));
+  const semReceita = produtos.filter((p) => p.semReceita).length;
   const termo = busca.trim().toLocaleLowerCase("pt-BR");
   const filtrados = produtos.filter(
     (p) =>
@@ -73,10 +77,25 @@ export function CatalogoPdv({
             onChange={(e) => setBusca(e.target.value)}
           />
         </label>
-        <Link className={styles.primario} href="/cardapio/fichas">
-          Gerenciar produtos no Tetteo
-        </Link>
+        <div className={styles.acoes}>
+          {podeImportar && (
+            <Link className={styles.botao} href="/pdv/catalogo/importar">
+              Importar do Cardápio Web
+            </Link>
+          )}
+          <Link className={styles.primario} href="/cardapio/fichas">
+            Gerenciar produtos no Tetteo
+          </Link>
+        </div>
       </div>
+      {semReceita > 0 && (
+        <p className={styles.semReceita}>
+          <Icone nome="alerta" tamanho={18} />
+          {semReceita === 1
+            ? "1 produto está sem ficha técnica: vende normalmente, mas não baixa o estoque nem entra no custo."
+            : `${semReceita} produtos estão sem ficha técnica: vendem normalmente, mas não baixam o estoque nem entram no custo.`}
+        </p>
+      )}
       <div className={styles.catalogo}>
         <aside className={styles.categorias} aria-label="Categorias">
           <h2>Categorias</h2>
@@ -135,7 +154,10 @@ export function CatalogoPdv({
                         <span>
                           <strong>{p.nome}</strong>
                           <span className={styles.preco}>
-                            {moeda(p.precoCentavos)}
+                            {p.grupos.some((g) => g.minimo > 0)
+                              ? "A partir de "
+                              : ""}
+                            {moeda(precoMinimo(p))}
                           </span>
                           <small>
                             {aba === "complementos"
@@ -144,6 +166,7 @@ export function CatalogoPdv({
                                 ? `${p.grupos.length} grupos de complementos`
                                 : "Produto simples"}
                             {p.codigo ? ` · Cód. ${p.codigo}` : ""}
+                            {p.semReceita ? " · Sem ficha técnica" : ""}
                           </small>
                         </span>
                       </button>

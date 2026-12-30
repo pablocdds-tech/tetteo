@@ -79,7 +79,13 @@ export async function catalogo(
         excluidoEm: null,
         precoVenda: { not: null },
       },
-      select: { id: true, nome: true, categoria: true, precoVenda: true },
+      select: {
+        id: true,
+        nome: true,
+        categoria: true,
+        precoVenda: true,
+        _count: { select: { itens: true } },
+      },
       orderBy: [{ categoria: "asc" }, { nome: "asc" }],
     }),
     tx.pdvProduto.findMany({ where: { organizacaoId } }),
@@ -87,13 +93,16 @@ export async function catalogo(
   const configs = new Map(configuracoes.map((c) => [c.fichaId, c]));
   return fichas.map((f) => {
     const config = configs.get(f.id);
+    const grupos = config ? gruposValidos(config.grupos) : [];
     return {
       id: f.id,
       nome: f.nome,
       categoria: f.categoria || "Sem categoria",
       precoCentavos: Number(f.precoVenda!.mul(100).toFixed(0)),
       codigo: config?.codigo ?? "",
-      grupos: config ? gruposValidos(config.grupos) : [],
+      grupos,
+      semReceita:
+        !f._count.itens && !grupos.some((g) => g.opcoes.some((o) => o.fichaId)),
     };
   });
 }
@@ -534,15 +543,12 @@ export async function finalizarVenda(ctx: ContextoSessao, entrada: unknown) {
                 item.quantidade / (g.calculo === "MEDIA" ? opcoes.length : 1),
             }));
         });
-        const bases = [
+        // Decisão do dono (30/12/2026): produto sem ficha técnica preenchida
+        // vende sem baixar estoque. O catálogo e a preparação avisam quais são.
+        return [
           { fichaId: item.produtoId, quantidade: item.quantidade },
           ...configuradas,
         ];
-        if (!calcularConsumo(bases, receitas, ingredientes).length)
-          throw new ErroPdv(
-            `Cadastre os ingredientes da ficha ${produto.nome} antes de vender.`,
-          );
-        return bases;
       });
       const consumo = calcularConsumo(entradas, receitas, ingredientes);
       const venda = await tx.pdvVenda.create({

@@ -166,14 +166,14 @@ export function diagnosticarProdutoPreparacao(
   if (!baseTemConsumo && !complementoTemConsumo && ficha.ativo)
     adicionar(
       "consumo_ausente",
-      "BLOQUEIO",
-      "Nenhuma receita base ou de complemento gera consumo de insumos. Cadastre os ingredientes antes de vender.",
+      "AVISO",
+      "Sem ficha técnica preenchida: a venda é concluída, mas não baixa o estoque nem entra no custo.",
     );
   else if (!baseTemConsumo && !consumoObrigatorio && ficha.ativo)
     adicionar(
       "consumo_condicional",
       "AVISO",
-      "O consumo depende dos complementos escolhidos. Combinações sem receita vinculada serão recusadas na venda.",
+      "O consumo depende dos complementos escolhidos. Combinações sem receita vinculada são vendidas sem baixar o estoque.",
       "CATALOGO",
     );
   if (

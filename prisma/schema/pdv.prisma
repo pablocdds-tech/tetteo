@@ -5,9 +5,14 @@ model PdvProduto {
   fichaId String
   codigo String?
   grupos Json @default("[]")
+  /// De onde o produto veio, quando foi importado ("cardapioweb:<item>").
+  /// É o que permite importar de novo sem criar produto repetido, mesmo depois
+  /// de alguém mudar o nome dele no Tetteo.
+  origem String?
   atualizadoEm DateTime @updatedAt
   @@unique([organizacaoId, fichaId])
   @@unique([organizacaoId, codigo])
+  @@unique([organizacaoId, origem])
   @@map("pdv_produto")
 }
 
