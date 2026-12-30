@@ -82,8 +82,41 @@ describe("atender o dono: do pedido de ferramenta à resposta", () => {
     assert.equal(resultado.total.vendas, 0);
   });
 
-  test("sem unidade padrão, as instruções dizem para perguntar a unidade", async () => {
+  test("sem unidade padrão e com uma unidade só, ela vira a padrão", async () => {
     const { conexao } = await dukePronto();
+    const { motor, pedidos } = motorDeRoteiro([
+      pede("pedidos_em_andamento", {}),
+      responde("Nenhum pedido em andamento."),
+    ]);
+
+    const atendimento = await atenderDono({
+      conexao,
+      entrada: pergunta("Tem pedido parado?"),
+      unidadePadraoId: null,
+      motor,
+      agora: AGORA,
+    });
+
+    assert.equal(atendimento.tipo, "atendido");
+    assert.match(
+      pedidos[0].instrucoes,
+      /A unidade padrão é Loja Exemplo Centro\./,
+    );
+    // A consulta do PDV roda sem o modelo precisar dizer a unidade.
+    const volta = pedidos[1].entrada.at(-1);
+    assert.ok(volta?.tipo === "resultado-de-ferramenta");
+    assert.equal(JSON.parse(volta.saida).unidade, "Loja Exemplo Centro");
+  });
+
+  test("sem unidade padrão e com mais de uma unidade, o Duke pergunta qual", async () => {
+    const { c, conexao } = await dukePronto();
+    await db.unidade.create({
+      data: {
+        organizacaoId: c.org.id,
+        nome: "Loja Exemplo Sul",
+        codigo: "SUL",
+      },
+    });
     const { motor, pedidos } = motorDeRoteiro([responde("De qual unidade?")]);
 
     const atendimento = await atenderDono({
@@ -98,7 +131,7 @@ describe("atender o dono: do pedido de ferramenta à resposta", () => {
     assert.match(pedidos[0].instrucoes, /Não há unidade padrão/);
     assert.match(
       pedidos[0].instrucoes,
-      /Unidades que ele enxerga: Loja Exemplo Centro\./,
+      /Unidades que ele enxerga: Loja Exemplo Centro, Loja Exemplo Sul\./,
     );
   });
 
