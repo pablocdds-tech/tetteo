@@ -1,0 +1,70 @@
+// ===========================================================================
+// APP: DUKE — o trainee do dono
+//
+// Marco 1: só a conexão com a assinatura do ChatGPT. As tabelas do canal, das
+// conversas e do pareamento chegam nos marcos seguintes.
+//
+// Como nos outros Apps, nenhum `@relation` para Organizacao ou Usuario: o
+// Kernel não conhece os Apps.
+// ===========================================================================
+
+enum SituacaoConexaoDuke {
+  ATIVA
+  PRECISA_ENTRAR
+  DESCONECTADA
+}
+
+/// O `ext_agent_host_id` do servidor. Uma linha, de id "servidor".
+///
+/// A OpenAI pede um identificador estável por máquina, criado antes do
+/// primeiro login. O do computador do dono fica no computador; este é o da
+/// VPS, e nunca é sobrescrito pela importação.
+model DukeHost {
+  id       String   @id
+  hostId   String
+  criadoEm DateTime @default(now())
+
+  @@map("duke_host")
+}
+
+/// A conexão com a assinatura do ChatGPT. Uma por organização, com um dono.
+///
+/// Os três tokens ficam CIFRADOS (AES-256-GCM), amarrados à organização, ao
+/// usuário e a esta linha: copiado para outra linha, o token não decifra.
+model DukeConexaoChatgpt {
+  /// Gerado pelo código antes de gravar: o id entra na cifra.
+  id            String @id
+  organizacaoId String @unique
+  usuarioId     String
+
+  emissor  String
+  sujeito  String
+  email    String?
+  /// O client_id EMITIDO pela OpenAI. Nunca "dynamic_agent_client".
+  clientId String
+  escopos  String[] @default([])
+
+  accessTokenCifrado  String
+  refreshTokenCifrado String
+  idTokenCifrado      String?
+
+  expiraEm         DateTime
+  /// `earliest_refresh_at` da última resposta do servidor de tokens.
+  renovarAPartirDe DateTime?
+  /// Última renovação feita PELO SERVIDOR. Vazio logo depois da importação.
+  renovadoEm       DateTime?
+
+  /// O `slug` escolhido pelo dono. Sem modelo, o Duke não responde.
+  modelo     String?
+  situacao   SituacaoConexaoDuke @default(ATIVA)
+  ultimoErro String?
+
+  /// Quando o dono viu o aviso "você está usando o seu plano do ChatGPT".
+  avisoVistoEm DateTime?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([usuarioId])
+  @@map("duke_conexao_chatgpt")
+}

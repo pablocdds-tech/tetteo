@@ -94,6 +94,11 @@ export default async function proxy(
  *                      rota nova sob `api/assistente-privado/` no futuro (uma
  *                      listagem, por exemplo) NÃO herda a exceção — precisa
  *                      da sua própria entrada aqui, ou fica atrás do login.
+ * `api/duke/conexao/importar` — a credencial do ChatGPT do dono chegando por
+ *                      `docker exec`, de dentro do contêiner. Máquina, com o
+ *                      segredo de importação da subida (`x-duke-importacao`).
+ *                      A exceção é ESTA rota exata: o resto de `api/duke/`
+ *                      continua atrás do login.
  * `api/cardapioweb/callback` — valida sessão, state e cookie na própria rota.
  * `api/cardapioweb/webhook` — valida token e vínculo da loja antes de gravar.
  *                      As exceções são exatas; outros caminhos exigem login.
@@ -104,6 +109,6 @@ export default async function proxy(
  */
 export const config = {
   matcher: [
-    "/((?!api/auth|api/severina|api/whatsapp|api/compras/tick|api/assistente-privado/registros|api/saipos/maquina(?:/|$)|api/cardapioweb/(?:callback|webhook)$|api/atendimento/webhook$|api/atendimento/(?:meta|evolution)/[0-9a-fA-F-]{36}$|fornecedor/|_next/static|_next/image|favicon.ico|login(?:/|$)|recuperar-senha(?:/|$)|redefinir-senha(?:/|$)|sobre$|privacidade$|termos$).*)",
+    "/((?!api/auth|api/severina|api/whatsapp|api/compras/tick|api/assistente-privado/registros|api/duke/conexao/importar$|api/saipos/maquina(?:/|$)|api/cardapioweb/(?:callback|webhook)$|api/atendimento/webhook$|api/atendimento/(?:meta|evolution)/[0-9a-fA-F-]{36}$|fornecedor/|_next/static|_next/image|favicon.ico|login(?:/|$)|recuperar-senha(?:/|$)|redefinir-senha(?:/|$)|sobre$|privacidade$|termos$).*)",
   ],
 };

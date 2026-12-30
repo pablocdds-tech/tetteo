@@ -61,4 +61,18 @@ export async function register() {
       }),
     );
   }
+  if (
+    process.env.NEXT_RUNTIME === "nodejs" &&
+    process.env.NEXT_PHASE !== "phase-production-build"
+  ) {
+    // O Duke: o segredo de importação desta subida e o relógio que mantém a
+    // sessão do ChatGPT viva. Nenhum dos dois faz inferência.
+    const [{ prepararSegredoDeImportacao }, { iniciarRelogioDoDuke }] =
+      await Promise.all([
+        import("./server/ia/chatgpt-plano/segredo-de-importacao"),
+        import("./server/ia/chatgpt-plano/relogio"),
+      ]);
+    await prepararSegredoDeImportacao();
+    iniciarRelogioDoDuke();
+  }
 }
