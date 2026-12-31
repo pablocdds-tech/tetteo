@@ -208,6 +208,7 @@ export function destinoNoCardapio(
 ): { interno?: string; passar?: true; status?: 404 } {
   const leitura = metodo === "GET" || metodo === "HEAD";
   if (leitura && caminho.startsWith("/_next/static/")) return { passar: true };
+  if (leitura && caminho === "/favicon.ico") return { interno: "/pedir/icone" };
   if (
     leitura
       ? LEITURA_DO_CARDAPIO.some((r) => r.test(caminho))

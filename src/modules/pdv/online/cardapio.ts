@@ -185,7 +185,7 @@ export function montarCardapio({
           nome: opcao.nome,
           detalhe: p.nome,
           descricao: opcao.descricao,
-          foto: opcao.foto ?? p.foto,
+          foto: opcao.foto,
           precoCentavos:
             p.precoCentavos - minimoDoGrupo(grupo) + opcao.precoCentavos,
         },

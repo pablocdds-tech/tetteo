@@ -125,6 +125,18 @@ describe("cardápio público", () => {
       "Calabresa, cebola fininha e mussarela",
     );
   });
+  test("sabor sem foto própria não aparece com a foto da pizza inteira", () => {
+    const vitrine = [
+      { chave: chaveProduto("g"), descricao: "", arquivoId: "pizza" },
+    ];
+    const opcaoId = grande.grupos[0].opcoes[0].id;
+    const [d] = montar({
+      vitrine,
+      destaques: [{ produtoId: "g", opcaoId }],
+    }).destaques;
+    assert.equal(d.opcaoId, opcaoId);
+    assert.equal(d.foto, null);
+  });
   test("item em falta aparece marcado e sai do cálculo de 'a partir de'", () => {
     const pizza = montar({ emFalta: [chaveOpcao("calabresa")] }).categorias[0]
       .produtos[0];

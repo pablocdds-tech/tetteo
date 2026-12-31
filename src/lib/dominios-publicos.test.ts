@@ -371,6 +371,10 @@ describe("endereço público do cardápio", () => {
     });
     assert.deepEqual(ir("/_next/static/chunks/a.js"), { passar: true });
   });
+  test("a aba do navegador mostra o símbolo da pizzaria, não o do sistema", () => {
+    assert.deepEqual(ir("/favicon.ico"), { interno: "/pedir/icone" });
+    assert.deepEqual(ir("/favicon.ico", "POST"), { status: 404 });
+  });
   test("todo o resto não existe nesse endereço", () => {
     for (const [caminho, metodo] of [
       ["/login"],

@@ -16,6 +16,7 @@ import {
 } from "../acoes-online";
 import { chaveOpcao, chaveProduto, nomeBonito } from "../online/cardapio";
 import { NOME_FORMA } from "../online/formas";
+import { avisoDaPausa, escolhaDePausa } from "../online/pausa";
 import type { RespostaOnline } from "../online/resposta";
 import type { ConfigOnline } from "../services/cardapio-online";
 import type { PedidoOnlineNaTela } from "../services/pedidos-online";
@@ -81,7 +82,7 @@ export function PedidosOnline({
   function executar<T>(
     nome: string,
     acao: () => Promise<RespostaOnline<T>>,
-    mensagem: string,
+    mensagem: string | ((valor: T) => string),
     depois?: () => void,
   ) {
     if (ocupado) return;
@@ -93,7 +94,9 @@ export function PedidosOnline({
         const resposta = await acao();
         if (resposta.erro !== undefined) setErro(resposta.erro);
         else {
-          setOk(mensagem);
+          setOk(
+            typeof mensagem === "string" ? mensagem : mensagem(resposta.valor),
+          );
           depois?.();
         }
         router.refresh();
@@ -102,8 +105,8 @@ export function PedidosOnline({
       }
     });
   }
-  const pausar = (minutos: number | "HOJE", mensagem: string) =>
-    executar("pausa", () => pausarCardapioAcao({ minutos }), mensagem);
+  const pausar = (minutos: number | "HOJE") =>
+    executar("pausa", () => pausarCardapioAcao({ minutos }), avisoDaPausa);
 
   return (
     <div className={comum.pagina}>
@@ -135,7 +138,7 @@ export function PedidosOnline({
                 <Botao
                   tamanho="pequeno"
                   carregando={ocupado && emCurso === "pausa"}
-                  onClick={() => pausar(0, "Pedidos liberados de novo.")}
+                  onClick={() => pausar(0)}
                 >
                   Voltar a receber
                 </Botao>
@@ -145,14 +148,10 @@ export function PedidosOnline({
                   <select
                     value=""
                     disabled={ocupado}
-                    onChange={(e) =>
-                      pausar(
-                        e.target.value === "HOJE"
-                          ? "HOJE"
-                          : Number(e.target.value),
-                        "Pedidos pausados. O cliente vê o cardápio, mas não consegue enviar.",
-                      )
-                    }
+                    onChange={(e) => {
+                      const minutos = escolhaDePausa(e.target.value);
+                      if (minutos) pausar(minutos);
+                    }}
                   >
                     <option value="" disabled>
                       Pausar pedidos
