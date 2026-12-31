@@ -49,6 +49,9 @@ não deixa tocar som antes disso. O botão **Ligar o som** aparece enquanto falt
 5. No PDV, cadastrar os bairros de cada taxa em **Áreas de entrega**, preencher
    **Cardápio online** e publicar.
 
+Os passos 1 a 4 foram feitos em 31/12/2026. No passo 5, loja, horários, vitrine,
+fotos e textos já estão preenchidos; faltam os bairros de cada taxa e publicar.
+
 Enquanto o cardápio não é publicado, o endereço mostra que ele ainda não está no
 ar. Para voltar atrás, use **Tirar do ar**; sem a variável, o endereço deixa de
 existir. Pedidos já aceitos são vendas comuns do PDV e não dependem dele.
