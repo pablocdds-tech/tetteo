@@ -7,7 +7,12 @@ import {
   milharBr,
   dataBr,
 } from "./avaliacoes";
-import { servicosExclusivos, listar } from "./lojas";
+import {
+  destinoDoPedido,
+  listar,
+  servicosExclusivos,
+  whatsappDaPagina,
+} from "./lojas";
 import {
   apresentarMetricas,
   calcularMetricas,
@@ -389,5 +394,37 @@ describe("sugestão e links", () => {
       "https://wa.me/5584999990000?text=Ol%C3%A1%2C%20tudo%20bem%3F",
     );
     assert.equal(linkWhatsapp("123"), "");
+  });
+});
+
+describe("destino do Pedir agora", () => {
+  const com = (url?: string) =>
+    ({ canais: { pedido: url ? { tipo: "outro", url } : undefined } }) as Loja;
+  it("uma loja: direto para o pedido", () => {
+    assert.equal(
+      destinoDoPedido([com("https://example.com/cardapio")]),
+      "https://example.com/cardapio",
+    );
+  });
+  it("várias lojas, ou sem link válido: para a lista de lojas", () => {
+    const l = com("https://example.com/");
+    for (const lojas of [[l, l], [com()], [com("javascript:alert(1)")], []])
+      assert.equal(destinoDoPedido(lojas), "#lojas");
+  });
+});
+
+describe("Falar no WhatsApp", () => {
+  const com = (numero?: string) =>
+    ({ canais: { whatsapp: numero ? { numero } : undefined } }) as Loja;
+  it("uma loja com número: abre a conversa", () => {
+    assert.equal(
+      whatsappDaPagina([com("(84) 99000-0000")]),
+      "https://wa.me/5584990000000",
+    );
+  });
+  it("sem número ou com várias lojas: sem botão no alto", () => {
+    const l = com("84990000000");
+    for (const lojas of [[com()], [l, l], []])
+      assert.equal(whatsappDaPagina(lojas), "");
   });
 });
