@@ -1,5 +1,17 @@
 # Design do Tetteo
 
+## Página de links — 31/12/2026
+
+A segunda página do cliente fora dos tokens daqui, pela mesma razão do cardápio online:
+é a cara da pizzaria. As cores vêm do conteúdo da unidade e ficam presas ao bloco `.pl`
+de `pagina-de-links.css`, que não alcança o resto do sistema. Coluna única de 430 px, porque
+quem chega vem do Instagram, no celular.
+
+A tela da equipe segue o Tetteo. A situação vem primeiro ("Fora do ar", "Rascunho não
+publicado", o que muda), depois os números da semana, e o conteúdo fica em partes fechadas
+que servem de índice. **Publicar** é o único botão principal; salvar é sempre secundário,
+porque salvar não muda o que o cliente vê.
+
 ## Cardápio online — 31/12/2026
 
 A página do cliente é a única do Tetteo que não segue os tokens daqui: é a cara da

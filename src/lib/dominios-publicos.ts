@@ -169,21 +169,29 @@ export function redirecionamentoAutenticacao(
  * Não herda nada dos outros dois: o que não está na lista abaixo não existe
  * ali, inclusive o login e as rotas de máquina.
  */
-export function configurarCardapio(
+export const configurarCardapio = (
+  url: string | undefined,
+  c: DominiosPublicos | null,
+  principal?: string,
+) => enderecoAberto("cardapio", "O cardápio", url, c, principal);
+
+function enderecoAberto(
+  prefixo: "cardapio" | "links",
+  nome: string,
   url: string | undefined,
   c: DominiosPublicos | null,
   principal?: string,
 ): string | null {
   if (!url?.trim()) return null;
-  const cardapio = origem(url);
-  if (!new URL(cardapio).host.startsWith("cardapio."))
-    throw new Error("O domínio do cardápio precisa começar com cardapio.");
+  const aberto = origem(url);
+  if (!new URL(aberto).host.startsWith(`${prefixo}.`))
+    throw new Error(`${nome} precisa de um domínio que comece com ${prefixo}.`);
   const outros = [c?.principal, c?.operacional, principal]
     .filter((v): v is string => !!v)
     .map((v) => new URL(v).host);
-  if (outros.includes(new URL(cardapio).host))
-    throw new Error("O cardápio precisa de um domínio só dele.");
-  return cardapio;
+  if (outros.includes(new URL(aberto).host))
+    throw new Error(`${nome} precisa de um domínio só dele.`);
+  return aberto;
 }
 export function ehCardapio(h: Pick<Headers, "get">, cardapio: string | null) {
   if (!cardapio) return false;
@@ -215,5 +223,37 @@ export function destinoNoCardapio(
       : metodo === "POST" && caminho === "/api/pedido"
   )
     return { interno: `/pedir${caminho === "/" ? "" : caminho}` };
+  return { status: 404 };
+}
+
+/**
+ * O ENDEREÇO DA PÁGINA DE LINKS — o da bio do Instagram, com a mesma regra do
+ * cardápio: o que não está nesta lista não existe ali.
+ */
+export const configurarLinks = (
+  url: string | undefined,
+  c: DominiosPublicos | null,
+  principal?: string,
+) => enderecoAberto("links", "A página de links", url, c, principal);
+export const ehLinks = ehCardapio;
+/** O mesmo critério do filtro em `src/proxy.ts`. */
+export const ehHostDeLinks = (h: Pick<Headers, "get">) =>
+  /^links\./i.test(h.get("host") ?? "");
+export function destinoNosLinks(
+  caminho: string,
+  metodo: string,
+): { interno?: string; passar?: true; status?: 404 } {
+  const leitura = metodo === "GET" || metodo === "HEAD";
+  if (leitura && caminho.startsWith("/_next/static/")) return { passar: true };
+  // `/links` é o caminho que já circulou por aí: continua valendo.
+  if (leitura && (caminho === "/" || caminho === "/links"))
+    return { interno: "/bio" };
+  if (
+    leitura
+      ? caminho === "/api/tempos" || /^\/foto\/[a-z0-9]{20,40}$/.test(caminho)
+      : metodo === "POST" &&
+        (caminho === "/api/sugestoes" || caminho === "/api/toques")
+  )
+    return { interno: `/bio${caminho}` };
   return { status: 404 };
 }

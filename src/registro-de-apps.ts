@@ -9,6 +9,7 @@ import { manifestoChecklists } from "@/modules/checklists/manifest";
 import { manifestoCompras } from "@/modules/compras/manifest";
 import { manifestoEstoque } from "@/modules/estoque/manifest";
 import { manifestoFinanceiro } from "@/modules/financeiro/manifest";
+import { manifestoLinks } from "@/modules/links/manifest";
 
 /**
  * O REGISTRO DE APPS — "Módulos da Rede".
@@ -35,6 +36,8 @@ export const APPS_REGISTRADOS: ManifestoDoApp[] = [
   manifestoAnalytics,
 
   manifestoCrm,
+
+  manifestoLinks,
 
   manifestoSeverina,
 
