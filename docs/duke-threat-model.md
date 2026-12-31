@@ -20,6 +20,8 @@ quando for construída.
 | O pareamento                      | Decide qual aparelho fala com o Duke e recebe as respostas                       |
 | O segredo do webhook              | Quem o tem entrega "mensagens" ao Duke como se fosse o Evolution                 |
 | As conversas gravadas             | Perguntas do dono e resultados das consultas; só ele pode vê-las                 |
+| A voz do dono                     | O áudio sai do servidor para o Google, para ser transcrito                       |
+| A cota do Gemini                  | É a mesma chave que a Severina usa; áudio demais atrasa os avisos dela           |
 
 ## Fronteiras de confiança
 
@@ -101,6 +103,22 @@ quando for construída.
 | O log guarda telefone, pergunta ou resposta                      | O log registra acontecimentos e códigos curtos                                                                                            | —                                                                              |
 | Outro diretor lê as conversas do Duke                            | Não existe tela nem rota que as mostre; as tabelas não têm ligação com o Kernel                                                           | Quem tem acesso ao banco lê                                                    |
 
+### O áudio (marco 4)
+
+| Abuso                                                          | Defesa                                                                                                                                 | Resíduo                                                                          |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Um desconhecido manda áudio para o número do Duke              | Mesma trava do texto: só o aparelho pareado é lido. O áudio de outro número não é baixado nem enviado ao Google                        | —                                                                                |
+| A mensagem traz endereço ou chave de mídia forjados            | O Duke nunca segue endereço, caminho ou chave vindos do remetente: pede o arquivo ao Evolution pelo identificador da mensagem guardada | —                                                                                |
+| Arquivo que diz ser áudio e é outra coisa                      | O tipo vem dos bytes e precisa bater com o declarado; só Ogg/Opus, MP3, M4A e WAV passam                                               | —                                                                                |
+| Áudio enorme ou sem fim trava o trabalhador                    | 5 minutos pela duração declarada, 16 MB contados na leitura do download, 12 MB no ouvido, 30 s por chamada e 60 s de escuta por lote   | A duração é declarada por quem envia; quem limita de verdade é o tamanho         |
+| Áudio encaminhado traz uma ordem ("cancele o pedido")          | O WhatsApp marca o encaminhado; ele entra como dado, não recomeça o assunto, e as ferramentas só leem                                  | Áudio gravado por outra pessoa e enviado sem encaminhar parece a fala do dono    |
+| Transcrição errada vira consulta errada                        | A resposta começa com "Ouvi: …"; o modelo é instruído a confirmar o que parecer estranho antes de consultar                            | Um número trocado e plausível só é percebido pelo dono, na linha "Ouvi:"         |
+| O áudio fica guardado no Google                                | `store: false` na chamada; a chave vai no cabeçalho, nunca no endereço                                                                 | Na faixa gratuita o Google pode usar o conteúdo e pessoas podem revisá-lo        |
+| O áudio fica guardado no Tetteo                                | Só a transcrição é gravada; os bytes vivem na memória do trabalhador durante a escuta                                                  | O Evolution guarda a mídia dele, como guarda a de qualquer conversa              |
+| O erro do Google ou do Evolution vaza chave ou conteúdo no log | Nenhum texto de erro é registrado: só um código curto do motivo                                                                        | —                                                                                |
+| O Duke passa a usar uma API paga sem o dono saber              | O ouvido usa só as chaves que já estão no ambiente e não tem reserva: sem cota, avisa e para                                           | Se a chave do ambiente for de conta com cobrança, cada minuto de áudio é cobrado |
+| Áudios demais esgotam a cota que a Severina usa                | O teto de 30 respostas por hora vale para o áudio; cada chave leva uma tentativa por áudio                                             | Até 30 transcrições por hora saem da mesma cota                                  |
+
 ## O terceiro caminho até o motor
 
 O desenho previa dois caminhos até o motor do plano: a mensagem do aparelho
@@ -122,7 +140,8 @@ o ambiente, de onde saem os tokens.
 - Não há tela nem botão de desconectar: a revogação é feita nas configurações
   do ChatGPT. O número, o pareamento, a pausa e a unidade são cuidados pelo
   comando `canal`.
-- O Duke não lê foto nem áudio: chegam no marco 4.
+- O Duke não lê foto: chega na outra parte do marco 4.
+- O Duke não responde em áudio e não lê vídeo nem documento.
 - A pergunta de prova pelo comando `perguntar` não entra no teto de 30 por
   hora nem deixa conversa no banco.
 - A assinatura só pode trabalhar para o dono. Os marcos seguintes precisam

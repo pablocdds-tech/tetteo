@@ -13,7 +13,10 @@ import {
  * https://github.com/EvolutionAPI/evolution-api/blob/2.3.7/src/api/integrations/channel/whatsapp/whatsapp.baileys.service.ts
  */
 export async function readEvolutionMessageMedia(
-  config: Extract<LiveChannelConfig, { provider: "EVOLUTION" }>,
+  config: Pick<
+    Extract<LiveChannelConfig, { provider: "EVOLUTION" }>,
+    "settings" | "secrets"
+  >,
   query: ChannelMessageMediaQuery,
 ) {
   if (

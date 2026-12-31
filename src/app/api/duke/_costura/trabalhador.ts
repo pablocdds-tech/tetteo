@@ -5,6 +5,11 @@ import {
   pedeNovoAssunto,
   TETO_POR_HORA,
 } from "@/modules/duke/schemas/assunto";
+import {
+  ehAudio,
+  MARCA_DO_AUDIO,
+  MARCA_DO_AUDIO_ENCAMINHADO,
+} from "@/modules/duke/schemas/entrada";
 import { canalPorId, marcarAviso } from "@/modules/duke/services/canal";
 import {
   conversaParaResponder,
@@ -17,6 +22,7 @@ import {
   concluirLote,
   devolverLote,
   falharLote,
+  guardarTranscricao,
   recuperarVencidos,
   reservarLote,
   type EventoNaFila,
@@ -34,16 +40,18 @@ import {
 import type { ResultadoDoCiclo } from "@/server/agente/ciclo";
 import type { ItemDeEntrada, Motor } from "@/server/agente/tipos";
 import { conexaoDaOrganizacao } from "@/server/ia/chatgpt-plano/conexao";
+import type { Ouvido } from "@/server/ia/ouvido/tipos";
 
 import { atenderDono } from "./atender";
-import type { ProvedorDoCanal } from "./provedor";
+import type { MidiaDoCanal, ProvedorDoCanal } from "./provedor";
 
 /**
  * O TRABALHADOR DO DUKE — roda dentro do processo do Tetteo, uma rodada por
  * segundo. Em cada rodada:
  *
  *   1. recupera o que ficou pelo caminho numa queda do processo;
- *   2. responde UM lote de mensagens (todas as que esperam num canal);
+ *   2. responde UM lote de mensagens (todas as que esperam num canal),
+ *      ouvindo antes os áudios que vieram nele;
  *   3. entrega os envios pendentes ao aparelho pareado;
  *   4. confere no Evolution os envios de resultado incerto.
  *
@@ -54,6 +62,12 @@ import type { ProvedorDoCanal } from "./provedor";
 
 export type DependenciasDoTrabalhador = {
   provedor: ProvedorDoCanal;
+  /** Baixa o áudio de uma mensagem. Sem isto, o Duke não ouve. */
+  midia?: MidiaDoCanal;
+  /** Transcreve o áudio. Sem isto, o Duke não ouve. */
+  ouvido?: Ouvido;
+  /** Só nos testes: o relógio que mede quanto a escuta já levou. */
+  cronometro?: () => number;
   /** Só nos testes: o motor de mentira. */
   motor?: Motor;
   agora?: () => Date;
@@ -66,6 +80,89 @@ const UMA_HORA_MS = 60 * 60_000;
 
 const tetoPadrao = (canalId: string) =>
   permitirTentativa("duke-teto", canalId, TETO_POR_HORA, UMA_HORA_MS);
+
+/** Quanto a escuta de um lote pode levar, somando todos os áudios dele. */
+export const TEMPO_DA_ESCUTA_MS = 60_000;
+
+/** Quanto da transcrição volta para o dono na linha "Ouvi:". */
+const LIMITE_DO_ECO = 400;
+
+const encurtar = (texto: string) =>
+  texto.length > LIMITE_DO_ECO
+    ? `${texto.slice(0, LIMITE_DO_ECO).trimEnd()}…`
+    : texto;
+
+type Escuta =
+  | { tipo: "ok"; textos: Map<string, string> }
+  | { tipo: "falha"; motivo: string; aviso: string };
+
+/**
+ * A ESCUTA — cada áudio do lote vira texto antes de o modelo ser chamado.
+ *
+ * O arquivo é baixado do Evolution, conferido e entregue ao ouvido; só a
+ * transcrição é guardada, no próprio evento, para uma nova tentativa do lote
+ * não ouvir de novo. Um áudio que não dá para ouvir encerra o lote com um
+ * aviso fixo: o Duke não responde a uma parte da conversa fingindo que ouviu
+ * o resto.
+ */
+async function ouvirAudios(
+  eventos: EventoNaFila[],
+  canal: { instancia: string },
+  deps: DependenciasDoTrabalhador,
+): Promise<Escuta> {
+  const textos = new Map<string, string>();
+  const cronometro = deps.cronometro ?? (() => Date.now());
+  const inicio = cronometro();
+  const falha = (motivo: string, aviso: string): Escuta => ({
+    tipo: "falha",
+    motivo,
+    aviso,
+  });
+
+  for (const evento of eventos) {
+    if (!ehAudio(evento.tipo)) continue;
+    // Já ouvido numa tentativa anterior deste lote.
+    if (evento.texto) {
+      textos.set(evento.id, evento.texto);
+      continue;
+    }
+    if (!deps.midia || !deps.ouvido) {
+      return falha("sem-ouvido", AVISOS.audioFalhou);
+    }
+    if (cronometro() - inicio > TEMPO_DA_ESCUTA_MS) {
+      return falha("tempo", AVISOS.audioFalhou);
+    }
+
+    const baixado = await deps.midia(canal, { idMensagem: evento.idExterno });
+    if (baixado.tipo === "falha") {
+      return falha(
+        `download-${baixado.motivo}`,
+        baixado.motivo === "indisponivel"
+          ? AVISOS.audioFalhou
+          : AVISOS.audioNaoAceito,
+      );
+    }
+    const ouvido = await deps.ouvido.transcrever({
+      bytes: baixado.bytes,
+      tipo: baixado.arquivo,
+    });
+    if (ouvido.tipo === "falha") {
+      return falha(
+        ouvido.motivo,
+        ouvido.motivo === "audio-invalido" || ouvido.motivo === "grande-demais"
+          ? AVISOS.audioNaoAceito
+          : AVISOS.audioFalhou,
+      );
+    }
+    // Sem nenhuma letra ou número, não houve fala que sirva de pergunta.
+    if (ouvido.tipo === "vazio" || !/[\p{L}\p{N}]/u.test(ouvido.texto)) {
+      return falha("vazio", AVISOS.audioVazio);
+    }
+    await guardarTranscricao(evento.id, ouvido.texto);
+    textos.set(evento.id, ouvido.texto);
+  }
+  return { tipo: "ok", textos };
+}
 
 /** O registro legível do que o ciclo fez: cada consulta e a resposta. */
 function registroDoCiclo(
@@ -153,10 +250,41 @@ async function responderAoLote(
     return ignorar("teto");
   }
 
-  const pergunta = juntarMensagens(lote.eventos.map((e) => e.texto ?? ""));
+  // Os áudios do lote viram texto antes de qualquer outra coisa.
+  const escuta = await ouvirAudios(lote.eventos, canal, deps);
+  const textoDe = (e: EventoNaFila) =>
+    (
+      (escuta.tipo === "ok" ? escuta.textos.get(e.id) : undefined) ??
+      e.texto ??
+      ""
+    ).trim();
+  const audios = lote.eventos.filter((e) => ehAudio(e.tipo));
+  const marcaDe = (e: EventoNaFila) =>
+    e.tipo === "AUDIO_ENCAMINHADO"
+      ? MARCA_DO_AUDIO_ENCAMINHADO
+      : MARCA_DO_AUDIO;
+
+  // O que o dono disse, como vai ao modelo e ao registro: cada áudio leva a
+  // marca que diz que aquilo é uma transcrição.
+  const pergunta = juntarMensagens(
+    lote.eventos.map((e) =>
+      ehAudio(e.tipo) ? `${marcaDe(e)} ${textoDe(e)}` : textoDe(e),
+    ),
+  );
+  // O dono lê o que foi ouvido antes da resposta: é como ele percebe um
+  // número ou uma data entendidos errado.
+  const eco = audios
+    .filter((e) => textoDe(e))
+    .map(
+      (e) =>
+        `${e.tipo === "AUDIO_ENCAMINHADO" ? "Ouvi (encaminhado)" : "Ouvi"}: “${encurtar(textoDe(e))}”`,
+    )
+    .join("\n");
+  const comEco = (texto: string) => (eco ? `${eco}\n\n${texto}` : texto);
+
   const entradaDoDono: RegistroDeMensagem = {
     direcao: "ENTRADA",
-    tipo: "TEXTO",
+    tipo: audios.length > 0 ? "AUDIO" : "TEXTO",
     texto: pergunta,
   };
   const responderFixo = async (conversaId: string, texto: string) => {
@@ -170,19 +298,28 @@ async function responderAoLote(
       canalId: canal.id,
       conversaId,
       origem,
-      texto,
+      texto: comEco(texto),
       agora,
     });
     await concluirLote(lote.eventos, { situacao: "RESPONDIDO", agora });
   };
 
-  // "novo assunto" recomeça a conversa e não chama o modelo.
-  const recomecar = pedeNovoAssunto(pergunta);
+  // "novo assunto" recomeça a conversa e não chama o modelo. Vale escrito ou
+  // falado pelo dono; a fala de outra pessoa, encaminhada, não recomeça nada.
+  const recomecar =
+    escuta.tipo === "ok" &&
+    !audios.some((e) => e.tipo === "AUDIO_ENCAMINHADO") &&
+    pedeNovoAssunto(juntarMensagens(lote.eventos.map(textoDe)));
   const { conversa } = await conversaParaResponder({
     canalId: canal.id,
     agora,
     recomecar,
   });
+  if (escuta.tipo === "falha") {
+    // Só o motivo, em código: nem telefone, nem conteúdo.
+    console.warn(`[duke] áudio não ouvido (${escuta.motivo})`);
+    return responderFixo(conversa.id, escuta.aviso);
+  }
   if (recomecar) return responderFixo(conversa.id, AVISOS.novoAssunto);
 
   const doDono: ItemDeEntrada = {
@@ -246,7 +383,7 @@ async function responderAoLote(
     canalId: canal.id,
     conversaId: conversa.id,
     origem,
-    texto,
+    texto: comEco(texto),
     agora: fim,
   });
   await concluirLote(lote.eventos, { situacao: "RESPONDIDO", agora: fim });
@@ -378,7 +515,9 @@ const global = globalThis as unknown as {
  * A marca abaixo só evita dois relógios no MESMO processo; entre réplicas,
  * quem manda são as reservas do banco.
  */
-export function iniciarTrabalhadorDoDuke(provedor: ProvedorDoCanal): void {
+export function iniciarTrabalhadorDoDuke(
+  pecas: Pick<DependenciasDoTrabalhador, "provedor" | "midia" | "ouvido">,
+): void {
   if (
     process.env.DUKE_TRABALHADOR_ENABLED === "false" ||
     process.env.NODE_ENV === "test" ||
@@ -391,7 +530,7 @@ export function iniciarTrabalhadorDoDuke(provedor: ProvedorDoCanal): void {
     if (emCurso) return;
     emCurso = true;
     try {
-      await rodadaDoDuke({ provedor });
+      await rodadaDoDuke(pecas);
     } catch {
       console.error(
         "[duke] a rodada do trabalhador falhou; a fila foi preservada",

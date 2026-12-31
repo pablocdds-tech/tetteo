@@ -15,6 +15,9 @@ export const IDADE_MAXIMA_MS = 15 * 60_000;
 /** Texto acima disto não vai ao modelo. */
 export const LIMITE_DO_TEXTO = 6_000;
 
+/** Áudio mais comprido que isto não é ouvido (§7.5 do desenho). */
+export const LIMITE_DO_AUDIO_SEGUNDOS = 5 * 60;
+
 /** O que o conector entrega de uma mensagem recebida (`messages.upsert`). */
 export type MensagemRecebida = {
   instancia: string;
@@ -26,9 +29,38 @@ export type MensagemRecebida = {
   texto?: string;
   recebidaEm?: Date | null;
   midia?: { idMensagem: string };
+  audio?: { idMensagem: string; segundos: number | null; encaminhado: boolean };
 };
 
-export type ConteudoDaMensagem = "TEXTO" | "NAO_SUPORTADO" | "GRANDE_DEMAIS";
+/**
+ * O que a mensagem traz. O áudio encaminhado é marcado à parte: a fala pode
+ * ser de outra pessoa, e por isso entra na conversa como dado, não como pedido.
+ */
+export type ConteudoDaMensagem =
+  | "TEXTO"
+  | "AUDIO"
+  | "AUDIO_ENCAMINHADO"
+  | "AUDIO_LONGO"
+  | "NAO_SUPORTADO"
+  | "GRANDE_DEMAIS";
+
+/**
+ * Como o áudio aparece na conversa, depois de transcrito. As instruções do
+ * Duke explicam ao modelo o que cada marca quer dizer.
+ */
+export const MARCA_DO_AUDIO = "[áudio]";
+export const MARCA_DO_AUDIO_ENCAMINHADO = "[áudio encaminhado]";
+
+/** Os áudios que seguem para a fila, para serem ouvidos pelo trabalhador. */
+export const ehAudio = (tipo: string): boolean =>
+  tipo === "AUDIO" || tipo === "AUDIO_ENCAMINHADO";
+
+function conteudoDoAudio(
+  audio: NonNullable<MensagemRecebida["audio"]>,
+): ConteudoDaMensagem {
+  if ((audio.segundos ?? 0) > LIMITE_DO_AUDIO_SEGUNDOS) return "AUDIO_LONGO";
+  return audio.encaminhado ? "AUDIO_ENCAMINHADO" : "AUDIO";
+}
 
 export type Triagem =
   | {
@@ -61,10 +93,11 @@ export function triar(mensagem: MensagemRecebida, instancia: string): Triagem {
   if (!telefone) return { tipo: "descartar", motivo: "sem-telefone" };
 
   const texto = mensagem.texto?.trim() ?? "";
-  // Foto e áudio chegam no marco 4. Até lá, o que não é só texto não é lido —
+  // O áudio é ouvido depois, pelo trabalhador. A foto ainda não é lida —
   // inclusive a foto com legenda.
-  const conteudo: ConteudoDaMensagem =
-    mensagem.midia || !texto
+  const conteudo: ConteudoDaMensagem = mensagem.audio
+    ? conteudoDoAudio(mensagem.audio)
+    : mensagem.midia || !texto
       ? "NAO_SUPORTADO"
       : texto.length > LIMITE_DO_TEXTO
         ? "GRANDE_DEMAIS"
