@@ -117,13 +117,11 @@ test.describe("trabalhe conosco", () => {
     await page
       .getByLabel(/experiência mais importante/)
       .fill("Dois anos em forno a lenha.");
-    await page
-      .getByLabel(/Currículo em PDF ou Word/)
-      .setInputFiles({
-        name: "../../meu curriculo.pdf",
-        mimeType: "application/pdf",
-        buffer: PDF,
-      });
+    await page.getByLabel(/Currículo em PDF ou Word/).setInputFiles({
+      name: "../../meu curriculo.pdf",
+      mimeType: "application/pdf",
+      buffer: PDF,
+    });
     await page.getByText("Autorizo o uso dos meus dados").click();
     await page.getByRole("button", { name: "Enviar candidatura" }).click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -181,13 +179,11 @@ test.describe("trabalhe conosco", () => {
     const antes = ler().length;
     await abrir(page);
     await preencher(page, "Arquivo Falso Teste");
-    await page
-      .getByLabel(/Currículo em PDF ou Word/)
-      .setInputFiles({
-        name: "curriculo.pdf",
-        mimeType: "application/pdf",
-        buffer: Buffer.from("<script>alert(1)</script>"),
-      });
+    await page.getByLabel(/Currículo em PDF ou Word/).setInputFiles({
+      name: "curriculo.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.from("<script>alert(1)</script>"),
+    });
     await page.getByText("Autorizo o uso dos meus dados").click();
     await page.getByRole("button", { name: "Enviar candidatura" }).click();
     await expect(page.locator(".aviso-erro")).toHaveText(
@@ -204,13 +200,11 @@ test.describe("trabalhe conosco", () => {
   }) => {
     await abrir(page);
     await preencher(page, "Arquivo Grande Teste");
-    await page
-      .getByLabel(/Currículo em PDF ou Word/)
-      .setInputFiles({
-        name: "grande.pdf",
-        mimeType: "application/pdf",
-        buffer: Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024 + 10)]),
-      });
+    await page.getByLabel(/Currículo em PDF ou Word/).setInputFiles({
+      name: "grande.pdf",
+      mimeType: "application/pdf",
+      buffer: Buffer.concat([PDF, Buffer.alloc(5 * 1024 * 1024 + 10)]),
+    });
     await page.getByText("Autorizo o uso dos meus dados").click();
     await page.getByRole("button", { name: "Enviar candidatura" }).click();
     await expect(page.locator(".aviso-erro")).toHaveText(
