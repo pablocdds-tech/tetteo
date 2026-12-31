@@ -22,6 +22,9 @@ import type { ConfiguracaoDoSite, Loja } from "../../pagina/types";
 import { Apoio } from "./apoio";
 import { Avaliacoes } from "./avaliacoes";
 import { Cabecalho } from "./cabecalho";
+import { BotoesLivres } from "./botoes-livres";
+import { Vitrine } from "./vitrine";
+import { destaquesDeHoje } from "../../pagina/vitrine";
 import { CaminhoDaEntrega } from "./caminho-da-entrega";
 import { CartaoDaLoja } from "./cartao-da-loja";
 import { Chamada, Heroi } from "./heroi";
@@ -186,6 +189,7 @@ export function PaginaDeLinks({
         <Heroi
           cfg={cfg}
           destino={destino}
+          aberta={lojas.some((l) => estados[l.id].aberto)}
           whatsapp={whatsappDaPagina(lojas)}
           aoConversar={() => registrar("whatsapp_click")}
           aoClicar={() => registrar(direto ? "order_click" : "banner_click")}
@@ -193,6 +197,11 @@ export function PaginaDeLinks({
         {entrega && entregandoAgora(lojas, estados, agora) && (
           <CaminhoDaEntrega entrega={entrega} />
         )}
+        <Vitrine
+          titulo={cfg.vitrine?.titulo ?? ""}
+          itens={destaquesDeHoje(cfg, agora)}
+          aoClicar={() => registrar("highlight_click")}
+        />
         <h2
           className="secao-titulo lojas-titulo"
           id="lojas"
@@ -227,6 +236,10 @@ export function PaginaDeLinks({
             <div className="vazio">Nenhuma loja disponível no momento.</div>
           )}
         </section>
+        <BotoesLivres
+          botoes={cfg.botoes ?? []}
+          aoClicar={() => registrar("link_click")}
+        />
         <Apoio
           cfg={cfg}
           aoClicar={(q) =>

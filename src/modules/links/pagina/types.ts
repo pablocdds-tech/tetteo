@@ -95,6 +95,42 @@ export type Avaliacao = {
   atualizadoEm?: string;
 };
 
+/** Um item da vitrine: um prato, combo ou promoção com foto. */
+export type Destaque = {
+  id: string;
+  foto: string;
+  titulo: string;
+  descricao?: string;
+  /** Em centavos. */
+  preco?: number;
+  /** O preço cheio, riscado. Só vale se for maior que o preço. */
+  precoAntes?: number;
+  /** Ausente = o link de pedido da primeira loja. */
+  link?: string;
+  /** Dias da semana em que aparece (0 = domingo). Vazio = todos. */
+  dias: number[];
+  /** Último dia em que aparece, AAAA-MM-DD. */
+  ate?: string;
+  oculto?: boolean;
+};
+
+export const ICONES_DE_BOTAO = [
+  "link",
+  "cardapio",
+  "whatsapp",
+  "mapa",
+  "telefone",
+  "instagram",
+] as const;
+/** Um botão livre. Com uma opção, abre direto; com várias, mostra a lista. */
+export type BotaoLivre = {
+  id: string;
+  titulo: string;
+  sub?: string;
+  icone: (typeof ICONES_DE_BOTAO)[number];
+  opcoes: { nome: string; link: string }[];
+};
+
 export type PostInstagram = { imagem: string; link: string; legenda?: string };
 
 export type GatilhoMascote = "inicio" | "secao" | "loja_aberta";
@@ -147,6 +183,9 @@ export type ConfiguracaoDoSite = {
   lojas: Loja[];
   avaliacoes: Avaliacao[];
   instagram: PostInstagram[];
+  /** Conteúdo guardado antes destas partes existirem não as tem. */
+  vitrine?: { titulo: string; itens: Destaque[] };
+  botoes?: BotaoLivre[];
   mascote: { nome: string; mensagens: MensagemMascote[] };
   metricas: {
     fonte: "nenhuma" | "demonstracao" | "previsao" | "pedidos";

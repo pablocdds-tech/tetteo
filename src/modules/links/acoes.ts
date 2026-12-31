@@ -82,7 +82,7 @@ export async function enviarImagemAcao(formulario: FormData) {
     const imagem = formulario.get("imagem");
     if (!(imagem instanceof File) || !imagem.size)
       throw new ErroLinks("Escolha uma imagem.");
-    await enviarImagem(ctx, new Uint8Array(await imagem.arrayBuffer()));
+    return enviarImagem(ctx, new Uint8Array(await imagem.arrayBuffer()));
   });
 }
 

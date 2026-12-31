@@ -429,6 +429,130 @@
     margin-top: 2px;
   }
 
+  /* vitrine de destaques */
+  .vitrine {
+    margin-top: 28px;
+  }
+  .fileira {
+    display: flex;
+    gap: 14px;
+    /* sangra até a borda da tela: a foto cortada mostra que há mais */
+    margin: 12px calc(var(--margem-lateral) * -1) 0;
+    padding: 0 var(--margem-lateral) 6px;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--margem-lateral);
+    scrollbar-width: none;
+    list-style: none;
+  }
+  .fileira li {
+    flex: 0 0 min(58%, 230px);
+    scroll-snap-align: start;
+  }
+  .fileira.sozinho li {
+    flex-basis: 100%;
+  }
+  .prato {
+    display: flex;
+    flex-direction: column;
+    color: var(--cor-texto);
+    text-decoration: none;
+  }
+  .prato img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: cover;
+    border-radius: 22px;
+    background: var(--vidro-08);
+  }
+  .fileira.sozinho .prato img {
+    aspect-ratio: 16 / 10;
+  }
+  .prato-nome {
+    margin-top: 10px;
+    font-size: 16px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+  .prato-sobre {
+    margin-top: 3px;
+    font-size: 13px;
+    line-height: 1.35;
+    color: var(--cor-texto-suave);
+  }
+  .prato-preco {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    margin-top: 4px;
+  }
+  .prato-preco b {
+    font-family: var(--fonte-titulo), sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    color: var(--cor-destaque);
+  }
+  .prato-preco small {
+    font-size: 14px;
+  }
+  .prato-preco s {
+    font-size: 13px;
+    color: var(--cor-texto-suave);
+  }
+  .so-leitor {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  /* botões livres */
+  .botao-lista {
+    border-radius: var(--raio-apoio);
+    background: var(--cor-apoio);
+    border: 1px solid var(--vidro-08);
+  }
+  .botao-lista summary {
+    background: none;
+    border: 0;
+    cursor: pointer;
+    list-style: none;
+  }
+  .botao-lista summary::-webkit-details-marker {
+    display: none;
+  }
+  .botao-lista .seta {
+    width: 20px;
+    height: 20px;
+    flex-shrink: 0;
+  }
+  .botao-lista[open] .seta {
+    transform: rotate(180deg);
+  }
+  .botao-lista ul {
+    list-style: none;
+    padding: 0 16px 8px 50px;
+  }
+  .botao-lista li a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--cor-texto);
+    border-top: 1px solid var(--vidro-08);
+    text-decoration: none;
+  }
+  .heroi-estado {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 700;
+  }
+
   /* lojas */
   .secao-titulo {
     font-family: var(--fonte-titulo), sans-serif;

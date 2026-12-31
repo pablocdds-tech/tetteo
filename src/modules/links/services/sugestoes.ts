@@ -48,5 +48,7 @@ export async function resumoDeVisitas(ctx: ContextoSessao, agora = new Date()) {
     pedidos: de("order_click"),
     whatsapp: de("whatsapp_click"),
     mapa: de("maps_click"),
+    vitrine: de("highlight_click"),
+    botoes: de("link_click"),
   };
 }

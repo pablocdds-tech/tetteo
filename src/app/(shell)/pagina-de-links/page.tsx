@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { obterContexto, pode } from "@/core/sessao/contexto";
@@ -12,6 +13,7 @@ import {
   Selecao,
   Texto,
 } from "@/modules/links/components/painel/campos";
+import { CampoDeFoto } from "@/modules/links/components/painel/campo-de-foto";
 import { Formulario } from "@/modules/links/components/painel/formulario";
 import { AcaoRapida } from "@/modules/links/components/painel/acao-rapida";
 import { Imagens } from "@/modules/links/components/painel/imagens";
@@ -28,6 +30,9 @@ import {
   listarImagens,
   listarVersoes,
 } from "@/modules/links/services/conteudo";
+import { DIAS_DA_SEMANA } from "@/modules/links/pagina/conteudo";
+import type { BotaoLivre, Destaque } from "@/modules/links/pagina/types";
+import { escreverOpcoes, escreverPreco } from "@/modules/links/pagina/vitrine";
 import { listarNumeros } from "@/modules/links/services/avisos";
 import { medirTempos } from "@/modules/links/services/publico";
 import { resumoDeVisitas } from "@/modules/links/services/sugestoes";
@@ -78,13 +83,15 @@ export default async function PaginaDeLinksNoTetteo() {
       />
       <Cartao como="section" className="p-4">
         <h2 className="text-[15px] font-semibold">Últimos 7 dias</h2>
-        <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-4">
+        <dl className="mt-3 grid grid-cols-2 gap-4 sm:grid-cols-3">
           {(
             [
               ["Visitas", visitas.visitas],
               ["Toques em pedir", visitas.pedidos],
               ["Toques no WhatsApp", visitas.whatsapp],
               ["Toques no mapa", visitas.mapa],
+              ["Toques na vitrine", visitas.vitrine],
+              ["Toques nos botões", visitas.botoes],
             ] as const
           ).map(([rotulo, total]) => (
             <div key={rotulo} className="flex flex-col-reverse">
@@ -207,6 +214,156 @@ export default async function PaginaDeLinksNoTetteo() {
               valor={cfg.textos.tituloInstagram}
               max={60}
             />
+          </Formulario>
+        </Secao>
+
+        <Secao
+          titulo={`Vitrine de destaques (${cfg.vitrine?.itens.length ?? 0})`}
+          id="vitrine"
+        >
+          <p className="text-ink-3 text-sm">
+            Pratos, combos e promoções com foto. Sem link próprio, o toque leva
+            ao cardápio.
+          </p>
+          <Formulario secao="vitrine" ficha={ficha}>
+            <Fragment key={ficha}>
+              <Texto
+                nome="titulo"
+                rotulo="Título da vitrine"
+                valor={cfg.vitrine?.titulo ?? "Destaques de hoje"}
+                max={60}
+              />
+              {[...(cfg.vitrine?.itens ?? []), ...Array(NOVAS).fill(null)].map(
+                (d: Destaque | null, i) => (
+                  <Linha key={i} prefixo="itens" i={i} nova={!d}>
+                    <input
+                      type="hidden"
+                      name={`itens.${i}.id`}
+                      value={d?.id ?? ""}
+                    />
+                    <CampoDeFoto
+                      nome={`itens.${i}.foto`}
+                      rotulo="Foto"
+                      valor={d?.foto}
+                    />
+                    <Texto
+                      nome={`itens.${i}.titulo`}
+                      rotulo="Nome"
+                      valor={d?.titulo}
+                      max={60}
+                    />
+                    <Texto
+                      nome={`itens.${i}.descricao`}
+                      rotulo="Descrição"
+                      valor={d?.descricao}
+                      max={120}
+                    />
+                    <Texto
+                      nome={`itens.${i}.preco`}
+                      rotulo="Preço"
+                      valor={d?.preco ? escreverPreco(d.preco) : ""}
+                      exemplo="39,90"
+                    />
+                    <Texto
+                      nome={`itens.${i}.precoAntes`}
+                      rotulo="Preço cheio, riscado"
+                      valor={d?.precoAntes ? escreverPreco(d.precoAntes) : ""}
+                      dica="Só em promoção. Precisa ser o preço que você cobrava de verdade."
+                    />
+                    <Texto
+                      nome={`itens.${i}.link`}
+                      rotulo="Link do item"
+                      valor={d?.link}
+                      exemplo="https://"
+                    />
+                    <Texto
+                      nome={`itens.${i}.ate`}
+                      rotulo="Mostrar até"
+                      valor={d?.ate}
+                      tipo="date"
+                    />
+                    <fieldset className="sm:col-span-2">
+                      <legend className="text-ink-2 text-sm font-semibold">
+                        Dias em que aparece
+                      </legend>
+                      <div className="flex flex-wrap gap-x-4">
+                        {DIAS_DA_SEMANA.map((dia, n) => (
+                          <Caixa
+                            key={dia}
+                            nome={`itens.${i}.dia${n}`}
+                            rotulo={dia}
+                            marcada={d?.dias.includes(n)}
+                          />
+                        ))}
+                      </div>
+                      <span className="text-ink-3 text-sm">
+                        Nenhum marcado: aparece todos os dias.
+                      </span>
+                    </fieldset>
+                    {d && (
+                      <Caixa
+                        nome={`itens.${i}.oculto`}
+                        rotulo="Esconder por enquanto"
+                        marcada={d.oculto}
+                      />
+                    )}
+                  </Linha>
+                ),
+              )}
+            </Fragment>
+          </Formulario>
+        </Secao>
+
+        <Secao titulo={`Botões (${cfg.botoes?.length ?? 0})`} id="botoes">
+          <p className="text-ink-3 text-sm">
+            Quantos quiser: cardápio, iFood, WhatsApp de cada unidade, mapa. Com
+            mais de uma opção, o toque mostra a lista.
+          </p>
+          <Formulario secao="botoes" ficha={ficha}>
+            <Fragment key={ficha}>
+              {[...(cfg.botoes ?? []), ...Array(NOVAS).fill(null)].map(
+                (b: BotaoLivre | null, i) => (
+                  <Linha key={i} prefixo="botoes" i={i} nova={!b}>
+                    <input
+                      type="hidden"
+                      name={`botoes.${i}.id`}
+                      value={b?.id ?? ""}
+                    />
+                    <Texto
+                      nome={`botoes.${i}.titulo`}
+                      rotulo="Texto do botão"
+                      valor={b?.titulo}
+                      max={60}
+                    />
+                    <Texto
+                      nome={`botoes.${i}.sub`}
+                      rotulo="Subtítulo"
+                      valor={b?.sub}
+                      max={80}
+                    />
+                    <Selecao
+                      nome={`botoes.${i}.icone`}
+                      rotulo="Desenho"
+                      valor={b?.icone ?? "link"}
+                      opcoes={[
+                        ["link", "Link"],
+                        ["cardapio", "Cardápio"],
+                        ["whatsapp", "WhatsApp"],
+                        ["mapa", "Mapa"],
+                        ["telefone", "Telefone"],
+                        ["instagram", "Instagram"],
+                      ]}
+                    />
+                    <Area
+                      nome={`botoes.${i}.opcoes`}
+                      rotulo="Para onde vai"
+                      valor={escreverOpcoes(b?.opcoes)}
+                      dica="Uma opção por linha: Nome | https://... Um telefone com DDD vira WhatsApp."
+                    />
+                  </Linha>
+                ),
+              )}
+            </Fragment>
           </Formulario>
         </Secao>
 

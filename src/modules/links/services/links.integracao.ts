@@ -226,6 +226,8 @@ test("sugestões e toques vão para a unidade que está no ar", async () => {
     pedidos: 1,
     whatsapp: 0,
     mapa: 0,
+    vitrine: 0,
+    botoes: 0,
   });
 });
 

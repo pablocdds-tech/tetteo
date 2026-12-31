@@ -17,20 +17,24 @@ import {
   type TipoDeAviso,
 } from "./avisos";
 import { minutos } from "./horarios";
-import type {
-  Avaliacao,
-  ConfiguracaoDoSite,
-  DataEspecial,
-  HorarioDia,
-  Intervalo,
-  Loja,
-  MensagemMascote,
-  Mesa,
-  PostInstagram,
-  RegrasDeReserva,
-  Servico,
+import {
+  ICONES_DE_BOTAO,
+  type Avaliacao,
+  type BotaoLivre,
+  type ConfiguracaoDoSite,
+  type DataEspecial,
+  type Destaque,
+  type HorarioDia,
+  type Intervalo,
+  type Loja,
+  type MensagemMascote,
+  type Mesa,
+  type PostInstagram,
+  type RegrasDeReserva,
+  type Servico,
 } from "./types";
 import { urlSegura } from "./url";
+import { lerOpcoes, lerPreco } from "./vitrine";
 
 export type Campos = Record<string, string>;
 export type Resultado =
@@ -356,6 +360,46 @@ export function aplicarSecao(
         legenda: opcional(l, "legenda"),
       }));
       break;
+    case "vitrine": {
+      const usados: string[] = [];
+      cfg.vitrine = {
+        titulo: t(c, "titulo"),
+        itens: linhas(c, "itens").map((l): Destaque => {
+          const id = t(l, "id") || idLivre(`d-${t(l, "titulo")}`, usados);
+          usados.push(id);
+          const preco = (k: string) =>
+            t(l, k) ? lerPreco(t(l, k)) : undefined;
+          return {
+            id,
+            foto: t(l, "foto"),
+            titulo: t(l, "titulo"),
+            descricao: opcional(l, "descricao"),
+            preco: preco("preco"),
+            precoAntes: preco("precoAntes"),
+            link: opcional(l, "link"),
+            dias: [0, 1, 2, 3, 4, 5, 6].filter((d) => marcado(l, `dia${d}`)),
+            ate: opcional(l, "ate"),
+            oculto: marcado(l, "oculto") || undefined,
+          };
+        }),
+      };
+      break;
+    }
+    case "botoes": {
+      const usados: string[] = [];
+      cfg.botoes = linhas(c, "botoes", ["icone"]).map((l): BotaoLivre => {
+        const id = t(l, "id") || idLivre(`b-${t(l, "titulo")}`, usados);
+        usados.push(id);
+        return {
+          id,
+          titulo: t(l, "titulo"),
+          sub: opcional(l, "sub"),
+          icone: ICONES_DE_BOTAO.find((i) => i === l.icone) ?? "link",
+          opcoes: lerOpcoes(l.opcoes ?? "", t(l, "titulo")),
+        };
+      });
+      break;
+    }
     case "mascote": {
       const usados: string[] = [];
       cfg.mascote = {
@@ -705,6 +749,43 @@ export function validarConfiguracao(cfg: ConfiguracaoDoSite): string[] {
     texto(p.legenda, 300, `${em}: legenda`);
   });
 
+  if (cfg.vitrine) {
+    const { titulo, itens } = cfg.vitrine;
+    if (itens.length && !titulo) e.push("Vitrine: falta o título.");
+    texto(titulo, 60, "Título da vitrine");
+    if (itens.length > 12) e.push("No máximo 12 itens na vitrine.");
+    itens.forEach((d, i) => {
+      const em = `Destaque ${d.titulo || i + 1}`;
+      if (!d.titulo) e.push(`${em}: falta o nome.`);
+      if (!d.foto) e.push(`${em}: falta a foto.`);
+      url(d.foto, `${em}: foto`);
+      url(d.link, `${em}: link`);
+      texto(d.titulo, 60, `${em}: nome`);
+      texto(d.descricao, 120, `${em}: descrição`);
+      for (const p of [d.preco, d.precoAntes])
+        if (p !== undefined && !(Number.isInteger(p) && p > 0 && p < 1e7))
+          e.push(`${em}: escreva o preço como 39,90.`);
+      if (d.precoAntes && !(d.preco && d.precoAntes > d.preco))
+        e.push(`${em}: o preço cheio precisa ser maior que o preço.`);
+      if (d.ate && !dataOk(d.ate)) e.push(`${em}: data inválida.`);
+    });
+  }
+  const botoes = cfg.botoes ?? [];
+  if (botoes.length > 20) e.push("No máximo 20 botões.");
+  botoes.forEach((b, i) => {
+    const em = `Botão ${b.titulo || i + 1}`;
+    if (!b.titulo) e.push(`${em}: falta o texto.`);
+    texto(b.titulo, 60, `${em}: texto`);
+    texto(b.sub, 80, `${em}: subtítulo`);
+    if (!b.opcoes.length) e.push(`${em}: falta o link.`);
+    if (b.opcoes.length > 10) e.push(`${em}: no máximo 10 opções.`);
+    for (const o of b.opcoes) {
+      if (!o.nome) e.push(`${em}: uma das opções está sem nome.`);
+      texto(o.nome, 60, `${em}: opção`);
+      url(o.link || "vazio", `${em}: ${o.nome || "opção"}`);
+    }
+  });
+
   if (!cfg.mascote.nome) e.push("Mascote: o nome é obrigatório.");
   texto(cfg.mascote.nome, 30, "Nome do mascote");
   if (cfg.mascote.mensagens.length > 40)
@@ -844,6 +925,8 @@ export function resumoDasMudancas(
   mudou("Links de apoio", [noAr.apoio, rascunho.apoio]);
   mudou("Dias fechados", [noAr.diasFechados, rascunho.diasFechados]);
   mudou("Avaliações", [noAr.avaliacoes, rascunho.avaliacoes]);
+  mudou("Vitrine", [noAr.vitrine, rascunho.vitrine]);
+  mudou("Botões", [noAr.botoes, rascunho.botoes]);
   mudou("Instagram", [noAr.instagram, rascunho.instagram]);
   mudou("Mascote", [noAr.mascote, rascunho.mascote]);
   mudou("Vagas", [noAr.vagas, rascunho.vagas]);
