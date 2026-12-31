@@ -7,6 +7,10 @@
 - Onde o site vai morar (endereço e hospedagem) e se fica neste repositório ou em um próprio.
 - Autorização para integrar ao Tetteo e para qualquer publicação.
 
+## Publicação
+
+- A imagem Docker foi construída e provada localmente, mas a aplicação ainda não foi criada no Dokploy: falta o endereço (domínio) e o acesso ao Dokploy, ou alguém seguir o passo a passo do README.
+
 ## Não implementado
 
 - **Avisos por WhatsApp sem prova real**: o envio foi testado contra uma Evolution de mentira. Falta ligar a uma instância de verdade (endereço, instância e chave no servidor) e mandar uma mensagem real. O número de atendimento a clientes precisa estar conectado na Evolution.

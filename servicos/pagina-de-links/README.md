@@ -77,3 +77,31 @@ Com `WHATSAPP_EVOLUTION_URL`, `WHATSAPP_EVOLUTION_INSTANCIA` e `WHATSAPP_EVOLUTI
 Na véspera, as reservas confirmadas do dia seguinte recebem um lembrete (padrão: a partir das 10h, nunca depois das 21h). Quem cuida disso é um agendador dentro do próprio servidor, que verifica de 5 em 5 minutos; `LEMBRETES_AUTOMATICOS=0` o desliga. No painel de reservas há um botão para enviar os lembretes de amanhã na hora.
 
 Os textos e o liga/desliga de cada aviso ficam no painel, em Conteúdo → Avisos por WhatsApp. O resultado de cada envio fica em `DATA_DIR/avisos.jsonl`, sem telefone e sem o texto.
+
+## Publicar (Dokploy)
+
+A página de links é uma aplicação própria no Dokploy, separada do Tetteo. A imagem do Tetteo não a inclui (o `.dockerignore` da raiz deixa `servicos/` de fora).
+
+1. **Aplicação** no projeto `tetteo`:
+   - GitHub `tetteo`, branch `main`;
+   - build por Dockerfile, com contexto `servicos/pagina-de-links`;
+   - watch path `servicos/pagina-de-links/**`;
+   - porta 8080.
+2. **Volume persistente** montado em `/dados`. Sem ele, reservas, candidaturas, conteúdo publicado e imagens se perdem a cada publicação.
+3. **Domínio** com HTTPS (Let's Encrypt) e o registro `A` apontando para o IP da VPS.
+4. **Variáveis**, na aba Environment:
+
+| Variável                       | Para quê                                                             | Segredo? |
+| ------------------------------ | -------------------------------------------------------------------- | -------- |
+| `PAINEL_USUARIOS`              | Usuários do painel (gerados com `tools/gerar-usuario-do-painel.mjs`) | **Sim**  |
+| `PAINEL_SEGREDO`               | Assina a sessão do painel; 32 caracteres ou mais                     | **Sim**  |
+| `WHATSAPP_EVOLUTION_URL`       | Endereço da Evolution                                                | Não      |
+| `WHATSAPP_EVOLUTION_INSTANCIA` | Instância (número) que envia os avisos                               | Não      |
+| `WHATSAPP_EVOLUTION_CHAVE`     | Chave da Evolution                                                   | **Sim**  |
+| `SITE_CONFIG`                  | Só se quiser outro arquivo de partida                                | Não      |
+
+Sem as variáveis do painel, o site sobe com o conteúdo de demonstração e o painel desligado. Sem as da Evolution, os avisos ficam desligados.
+
+A verificação de saúde é `GET /api/saude`. Faça cópia de segurança do volume `/dados`: é onde estão os dados pessoais de clientes e candidatos.
+
+Nos testes de ponta a ponta, o `next start` avisa que não combina com a saída `standalone`; é só um aviso, e a imagem usa `node server.js`.
