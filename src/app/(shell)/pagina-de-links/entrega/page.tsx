@@ -19,7 +19,7 @@ import { consultarConteudo } from "@/modules/links/services/conteudo";
 import { consultarEntrega } from "@/modules/links/services/entrega";
 import { medirTempos } from "@/modules/links/services/publico";
 
-const FAIXAS: Nivel[] = ["rapida", "normal", "demorada"];
+const FAIXAS: Nivel[] = ["muitoRapida", "rapida", "longa"];
 
 export default async function TempoDeEntrega() {
   const ctx = await obterContexto();
@@ -59,12 +59,12 @@ export default async function TempoDeEntrega() {
       )}
       <EscolhaDaEntrega
         faixas={entrega.faixas}
-        atual={escolha?.nivel ?? "normal"}
+        atual={escolha?.nivel ?? "rapida"}
       />
       <p className="text-ink-3 text-sm">
         {escolha
-          ? `${ROTULO_NIVEL[escolha.nivel]} desde ${quando(escolha.em)}, por ${escolha.por}. Amanhã volta ao normal sozinho.`
-          : "Ninguém mudou hoje: vale o tempo normal."}
+          ? `${ROTULO_NIVEL[escolha.nivel]} desde ${quando(escolha.em)}, por ${escolha.por}. Amanhã volta para Rápida sozinho.`
+          : "Ninguém mudou hoje: vale Rápida."}
         {medida.casaMin &&
           ` Pelos pedidos ${medida.janela === "dia" ? "de hoje" : "da última hora"}, da compra até a baixa está levando uns ${medida.casaMin} minutos.`}
       </p>

@@ -6,30 +6,30 @@ import type { Loja } from "./types";
  * O TEMPO DE ENTREGA DE AGORA, dito por uma pessoa.
  *
  * Quem está na loja escolhe como a entrega está; a página mostra na hora. O que
- * foi escolhido vale só naquele dia de trabalho: esquecido, volta ao normal.
+ * foi escolhido vale só naquele dia de trabalho: esquecido, volta para "Rápida".
  */
-export const NIVEIS = ["demorada", "normal", "rapida"] as const;
+export const NIVEIS = ["longa", "rapida", "muitoRapida"] as const;
 export type Nivel = (typeof NIVEIS)[number];
 export type Faixa = { de: number; ate: number };
 export type Entrega = {
   mostrar: boolean;
   faixas: Record<Nivel, Faixa>;
-  /** A última escolha. Sem ela, ou se for de outro dia, vale "normal". */
+  /** A última escolha. Sem ela, ou se for de outro dia, vale "rapida". */
   agora?: { nivel: Nivel | "pausada"; em: string; por: string };
 };
 export const ROTULO_NIVEL: Record<Nivel | "pausada", string> = {
+  muitoRapida: "Muito rápida",
   rapida: "Rápida",
-  normal: "Normal",
-  demorada: "Demorada",
+  longa: "Prazo mais longo",
   pausada: "Entrega pausada",
 };
 /** Só um ponto de partida para a equipe ajustar: começa sem aparecer. */
 export const ENTREGA_INICIAL: Entrega = {
   mostrar: false,
   faixas: {
-    rapida: { de: 20, ate: 30 },
-    normal: { de: 35, ate: 50 },
-    demorada: { de: 60, ate: 80 },
+    muitoRapida: { de: 20, ate: 30 },
+    rapida: { de: 35, ate: 50 },
+    longa: { de: 60, ate: 80 },
   },
 };
 
@@ -50,6 +50,8 @@ export type EntregaPublica = {
   faixas: Record<Nivel, Faixa>;
   /** Quando alguém da loja confirmou, hoje. */
   em: string | null;
+  /** Fuso da loja, para escrever a hora como ela é lá. */
+  fuso: string;
 };
 export function entregaPublica(
   e: Entrega | null,
@@ -58,16 +60,28 @@ export function entregaPublica(
 ): EntregaPublica | null {
   if (!e?.mostrar) return null;
   const c = escolhaDeHoje(e, fuso, agora);
-  return { nivel: c?.nivel ?? "normal", faixas: e.faixas, em: c?.em ?? null };
+  return {
+    nivel: c?.nivel ?? "rapida",
+    faixas: e.faixas,
+    em: c?.em ?? null,
+    fuso,
+  };
 }
 
-/** Só aparece enquanto se entrega: quem tem horário de delivery segue o dele. */
+/**
+ * Só aparece enquanto se entrega. Quem tem horário de delivery, na semana ou na
+ * data especial de hoje, segue o dele; quem não tem, segue o da loja.
+ */
 export const entregandoAgora = (
   lojas: Loja[],
   estados: Record<string, EstadoDaLoja>,
+  agora: Date,
 ) =>
   lojas.some((l) => {
-    const temHorario = l.horarios.some((h) => h.delivery?.length);
+    const hoje = diaDeTrabalho(agora, l.fusoHorario);
+    const especial = l.datasEspeciais?.find((d) => d.data === hoje);
+    const temHorario =
+      especial?.delivery?.length || l.horarios.some((h) => h.delivery?.length);
     return temHorario
       ? estados[l.id].servicosAbertos.includes("delivery")
       : estados[l.id].aberto;
@@ -92,7 +106,7 @@ export function validarFaixas(f: Record<Nivel, Faixa>): string | null {
     if (de >= ate)
       return `${ROTULO_NIVEL[n]}: o segundo tempo precisa ser maior que o primeiro.`;
   }
-  if (!(f.rapida.ate <= f.normal.ate && f.normal.ate <= f.demorada.ate))
-    return "Os tempos precisam aumentar: rápida, normal e demorada.";
+  if (!(f.muitoRapida.ate <= f.rapida.ate && f.rapida.ate <= f.longa.ate))
+    return "Os tempos precisam aumentar: Muito rápida, Rápida e Prazo mais longo.";
   return null;
 }

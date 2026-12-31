@@ -294,12 +294,12 @@
     --tom: var(--cor-destaque);
     padding: 24px 0 0;
   }
-  .entrega[data-nivel="rapida"] {
+  .entrega[data-nivel="muitoRapida"] {
     --ritmo: 1.05s;
     --onde: 90%;
     --tom: var(--cor-aberto);
   }
-  .entrega[data-nivel="demorada"] {
+  .entrega[data-nivel="longa"] {
     --ritmo: 3s;
     --onde: 10%;
     --tom: #ff8f6b;
@@ -368,16 +368,16 @@
     background: var(--cor-texto-suave);
     translate: -50% -50%;
   }
-  .rota [data-parada="demorada"],
-  .rota-nomes [data-parada="demorada"] {
+  .rota [data-parada="longa"],
+  .rota-nomes [data-parada="longa"] {
     left: 10%;
-  }
-  .rota [data-parada="normal"],
-  .rota-nomes [data-parada="normal"] {
-    left: 50%;
   }
   .rota [data-parada="rapida"],
   .rota-nomes [data-parada="rapida"] {
+    left: 50%;
+  }
+  .rota [data-parada="muitoRapida"],
+  .rota-nomes [data-parada="muitoRapida"] {
     left: 90%;
   }
   .rota-pedido {
@@ -413,6 +413,7 @@
   }
   .rota-nomes span {
     position: absolute;
+    white-space: nowrap;
     translate: -50% 0;
   }
   .rota-nomes .atual {

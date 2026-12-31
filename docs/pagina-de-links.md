@@ -46,12 +46,12 @@ devolve nome, telefone, endereço, item nem valor.
 
 ## Tempo de entrega, à mão
 
-Em **Página de links → Tempo de entrega**, a equipe toca em rápida, normal,
-demorada ou pausada, e a página do cliente muda sozinha na leitura seguinte
+Em **Página de links → Tempo de entrega**, a equipe toca em Muito rápida,
+Rápida, Prazo mais longo ou Entrega pausada, e a página do cliente muda sozinha na leitura seguinte
 (20 s). Não passa por rascunho nem publicação, e pede a permissão
 `links.entrega`.
 
-- A escolha vale só no dia de trabalho, que vira às 5h. Esquecida, volta ao normal.
+- A escolha vale só no dia de trabalho, que vira às 5h. Esquecida, volta para Rápida.
 - Some com a loja fechada ou fora do horário de delivery.
 - O cliente recebe o tempo e a hora da confirmação, nunca quem mudou.
 - Fica em `links_pagina.entrega`. Uma ligação futura com o Cardápio Web deve

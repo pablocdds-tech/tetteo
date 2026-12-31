@@ -11,9 +11,9 @@ import {
 } from "../../pagina/entrega";
 
 const OPCOES: { nivel: Nivel | "pausada"; ponto: string }[] = [
-  { nivel: "rapida", ponto: "bg-ok" },
-  { nivel: "normal", ponto: "bg-warn" },
-  { nivel: "demorada", ponto: "bg-bad" },
+  { nivel: "muitoRapida", ponto: "bg-ok" },
+  { nivel: "rapida", ponto: "bg-warn" },
+  { nivel: "longa", ponto: "bg-bad" },
   { nivel: "pausada", ponto: "bg-ink-3" },
 ];
 

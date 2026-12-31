@@ -190,7 +190,7 @@ export function PaginaDeLinks({
           aoConversar={() => registrar("whatsapp_click")}
           aoClicar={() => registrar(direto ? "order_click" : "banner_click")}
         />
-        {entrega && entregandoAgora(lojas, estados) && (
+        {entrega && entregandoAgora(lojas, estados, agora) && (
           <CaminhoDaEntrega entrega={entrega} />
         )}
         <h2

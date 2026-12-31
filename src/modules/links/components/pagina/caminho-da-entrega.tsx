@@ -6,14 +6,14 @@ import {
 } from "../../pagina/entrega";
 
 const FRASE: Record<Nivel, string> = {
+  muitoRapida: "A entrega está muito rápida",
   rapida: "A entrega está rápida",
-  normal: "A entrega está no tempo normal",
-  demorada: "A entrega está demorando mais que o normal",
+  longa: "A entrega está com prazo mais longo",
 };
 const PARADA: Record<Nivel, string> = {
-  demorada: "Demorada",
-  normal: "Normal",
+  longa: "Prazo mais longo",
   rapida: "Rápida",
+  muitoRapida: "Muito rápida",
 };
 
 /**
@@ -22,7 +22,7 @@ const PARADA: Record<Nivel, string> = {
  * O desenho repete o que o texto diz, por isso fica fora do leitor de tela.
  */
 export function CaminhoDaEntrega({ entrega }: { entrega: EntregaPublica }) {
-  const { nivel, faixas, em } = entrega;
+  const { nivel, faixas, em, fuso } = entrega;
   if (nivel === "pausada")
     return (
       <section className="entrega pausada" aria-label="Entrega">
@@ -72,7 +72,7 @@ export function CaminhoDaEntrega({ entrega }: { entrega: EntregaPublica }) {
           Confirmado pela loja às{" "}
           {new Date(em)
             .toLocaleTimeString("pt-BR", {
-              timeZone: "America/Fortaleza",
+              timeZone: fuso,
               hour: "2-digit",
               minute: "2-digit",
             })

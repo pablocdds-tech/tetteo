@@ -68,9 +68,9 @@ export async function configurarEntregaAcao(formulario: FormData) {
     await configurarEntrega(ctx, {
       mostrar: texto(formulario, "mostrar") === "sim",
       faixas: {
+        muitoRapida: faixa("muitoRapida"),
         rapida: faixa("rapida"),
-        normal: faixa("normal"),
-        demorada: faixa("demorada"),
+        longa: faixa("longa"),
       },
     });
     return "Salvo. Já vale para o cliente.";
