@@ -4000,13 +4000,15 @@ Esperado: "nada encontrado" e nenhum arquivo fora do plano.
 
 Feito em 31/12/2026: "nada encontrado" no diff. Além dele, o histórico inteiro da `main` e deste ramo foi varrido atrás de token, chave de API e chave privada: nada.
 
-- [ ] **Step 6: O "sim" do dono**
+- [x] **Step 6: O "sim" do dono**
 
 Mostrar a ele o que muda (o ícone do Duke aparece no menu; só ele abre) e pedir a publicação. Sem o "sim", o ramo não é enviado.
 
-- [ ] **Step 7: Publicar**
+- [x] **Step 7: Publicar**
 
 Conferir que a `main` não andou (`git fetch origin main`; se andou, integrar sem descartar nada e repetir os passos 1 a 3), enviar o ramo, abrir o pull request e integrar. O Dokploy publica sozinho. A publicação terminou quando o contêiner da aplicação aparece com data de criação posterior à integração.
+
+Como foi: a `main` tinha andado nove commits (a página de links dentro do Tetteo, com duas migrações que só criam tabelas `links_*`). O ramo foi posto em cima dela sem conflito (o único arquivo em comum era `src/registro-de-apps.ts`), `npm run check` passou com 1.449 testes e `npm run build` listou `/duke` e `/duke/historico`. Integrado pelo pull request 45.
 
 - [ ] **Step 8: Conferir a tela em produção**
 
