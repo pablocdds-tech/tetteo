@@ -180,3 +180,27 @@ export async function escolherModelo(d: {
     });
   });
 }
+
+/**
+ * O aviso "você está usando o seu plano do ChatGPT" aparece uma vez: até o
+ * dono dizer que entendeu. Entrar de novo não o traz de volta.
+ */
+export async function avisoDoPlanoVistoEm(
+  conexaoId: string,
+): Promise<Date | null> {
+  const linha = await db.dukeConexaoChatgpt.findUnique({
+    where: { id: conexaoId },
+    select: { avisoVistoEm: true },
+  });
+  return linha?.avisoVistoEm ?? null;
+}
+
+export async function marcarAvisoDoPlanoVisto(
+  conexaoId: string,
+  agora: Date = new Date(),
+): Promise<void> {
+  await db.dukeConexaoChatgpt.updateMany({
+    where: { id: conexaoId, avisoVistoEm: null },
+    data: { avisoVistoEm: agora },
+  });
+}
