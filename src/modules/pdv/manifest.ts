@@ -24,6 +24,12 @@ export const manifestoPdv: ManifestoDoApp = {
       permissao: "crm.ver",
     },
     {
+      rota: "/pdv/pedidos-online",
+      nome: "Pedidos online",
+      icone: "carrinho",
+      permissao: "pdv.vender",
+    },
+    {
       rota: "/pdv/novo-pedido",
       nome: "Novo pedido",
       icone: "mais",
@@ -61,6 +67,12 @@ export const manifestoPdv: ManifestoDoApp = {
       rota: "/pdv/catalogo",
       nome: "Catálogo",
       icone: "prato",
+      permissao: "pdv.configurar",
+    },
+    {
+      rota: "/pdv/cardapio-online",
+      nome: "Cardápio online",
+      icone: "monitor",
       permissao: "pdv.configurar",
     },
     {

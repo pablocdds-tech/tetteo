@@ -1,7 +1,8 @@
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
 import type { ContextoSessao } from "@/core/sessao/nucleo";
-import { gravarArquivo } from "@/server/arquivos";
+import type { AparenciaExterna } from "@/lib/catalogo-externo";
+import { ArquivoRecusado, gravarArquivo } from "@/server/arquivos";
 import { db } from "@/server/db";
 import { prepararFotoPublica } from "@/server/foto-publica";
 import {
@@ -356,6 +357,69 @@ export async function enviarFotoDaVitrine(
   });
   await salvarVitrine(ctx, { chave, arquivoId: id });
   return id;
+}
+
+/**
+ * Traz textos e fotos de fora para o que ainda está vazio. O que alguém já
+ * escreveu ou enviou aqui nunca é trocado, então repetir é seguro.
+ */
+export async function preencherVitrine(
+  ctx: ContextoSessao,
+  externos: AparenciaExterna[],
+  baixar: (endereco: string) => Promise<Uint8Array | null>,
+) {
+  const escopo = await exigirEscopo(ctx, "pdv.configurar");
+  const [chaves, origens, atuais] = await Promise.all([
+    chavesDoCatalogo(db, escopo.organizacaoId),
+    db.pdvProduto.findMany({
+      where: { organizacaoId: escopo.organizacaoId, origem: { not: null } },
+      select: { fichaId: true, origem: true },
+    }),
+    lerVitrine(escopo),
+  ]);
+  const porOrigem = new Map(
+    origens.map((o) => [o.origem, chaveProduto(o.fichaId)]),
+  );
+  const comFoto = new Set(
+    atuais.filter((v) => v.arquivoId).map((v) => v.chave),
+  );
+  const textos = new Map<string, string>();
+  const fotos = new Map<string, string>();
+  for (const { de, descricao, foto } of externos) {
+    const chave =
+      "origem" in de ? porOrigem.get(de.origem) : chaveOpcao(de.opcao);
+    if (!chave || !chaves.has(chave)) continue;
+    if (descricao && !textos.has(chave))
+      textos.set(chave, descricao.slice(0, 400));
+    if (foto && !fotos.has(chave) && !comFoto.has(chave))
+      fotos.set(chave, foto);
+  }
+  const resultado = { textos: 0, fotos: 0, falhas: 0 };
+  await db.$transaction(async (tx) => {
+    await tx.pdvVitrine.createMany({
+      data: [...textos.keys()].map((chave) => ({ ...escopo, chave })),
+      skipDuplicates: true,
+    });
+    for (const [chave, descricao] of textos)
+      resultado.textos += (
+        await tx.pdvVitrine.updateMany({
+          where: { ...escopo, chave, descricao: "" },
+          data: { descricao },
+        })
+      ).count;
+  });
+  for (const [chave, endereco] of fotos) {
+    const bytes = await baixar(endereco);
+    try {
+      if (!bytes) throw new ArquivoRecusado("A foto não veio.");
+      await enviarFotoDaVitrine(ctx, chave, bytes);
+      resultado.fotos++;
+    } catch (erro) {
+      if (!(erro instanceof ArquivoRecusado)) throw erro;
+      resultado.falhas++;
+    }
+  }
+  return resultado;
 }
 
 // ---------------------------------------------------------------- público

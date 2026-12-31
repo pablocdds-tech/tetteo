@@ -1,5 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 import { obterContexto, pode } from "@/core/sessao/contexto";
+import { AvisoPedidosOnline } from "@/modules/pdv/components/aviso-pedidos-online";
 import styles from "@/modules/pdv/components/pdv-aparencia.module.css";
 
 export const metadata = { title: "PDV | Vitaliano" };
@@ -21,5 +22,12 @@ export default async function LayoutPdv({
         </p>
       </div>
     );
-  return <div className={styles.aparencia}>{children}</div>;
+  return (
+    <div className={styles.aparencia}>
+      {pode(contexto, "pdv.vender") && (
+        <AvisoPedidosOnline key={contexto.unidadeAtiva.id} />
+      )}
+      {children}
+    </div>
+  );
 }

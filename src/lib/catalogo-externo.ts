@@ -28,3 +28,13 @@ export type ProdutoExterno = {
 
 /** Marca os grupos e as opções que pertencem à origem, e não a quem editou. */
 export const PREFIXO_EXTERNO = "ext:";
+
+/**
+ * Texto e foto de um produto (pela identidade na origem) ou de um sabor (pelo
+ * nome, que é o que ele tem em comum entre os tamanhos).
+ */
+export type AparenciaExterna = {
+  de: { origem: string } | { opcao: string };
+  descricao: string;
+  foto: string | null;
+};

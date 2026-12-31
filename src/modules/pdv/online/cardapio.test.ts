@@ -4,6 +4,7 @@ import type { ProdutoPdv } from "../types";
 import type { AreaEntrega } from "../entrega-types";
 import {
   areaDoBairro,
+  categoriasDaLoja,
   chaveOpcao,
   chaveProduto,
   coberturaPublica,
@@ -207,4 +208,23 @@ describe("taxa pelo bairro", () => {
     assert.equal(c.outros, null);
     assert.ok(!JSON.stringify(c).includes("perto"));
   });
+});
+
+test("a lista para configurar segue o catálogo e guarda a ordem escolhida", () => {
+  const p = (categoria: string) => ({ categoria });
+  assert.deepEqual(
+    categoriasDaLoja(
+      [p("Bebidas"), p("Pizzas"), p("Massas"), p("Pizzas")],
+      [
+        { nome: "Pizzas", visivel: true },
+        { nome: "Saiu do catálogo", visivel: true },
+        { nome: "Bebidas", visivel: false },
+      ],
+    ),
+    [
+      { nome: "Pizzas", visivel: true },
+      { nome: "Bebidas", visivel: false },
+      { nome: "Massas", visivel: true },
+    ],
+  );
 });

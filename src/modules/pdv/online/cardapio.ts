@@ -79,6 +79,21 @@ function minimoDoGrupo(g: GrupoPublico) {
     : precos.slice(0, g.minimo).reduce((s, p) => s + p, 0);
 }
 
+/** Só o que está no catálogo: primeiro a ordem escolhida, depois o alfabeto. */
+export function categoriasDaLoja(
+  produtos: Pick<ProdutoPdv, "categoria">[],
+  categorias: CategoriaOnline[],
+): CategoriaOnline[] {
+  const existentes = new Set(produtos.map((p) => p.categoria));
+  const escolhidas = categorias.filter((c) => existentes.delete(c.nome));
+  return [
+    ...escolhidas,
+    ...[...existentes]
+      .sort((a, b) => a.localeCompare(b, "pt-BR"))
+      .map((nome) => ({ nome, visivel: true })),
+  ];
+}
+
 export function montarCardapio({
   produtos,
   categorias,
@@ -131,19 +146,12 @@ export function montarCardapio({
       grupos,
     };
   };
-  const ordem = new Map(categorias.map((c, i) => [c.nome, i]));
-  const ocultas = new Set(
-    categorias.filter((c) => !c.visivel).map((c) => c.nome),
-  );
-  const visiveis = produtos.filter((p) => !ocultas.has(p.categoria));
-  const nomes = [...new Set(visiveis.map((p) => p.categoria))].sort(
-    (a, b) =>
-      (ordem.get(a) ?? 1e6) - (ordem.get(b) ?? 1e6) ||
-      a.localeCompare(b, "pt-BR"),
-  );
+  const nomes = categoriasDaLoja(produtos, categorias)
+    .filter((c) => c.visivel)
+    .map((c) => c.nome);
   const prontas = nomes.map((nome) => ({
     nome,
-    produtos: visiveis.filter((p) => p.categoria === nome).map(publico),
+    produtos: produtos.filter((p) => p.categoria === nome).map(publico),
   }));
   const porId = new Map(
     prontas.flatMap((c) => c.produtos.map((p) => [p.id, p] as const)),

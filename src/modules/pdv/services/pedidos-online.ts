@@ -229,11 +229,11 @@ export async function listarPedidosOnline(ctx: ContextoSessao) {
 /** Para o aviso em todo o PDV: só a contagem, sem dado de cliente. */
 export async function contarPedidosOnline(ctx: ContextoSessao) {
   const escopo = await exigirEscopo(ctx, "pdv.vender");
-  return {
-    novos: await db.pdvPedidoOnline.count({
-      where: { ...escopo, status: "NOVO" },
-    }),
-  };
+  const [novos, publicada] = await Promise.all([
+    db.pdvPedidoOnline.count({ where: { ...escopo, status: "NOVO" } }),
+    db.pdvLojaOnline.count({ where: { ...escopo, publicada: true } }),
+  ]);
+  return { novos, publicada: publicada > 0 };
 }
 /** Telefone do pedido à espera, para a tela ligar ao cadastro do cliente. */
 export async function contatoDoPedidoOnline(ctx: ContextoSessao, id: string) {

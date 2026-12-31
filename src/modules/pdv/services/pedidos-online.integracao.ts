@@ -362,7 +362,10 @@ describe("recebimento do pedido", () => {
       receberPedidoOnline(c.retirada(), ABERTA),
       /esperando a confirmação/,
     );
-    assert.equal((await contarPedidosOnline(c.ctx)).novos, 3);
+    assert.deepEqual(await contarPedidosOnline(c.ctx), {
+      novos: 3,
+      publicada: true,
+    });
   });
   test("sem cardápio publicado não há como pedir", async () => {
     const c = await cenario({ publicar: false });

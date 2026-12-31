@@ -458,7 +458,7 @@ export function SacolaDoCliente({
           </label>
           <p className={styles.secaoNota}>
             Usamos nome, WhatsApp e endereço para preparar e entregar o seu
-            pedido.
+            pedido, e guardamos seu cadastro na loja.
           </p>
         </div>
 
