@@ -19,8 +19,11 @@ import type { ConteudoDaMensagem } from "../schemas/entrada";
  * de silêncio, e leva TODAS as mensagens que estão esperando naquele canal.
  */
 
-/** O ciclo pode levar 120 segundos; a reserva precisa durar mais do que ele. */
-export const RESERVA_DO_LOTE_MS = 180_000;
+/**
+ * A escuta dos áudios pode levar 60 segundos e o ciclo, 120; a reserva precisa
+ * durar mais do que os dois juntos.
+ */
+export const RESERVA_DO_LOTE_MS = 240_000;
 
 export type EventoNaFila = {
   id: string;
@@ -127,6 +130,20 @@ export async function reservarLote(d: {
     if (eventos.length > 0) return { canalId: canal.canalId, eventos };
   }
   return null;
+}
+
+/**
+ * Guarda o que foi ouvido num áudio. O arquivo não é guardado: fica só o
+ * texto, e uma nova tentativa do mesmo lote não precisa ouvir de novo.
+ */
+export async function guardarTranscricao(
+  eventoId: string,
+  texto: string,
+): Promise<void> {
+  await db.dukeEvento.updateMany({
+    where: { id: eventoId, situacao: "PROCESSANDO" },
+    data: { texto },
+  });
 }
 
 const ids = (eventos: { id: string }[]) => eventos.map((e) => e.id);

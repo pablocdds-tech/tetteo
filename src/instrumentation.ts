@@ -77,11 +77,21 @@ export async function register() {
 
     // O trabalhador do Duke: responde às mensagens do dono e entrega as
     // respostas. O conector do WhatsApp chega por aqui, e não pelo App.
-    const [{ iniciarTrabalhadorDoDuke }, { provedorDoAmbiente }] =
-      await Promise.all([
-        import("./app/api/duke/_costura/trabalhador"),
-        import("./app/api/duke/_costura/provedor"),
-      ]);
-    iniciarTrabalhadorDoDuke(provedorDoAmbiente());
+    const [
+      { iniciarTrabalhadorDoDuke },
+      { provedorDoAmbiente, midiaDoAmbiente },
+      { ouvidoDoAmbiente },
+    ] = await Promise.all([
+      import("./app/api/duke/_costura/trabalhador"),
+      import("./app/api/duke/_costura/provedor"),
+      import("./server/ia/ouvido/gemini"),
+    ]);
+    // O ouvido usa as chaves do Gemini que o servidor já tem; sem elas, o
+    // Duke responde ao áudio com um aviso fixo.
+    iniciarTrabalhadorDoDuke({
+      provedor: provedorDoAmbiente(),
+      midia: midiaDoAmbiente(),
+      ouvido: ouvidoDoAmbiente(),
+    });
   }
 }

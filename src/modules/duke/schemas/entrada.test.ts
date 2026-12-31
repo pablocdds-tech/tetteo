@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 
 import {
   ehAntiga,
+  ehAudio,
   IDADE_MAXIMA_MS,
+  LIMITE_DO_AUDIO_SEGUNDOS,
   LIMITE_DO_TEXTO,
   triar,
   type MensagemRecebida,
@@ -105,5 +107,72 @@ describe("a idade da mensagem", () => {
     assert.equal(ehAntiga(null, AGORA), true);
     // Relógio do aparelho um pouco adiantado não torna a mensagem antiga.
     assert.equal(ehAntiga(new Date(AGORA.getTime() + 30_000), AGORA), false);
+  });
+});
+
+describe("a triagem de um áudio", () => {
+  const audio = (
+    troca: Partial<NonNullable<MensagemRecebida["audio"]>> = {},
+  ): MensagemRecebida =>
+    mensagem({
+      texto: undefined,
+      audio: {
+        idMensagem: "3EB0FICTICIO01",
+        segundos: 12,
+        encaminhado: false,
+        ...troca,
+      },
+    });
+  const conteudoDe = (m: MensagemRecebida) => {
+    const triagem = triar(m, "instancia-do-duke");
+    assert.ok(triagem.tipo === "mensagem");
+    assert.equal(triagem.texto, null);
+    return triagem.conteudo;
+  };
+
+  it("a nota de voz do dono segue para ser ouvida, sem texto", () => {
+    assert.equal(conteudoDe(audio()), "AUDIO");
+    // Sem duração declarada, quem limita é o tamanho do arquivo.
+    assert.equal(conteudoDe(audio({ segundos: null })), "AUDIO");
+    assert.equal(
+      conteudoDe(audio({ segundos: LIMITE_DO_AUDIO_SEGUNDOS })),
+      "AUDIO",
+    );
+  });
+
+  it("o áudio encaminhado é marcado: a fala pode ser de outra pessoa", () => {
+    assert.equal(conteudoDe(audio({ encaminhado: true })), "AUDIO_ENCAMINHADO");
+  });
+
+  it("acima de 5 minutos não é ouvido, encaminhado ou não", () => {
+    const longo = { segundos: LIMITE_DO_AUDIO_SEGUNDOS + 1 };
+    assert.equal(conteudoDe(audio(longo)), "AUDIO_LONGO");
+    assert.equal(
+      conteudoDe(audio({ ...longo, encaminhado: true })),
+      "AUDIO_LONGO",
+    );
+  });
+
+  it("só os áudios que serão ouvidos contam como áudio na fila", () => {
+    assert.deepEqual(
+      [
+        "AUDIO",
+        "AUDIO_ENCAMINHADO",
+        "AUDIO_LONGO",
+        "TEXTO",
+        "NAO_SUPORTADO",
+      ].map(ehAudio),
+      [true, true, false, false, false],
+    );
+  });
+
+  it("áudio de quem não tem telefone atestado continua descartado", () => {
+    assert.deepEqual(
+      triar(
+        { ...audio(), remetente: "987654321098765@lid" },
+        "instancia-do-duke",
+      ),
+      { tipo: "descartar", motivo: "sem-telefone" },
+    );
   });
 });

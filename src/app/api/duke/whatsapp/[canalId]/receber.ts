@@ -5,7 +5,12 @@ import {
 } from "@/connectors/whatsapp/webhook-evolution";
 import { permitirTentativa } from "@/core/auth/limites";
 import { AVISOS } from "@/modules/duke/avisos";
-import { ehAntiga, triar } from "@/modules/duke/schemas/entrada";
+import {
+  ehAntiga,
+  ehAudio,
+  triar,
+  type ConteudoDaMensagem,
+} from "@/modules/duke/schemas/entrada";
 import { codigoNaMensagem } from "@/modules/duke/schemas/pareamento";
 import {
   canalComSegredo,
@@ -41,7 +46,9 @@ import {
  *        · Duke pausado: descartado, sem gravar
  *        · mensagem com mais de 15 minutos: registrada como ignorada, sem texto
  *        · identificador repetido: não gera segundo evento
- *        · o resto: gravado na fila; o modelo roda depois, no trabalhador
+ *        · foto, vídeo, documento, texto ou áudio grandes demais: aviso fixo
+ *        · texto e áudio: gravados na fila; a escuta do áudio e o modelo
+ *          rodam depois, no trabalhador. O arquivo de áudio nunca é gravado
  *
  * Fica fora do login (`proxy.ts`): quem chama é o Evolution, não uma pessoa.
  * O log nunca leva telefone nem conteúdo.
@@ -54,6 +61,15 @@ const responder = (status: number, corpo: Record<string, unknown>) =>
 
 const descartado = (motivo: string) =>
   responder(200, { ok: true, descartado: motivo });
+
+/** O que não segue para a fila: o motivo registrado e o aviso fixo. */
+const NAO_ENTRA: Partial<
+  Record<ConteudoDaMensagem, { motivo: string; aviso: string }>
+> = {
+  NAO_SUPORTADO: { motivo: "tipo-nao-lido", aviso: AVISOS.tipoNaoLido },
+  GRANDE_DEMAIS: { motivo: "grande-demais", aviso: AVISOS.mensagemGrande },
+  AUDIO_LONGO: { motivo: "audio-longo", aviso: AVISOS.audioLongo },
+};
 
 export async function receberDoWhatsapp(
   request: Request,
@@ -147,39 +163,35 @@ export async function receberDoWhatsapp(
     return descartado("antiga");
   }
 
-  // O que o Duke ainda não lê é respondido com um aviso fixo, sem modelo.
-  if (triagem.conteudo !== "TEXTO") {
+  // O que o Duke não lê é respondido com um aviso fixo, sem modelo.
+  const recusa = NAO_ENTRA[triagem.conteudo];
+  if (recusa) {
     const { id, duplicado } = await registrarEvento({
       canalId: canal.id,
       idExterno: triagem.idExterno,
       tipo: triagem.conteudo,
       texto: null,
       recebidoEm: triagem.recebidaEm ?? agora,
-      ignorado:
-        triagem.conteudo === "GRANDE_DEMAIS"
-          ? "grande-demais"
-          : "tipo-nao-lido",
+      ignorado: recusa.motivo,
     });
     if (!duplicado && id) {
       await enfileirarSaida({
         canalId: canal.id,
         origem: `evento:${id}`,
-        texto:
-          triagem.conteudo === "GRANDE_DEMAIS"
-            ? AVISOS.mensagemGrande
-            : AVISOS.tipoNaoLido,
+        texto: recusa.aviso,
         agora,
       });
     }
     return responder(200, { ok: true, duplicado });
   }
 
-  // 8. Identificador novo: repetição não gera segundo evento.
+  // 8. Identificador novo: repetição não gera segundo evento. O áudio entra
+  // sem texto: quem ouve é o trabalhador, e só a transcrição fica guardada.
   const { duplicado } = await registrarEvento({
     canalId: canal.id,
     idExterno: triagem.idExterno,
-    tipo: "TEXTO",
-    texto: triagem.texto,
+    tipo: triagem.conteudo,
+    texto: ehAudio(triagem.conteudo) ? null : triagem.texto,
     recebidoEm: triagem.recebidaEm ?? agora,
   });
   return responder(200, { ok: true, duplicado });

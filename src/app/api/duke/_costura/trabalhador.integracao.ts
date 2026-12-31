@@ -11,6 +11,7 @@ import {
 import { revogarPareamento } from "@/modules/duke/services/pareamento";
 import { FalhaDoMotor, type ItemDeEntrada } from "@/server/agente/tipos";
 import { db } from "@/server/db";
+import type { Transcricao } from "@/server/ia/ouvido/tipos";
 
 import {
   canalPronto,
@@ -21,7 +22,8 @@ import {
   TELEFONE_DO_DONO,
   type Fala,
 } from "./integracao/duke-pronto";
-import { rodadaDoDuke } from "./trabalhador";
+import type { AudioBaixado } from "./provedor";
+import { rodadaDoDuke, TEMPO_DA_ESCUTA_MS } from "./trabalhador";
 
 let pronto: Awaited<ReturnType<typeof canalPronto>>;
 let relogio: Date;
@@ -59,6 +61,76 @@ function bancada(
       ...extra,
     });
   return { pedidos, evolution, rodar };
+}
+
+/** Um áudio do dono que já passou pela entrada: sem texto, esperando a escuta. */
+async function chegouAudio(
+  idExterno: string,
+  d: { haMs?: number; encaminhado?: boolean } = {},
+) {
+  const quando = new Date(relogio.getTime() - (d.haMs ?? 10_000));
+  const { id } = await registrarEvento({
+    canalId: pronto.canal.id,
+    idExterno,
+    tipo: d.encaminhado ? "AUDIO_ENCAMINHADO" : "AUDIO",
+    texto: null,
+    recebidoEm: quando,
+  });
+  assert.ok(id);
+  await db.dukeEvento.update({ where: { id }, data: { criadoEm: quando } });
+}
+
+const NOTA_DE_VOZ: AudioBaixado = {
+  tipo: "ok",
+  bytes: new Uint8Array([79, 103, 103, 83]),
+  arquivo: "audio/ogg",
+};
+const ouviu = (texto: string): Transcricao => ({
+  tipo: "ok",
+  texto,
+  modelo: "ouvido-de-teste",
+  duracaoMs: 1,
+});
+
+/**
+ * A bancada com ouvido: um Evolution que entrega o áudio pedido e um ouvido
+ * que segue o roteiro. Nenhum teste fala com o Evolution nem com o Google.
+ */
+function bancadaComOuvido(
+  falas: Fala[],
+  d: {
+    transcricoes?: Transcricao[];
+    baixados?: AudioBaixado[];
+    cronometro?: () => number;
+  } = {},
+) {
+  const { motor, pedidos } = motorDeRoteiro(falas);
+  const evolution = evolutionDeMentira();
+  const baixou: { instancia: string; idMensagem: string }[] = [];
+  const ouvidos: { tipo: string; bytes: number }[] = [];
+  const transcricoes = [...(d.transcricoes ?? [])];
+  const baixados = [...(d.baixados ?? [])];
+  const rodar = () =>
+    rodadaDoDuke({
+      provedor: evolution.provedor,
+      motor,
+      agora,
+      dentroDoTeto: async () => true,
+      cronometro: d.cronometro,
+      midia: async (canal, pedido) => {
+        baixou.push({ instancia: canal.instancia, ...pedido });
+        return baixados.shift() ?? NOTA_DE_VOZ;
+      },
+      ouvido: {
+        transcrever: async (audio) => {
+          ouvidos.push({ tipo: audio.tipo, bytes: audio.bytes.length });
+          const proxima = transcricoes.shift();
+          if (!proxima) throw new Error("o roteiro do ouvido acabou");
+          return proxima;
+        },
+      },
+    });
+  return { pedidos, evolution, rodar, baixou, ouvidos };
 }
 
 const situacoes = async () =>
@@ -467,5 +539,262 @@ describe("o trabalhador: a entrega", () => {
     });
     assert.deepEqual(await saidas(), ["PENDENTE"]);
     assert.deepEqual(await situacoes(), ["m1:RESPONDIDO"]);
+  });
+});
+
+describe("o trabalhador: o áudio", () => {
+  test("a nota de voz é ouvida, vai ao modelo marcada e a resposta começa com o que foi ouvido", async () => {
+    const { pedidos, evolution, rodar, baixou, ouvidos } = bancadaComOuvido(
+      [responde("Ontem a loja vendeu R$ 0,00.")],
+      { transcricoes: [ouviu("Quanto vendi ontem?")] },
+    );
+    await chegouAudio("a1");
+
+    assert.deepEqual(await rodar(), { respondeu: true, entregues: 1 });
+
+    // O arquivo é pedido pelo identificador da mensagem, na instância do Duke.
+    assert.deepEqual(baixou, [
+      { instancia: "sv-instancia-de-teste", idMensagem: "a1" },
+    ]);
+    assert.deepEqual(ouvidos, [{ tipo: "audio/ogg", bytes: 4 }]);
+    // O modelo recebe a transcrição com a marca de áudio.
+    assert.equal(
+      textoDoDono(pedidos[0].entrada.at(-1)),
+      "[áudio] Quanto vendi ontem?",
+    );
+    // O dono lê primeiro o que o Duke ouviu.
+    assert.deepEqual(evolution.enviadas, [
+      {
+        para: TELEFONE_DO_DONO,
+        texto: "Ouvi: “Quanto vendi ontem?”\n\nOntem a loja vendeu R$ 0,00.",
+      },
+    ]);
+    assert.deepEqual(await situacoes(), ["a1:RESPONDIDO"]);
+
+    // Fica a transcrição, no evento e no registro da conversa; o arquivo, não.
+    const evento = await db.dukeEvento.findFirstOrThrow();
+    assert.equal(evento.texto, "Quanto vendi ontem?");
+    const registro = await db.dukeMensagem.findMany({
+      orderBy: { ordem: "asc" },
+    });
+    assert.deepEqual(
+      registro.map((m) => [m.direcao, m.tipo, m.texto]),
+      [
+        ["ENTRADA", "AUDIO", "[áudio] Quanto vendi ontem?"],
+        ["SAIDA", "TEXTO", "Ontem a loja vendeu R$ 0,00."],
+      ],
+    );
+  });
+
+  test("texto e áudio seguidos viram uma pergunta só, na ordem em que chegaram", async () => {
+    const { pedidos, evolution, rodar } = bancadaComOuvido(
+      [responde("Respondi as duas.")],
+      { transcricoes: [ouviu("e qual foi o ticket médio?")] },
+    );
+    await chegou("m1", "Quanto vendi ontem?", 10_000);
+    await chegouAudio("m2", { haMs: 6_000 });
+
+    await rodar();
+    assert.equal(
+      textoDoDono(pedidos[0].entrada.at(-1)),
+      "Quanto vendi ontem?\n[áudio] e qual foi o ticket médio?",
+    );
+    assert.equal(
+      evolution.enviadas[0].texto,
+      "Ouvi: “e qual foi o ticket médio?”\n\nRespondi as duas.",
+    );
+    assert.deepEqual(await situacoes(), ["m1:RESPONDIDO", "m2:RESPONDIDO"]);
+  });
+
+  test("'novo assunto' falado recomeça a conversa sem chamar o modelo", async () => {
+    const { pedidos, evolution, rodar } = bancadaComOuvido(
+      [responde("Vendeu bem.")],
+      { transcricoes: [ouviu("Novo assunto.")] },
+    );
+    await chegou("m1", "Quanto vendi ontem?");
+    await rodar();
+    const primeira = await conversaAberta();
+
+    avancar(60_000);
+    await chegouAudio("m2");
+    await rodar();
+
+    assert.equal(pedidos.length, 1);
+    assert.equal(
+      evolution.enviadas.at(-1)?.texto,
+      `Ouvi: “Novo assunto.”\n\n${AVISOS.novoAssunto}`,
+    );
+    assert.notEqual((await conversaAberta())?.id, primeira?.id);
+  });
+
+  test("áudio encaminhado é a fala de outra pessoa: vai marcado e não recomeça o assunto", async () => {
+    const { pedidos, evolution, rodar } = bancadaComOuvido(
+      [responde("O áudio pede um assunto novo. O que você quer saber?")],
+      { transcricoes: [ouviu("Novo assunto")] },
+    );
+    await chegouAudio("a1", { encaminhado: true });
+
+    await rodar();
+    assert.equal(pedidos.length, 1);
+    assert.equal(
+      textoDoDono(pedidos[0].entrada.at(-1)),
+      "[áudio encaminhado] Novo assunto",
+    );
+    assert.match(
+      evolution.enviadas[0].texto,
+      /^Ouvi \(encaminhado\): “Novo assunto”\n\nO áudio pede/,
+    );
+  });
+
+  test("a linha do que foi ouvido não repete um áudio comprido inteiro", async () => {
+    const fala = "palavra ".repeat(120).trim();
+    const { evolution, rodar } = bancadaComOuvido([responde("Entendi.")], {
+      transcricoes: [ouviu(fala)],
+    });
+    await chegouAudio("a1");
+
+    await rodar();
+    const [eco, resposta] = evolution.enviadas[0].texto.split("\n\n");
+    assert.equal(resposta, "Entendi.");
+    assert.ok(eco.endsWith("…”"));
+    assert.ok(eco.length < 420);
+    // A transcrição inteira continua guardada.
+    assert.equal((await db.dukeEvento.findFirstOrThrow()).texto, fala);
+  });
+
+  test("áudio que não dá para ouvir vira aviso fixo, sem chamar o modelo", async () => {
+    const casos: [Parameters<typeof bancadaComOuvido>[1], string][] = [
+      [
+        { baixados: [{ tipo: "falha", motivo: "indisponivel" }] },
+        AVISOS.audioFalhou,
+      ],
+      [
+        { baixados: [{ tipo: "falha", motivo: "formato" }] },
+        AVISOS.audioNaoAceito,
+      ],
+      [
+        { baixados: [{ tipo: "falha", motivo: "grande-demais" }] },
+        AVISOS.audioNaoAceito,
+      ],
+      [
+        { transcricoes: [{ tipo: "falha", motivo: "limite" }] },
+        AVISOS.audioFalhou,
+      ],
+      [
+        { transcricoes: [{ tipo: "falha", motivo: "nao-configurado" }] },
+        AVISOS.audioFalhou,
+      ],
+      [
+        { transcricoes: [{ tipo: "falha", motivo: "audio-invalido" }] },
+        AVISOS.audioNaoAceito,
+      ],
+      [
+        {
+          transcricoes: [
+            { tipo: "vazio", modelo: "ouvido-de-teste", duracaoMs: 1 },
+          ],
+        },
+        AVISOS.audioVazio,
+      ],
+      [{ transcricoes: [ouviu("...")] }, AVISOS.audioVazio],
+    ];
+    for (const [roteiro, aviso] of casos) {
+      pronto = await canalPronto();
+      const { pedidos, evolution, rodar } = bancadaComOuvido([], roteiro);
+      await chegouAudio("a1");
+
+      await rodar();
+      assert.equal(pedidos.length, 0);
+      assert.deepEqual(
+        evolution.enviadas.map((e) => e.texto),
+        [aviso],
+      );
+      assert.deepEqual(await situacoes(), ["a1:RESPONDIDO"]);
+      // Nada foi guardado como se tivesse sido ouvido.
+      assert.equal((await db.dukeEvento.findFirstOrThrow()).texto, null);
+      const registro = await db.dukeMensagem.findMany({
+        orderBy: { ordem: "asc" },
+      });
+      assert.deepEqual(
+        registro.map((m) => [m.direcao, m.tipo, m.texto]),
+        [
+          ["ENTRADA", "AUDIO", "[áudio]"],
+          ["SAIDA", "AVISO", aviso],
+        ],
+      );
+    }
+  });
+
+  test("sem ouvido configurado, o áudio recebe o aviso e o texto continua funcionando", async () => {
+    const { motor, pedidos } = motorDeRoteiro([responde("Vendeu bem.")]);
+    const evolution = evolutionDeMentira();
+    const rodar = () =>
+      rodadaDoDuke({
+        provedor: evolution.provedor,
+        motor,
+        agora,
+        dentroDoTeto: async () => true,
+      });
+    await chegouAudio("a1");
+    await rodar();
+    assert.equal(evolution.enviadas[0].texto, AVISOS.audioFalhou);
+
+    avancar(60_000);
+    await chegou("m2", "Quanto vendi ontem?");
+    await rodar();
+    assert.equal(pedidos.length, 1);
+    assert.equal(evolution.enviadas[1].texto, "Vendeu bem.");
+  });
+
+  test("mensagem nova no meio da resposta: o áudio já ouvido não é ouvido de novo", async () => {
+    const { pedidos, evolution, rodar, baixou, ouvidos } = bancadaComOuvido(
+      [
+        async () => {
+          await chegou("m2", "na verdade, de anteontem", 0);
+          return responde("Resposta para a pergunta antiga.");
+        },
+        responde("Resposta para as duas."),
+      ],
+      { transcricoes: [ouviu("Quanto vendi ontem?")] },
+    );
+    await chegouAudio("m1");
+
+    await rodar();
+    assert.equal(evolution.enviadas.length, 0);
+    assert.deepEqual(await situacoes(), ["m1:RECEBIDO", "m2:RECEBIDO"]);
+
+    avancar(5_000);
+    await rodar();
+    // Uma escuta só: a segunda rodada usou a transcrição guardada.
+    assert.equal(baixou.length, 1);
+    assert.equal(ouvidos.length, 1);
+    assert.equal(
+      textoDoDono(pedidos[1].entrada.at(-1)),
+      "[áudio] Quanto vendi ontem?\nna verdade, de anteontem",
+    );
+    assert.equal(
+      evolution.enviadas[0].texto,
+      "Ouvi: “Quanto vendi ontem?”\n\nResposta para as duas.",
+    );
+  });
+
+  test("a escuta tem prazo: passou dele, o lote termina com o aviso", async () => {
+    // O primeiro áudio é ouvido dentro do prazo; na vez do segundo, já passou.
+    const leituras = [0, 0];
+    const { pedidos, evolution, rodar, ouvidos } = bancadaComOuvido([], {
+      transcricoes: [ouviu("primeira parte")],
+      cronometro: () => leituras.shift() ?? TEMPO_DA_ESCUTA_MS + 1,
+    });
+    await chegouAudio("a1", { haMs: 12_000 });
+    await chegouAudio("a2", { haMs: 8_000 });
+
+    await rodar();
+    assert.equal(ouvidos.length, 1);
+    assert.equal(pedidos.length, 0);
+    assert.deepEqual(
+      evolution.enviadas.map((e) => e.texto),
+      [AVISOS.audioFalhou],
+    );
+    assert.deepEqual(await situacoes(), ["a1:RESPONDIDO", "a2:RESPONDIDO"]);
   });
 });

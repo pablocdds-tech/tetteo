@@ -233,27 +233,95 @@ describe("POST /api/duke/whatsapp: o aparelho pareado", () => {
   });
 
   test("o que o Duke ainda não lê recebe um aviso fixo, uma vez só", async () => {
-    const audio = evento({
-      id: "3EB0AUDIO",
-      mensagem: { audioMessage: { mimetype: "audio/ogg; codecs=opus" } },
+    const video = evento({
+      id: "3EB0VIDEO",
+      mensagem: { videoMessage: { mimetype: "video/mp4", caption: "olha" } },
     });
-    assert.equal((await chamar(audio)).status, 200);
-    assert.equal((await chamar(audio)).status, 200);
+    assert.equal((await chamar(video)).status, 200);
+    assert.equal((await chamar(video)).status, 200);
     const grande = evento({ id: "3EB0GRANDE", texto: "x".repeat(6_001) });
     assert.equal((await chamar(grande)).status, 200);
+    const longo = evento({
+      id: "3EB0LONGO",
+      mensagem: {
+        audioMessage: { mimetype: "audio/ogg; codecs=opus", seconds: 301 },
+      },
+    });
+    assert.equal((await chamar(longo)).status, 200);
 
     const fila = await eventos();
     assert.deepEqual(
-      fila.map((e) => [e.situacao, e.motivo, e.texto]),
+      fila.map((e) => [e.tipo, e.situacao, e.motivo, e.texto]),
       [
-        ["IGNORADO", "tipo-nao-lido", null],
-        ["IGNORADO", "grande-demais", null],
+        ["NAO_SUPORTADO", "IGNORADO", "tipo-nao-lido", null],
+        ["GRANDE_DEMAIS", "IGNORADO", "grande-demais", null],
+        ["AUDIO_LONGO", "IGNORADO", "audio-longo", null],
       ],
     );
     assert.deepEqual(
       (await saidas()).map((s) => s.texto),
-      [AVISOS.tipoNaoLido, AVISOS.mensagemGrande],
+      [AVISOS.tipoNaoLido, AVISOS.mensagemGrande, AVISOS.audioLongo],
     );
+  });
+
+  test("o áudio do dono entra na fila sem texto, para ser ouvido depois", async () => {
+    const voz = evento({
+      id: "3EB0VOZ",
+      mensagem: {
+        audioMessage: {
+          mimetype: "audio/ogg; codecs=opus",
+          seconds: 9,
+          ptt: true,
+          url: "https://privado.invalid/audio",
+          mediaKey: "chave-privada",
+        },
+      },
+    });
+    assert.equal((await chamar(voz)).status, 200);
+    // A mesma mensagem de novo não entra duas vezes.
+    assert.deepEqual(await (await chamar(voz)).json(), {
+      ok: true,
+      duplicado: true,
+    });
+    const encaminhado = evento({
+      id: "3EB0ENCAMINHADO",
+      mensagem: {
+        audioMessage: {
+          mimetype: "audio/mpeg",
+          seconds: 40,
+          contextInfo: { isForwarded: true },
+        },
+      },
+    });
+    assert.equal((await chamar(encaminhado)).status, 200);
+
+    const fila = await eventos();
+    assert.deepEqual(
+      fila.map((e) => [e.idExterno, e.tipo, e.situacao, e.texto]),
+      [
+        ["3EB0VOZ", "AUDIO", "RECEBIDO", null],
+        ["3EB0ENCAMINHADO", "AUDIO_ENCAMINHADO", "RECEBIDO", null],
+      ],
+    );
+    // Nenhum aviso: quem responde é o trabalhador, depois de ouvir.
+    assert.equal(await db.dukeSaida.count(), 0);
+    // Nada do arquivo fica no banco: nem endereço, nem chave de mídia.
+    assert.doesNotMatch(JSON.stringify(fila), /privado\.invalid|chave-privada/);
+  });
+
+  test("áudio de quem não é o aparelho pareado: nada gravado, nenhuma resposta", async () => {
+    const resposta = await chamar(
+      evento({
+        id: "3EB0ESTRANHO",
+        de: ESTRANHO,
+        mensagem: { audioMessage: { mimetype: "audio/ogg", seconds: 5 } },
+      }),
+    );
+    assert.deepEqual(await resposta.json(), {
+      ok: true,
+      descartado: "remetente",
+    });
+    await nadaGravado();
   });
 });
 
