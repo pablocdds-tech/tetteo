@@ -733,24 +733,23 @@ test.describe("instagram e apoio", () => {
     );
   });
 
-  test("trabalhe e reserva abrem os destinos configurados em nova aba", async ({
+  test("trabalhe e reserva levam às páginas próprias, na mesma aba", async ({
     page,
   }) => {
     await abrir(page, HORA.aberto);
     const itens = page.locator(".apoio > a.apoio-item");
     await expect(itens).toHaveCount(2);
-    await expect(itens.nth(0)).toHaveAttribute(
-      "href",
-      "https://vagas.example.com/",
-    );
-    await expect(itens.nth(1)).toHaveAttribute(
-      "href",
-      "https://reservas.example.com/",
-    );
-    await expect(itens.nth(1)).toHaveAttribute("target", "_blank");
+    await expect(itens.nth(0)).toHaveAttribute("href", "/trabalhe");
+    await expect(itens.nth(1)).toHaveAttribute("href", "/reservas");
+    expect(await itens.nth(1).getAttribute("target")).toBeNull();
     await expect(page.locator(".redes a")).toHaveAttribute(
       "href",
       "https://instagram.com/exemplo",
+    );
+    await itens.nth(1).click();
+    await expect(page).toHaveURL(/\/reservas$/);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Reserve sua mesa",
     );
   });
 });

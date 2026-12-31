@@ -1,0 +1,50 @@
+import { visaoPublica, type DadosDaReserva } from "@/domain/reservas";
+import {
+  agoraDoPedido,
+  dentroDoLimite,
+  quemPediu,
+} from "@/services/armazenamento";
+import { carregarConfiguracao } from "@/services/configuracao";
+import { criarReserva } from "@/services/reservas";
+
+export async function POST(req: Request) {
+  let c: Record<string, unknown>;
+  try {
+    c = await req.json();
+  } catch {
+    return Response.json({ mensagem: "Pedido inválido." }, { status: 400 });
+  }
+  if (!c || typeof c !== "object" || Array.isArray(c))
+    return Response.json({ mensagem: "Pedido inválido." }, { status: 400 });
+  if (c.site)
+    return Response.json({ mensagem: "Pedido inválido." }, { status: 400 }); // campo-isca
+  if (!dentroDoLimite(`res:${quemPediu(req)}`, 5, 10 * 60_000))
+    return Response.json(
+      { mensagem: "Muitas tentativas. Tente de novo daqui a pouco." },
+      { status: 429 },
+    );
+  const texto = (v: unknown) => (typeof v === "string" ? v : "");
+  const dados: DadosDaReserva = {
+    lojaId: texto(c.lojaId),
+    data: texto(c.data),
+    hora: texto(c.hora),
+    pessoas: Number(c.pessoas),
+    ambiente: texto(c.ambiente) || undefined,
+    nome: texto(c.nome),
+    telefone: texto(c.telefone),
+    motivo: texto(c.motivo) || undefined,
+    observacoes: texto(c.observacoes) || undefined,
+    aceite: c.aceite === true,
+  };
+  const r = await criarReserva(
+    await carregarConfiguracao(),
+    dados,
+    agoraDoPedido(c.agora),
+  );
+  if (!r.ok)
+    return Response.json(
+      { mensagem: r.mensagem, campo: r.campo },
+      { status: r.campo === "hora" ? 409 : 422 },
+    );
+  return Response.json({ reserva: visaoPublica(r.reserva) }, { status: 201 });
+}

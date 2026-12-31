@@ -9,8 +9,9 @@
 
 ## Não implementado
 
-- **Reservas** (RF16): fluxo mapeado em `docs/discovery/paginas.md`; modelo de dados proposto em `docs/database/esquema.sql`.
-- **Trabalhe conosco** (RF17): o formulário da referência não foi aberto; falta mapear campos e depois implementar com armazenamento seguro.
+- **Painel da loja para reservas**: confirmar, marcar comparecimento ou falta, bloquear horário. Hoje a reserva nasce como "recebida" e a loja confirma pelo WhatsApp; os status existem no modelo, mas só o cancelamento pelo cliente muda o registro.
+- **Painel para ler candidaturas** e baixar currículos, com controle de acesso e prazo de guarda. Hoje ficam em arquivo no servidor.
+- **Aviso automático por WhatsApp** (Evolution API) na reserva: hoje é um link que o cliente toca.
 - **Fonte medida de indicadores** (Saipos/Tetteo).
 - **Banco de dados**: hoje é arquivo local.
 - **Painel administrativo**: só documentado.
@@ -26,4 +27,7 @@
 - Fala do mascote na seção do Instagram da referência: não observada.
 - Imagens do Instagram da referência: não carregaram (endereço bloqueado pela rede).
 - Envio real de sugestão, reserva e candidatura na referência: não executados, de propósito.
+- Etapas de reserva da referência depois da primeira tela e o formulário de vagas dela: lidos no código, não percorridos.
+- O freio por origem confia no cabeçalho `x-forwarded-for`: só vale atrás de um proxy que o defina (o Traefik do Dokploy define). Exposto direto, o freio pode ser burlado.
+- Com mais de uma instância do servidor, a trava que impede reserva dupla deixa de valer: precisa do banco.
 - Documentação oficial da Saipos: não consultada.

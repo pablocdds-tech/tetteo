@@ -52,3 +52,33 @@ Outras propostas:
 | P09 | Sugestão: no máximo 3 por origem a cada 10 minutos; registro com status "nova" e campo de resposta                                                                                                                                                                                                |
 | P10 | Clique em pedir é registrado como `order_click`; não existe evento de venda e nenhum clique é contado como pedido                                                                                                                                                                                 |
 | P11 | WhatsApp com mensagem inicial configurável por loja                                                                                                                                                                                                                                               |
+
+### Reservas (todas propostas)
+
+| #    | Regra                                                                                                                                                        |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| RS01 | Mesas, lugares, ambientes e quais mesas se juntam vêm da configuração de cada unidade (as 30 mesas do Vitaliano são dado de exemplo)                         |
+| RS02 | Horários de chegada: janela própria por dia da semana ou, sem ela, do abrir do salão até o último horário em que cabe a ocupação inteira                     |
+| RS03 | Dia fechado e data especial fechada não têm horário; data especial com horário próprio muda os horários                                                      |
+| RS04 | Alocação: a menor mesa em que o grupo cabe; senão, mesas vizinhas unidas com menos lugares sobrando (até 4 mesas)                                            |
+| RS05 | A mesa só volta a ficar livre depois do tempo de ocupação mais a folga entre reservas                                                                        |
+| RS06 | Limite de pessoas com reserva ao mesmo tempo, somando todas as mesas                                                                                         |
+| RS07 | Bloqueio de horário ou de dia inteiro pela loja                                                                                                              |
+| RS08 | Antecedência mínima no mesmo dia e antecedência máxima em dias                                                                                               |
+| RS09 | Grupo acima do máximo é encaminhado ao WhatsApp da loja                                                                                                      |
+| RS10 | O mesmo WhatsApp não segura dois horários no mesmo dia                                                                                                       |
+| RS11 | Conferência de vaga e gravação sob a mesma trava: a última mesa não é dada duas vezes                                                                        |
+| RS12 | Status: solicitada, confirmada, cancelada, compareceu, não compareceu. Cancelada e não compareceu liberam a mesa. Cada mudança entra no histórico da reserva |
+| RS13 | O cliente cancela só reserva em aberto e antes do horário                                                                                                    |
+| RS14 | Tolerância de atraso e tempo de mesa aparecem nos combinados, que o cliente precisa aceitar                                                                  |
+
+### Candidaturas (todas propostas)
+
+| #    | Regra                                                                                |
+| ---- | ------------------------------------------------------------------------------------ |
+| CD01 | Obrigatórios: nome, WhatsApp, ao menos um cargo, ao menos um turno e o consentimento |
+| CD02 | Cargos e turnos aceitos são só os da configuração                                    |
+| CD03 | Currículo opcional, PDF ou Word, até 5 MB, conferido pelo conteúdo                   |
+| CD04 | O consentimento é gravado com data, hora e o texto aceito                            |
+| CD05 | No máximo 3 candidaturas por hora da mesma origem                                    |
+| CD06 | Não existe leitura pública de candidaturas nem de currículos                         |

@@ -26,12 +26,12 @@
     "trabalhe": {
       "titulo": "Trabalhe com a gente",
       "sub": "Vagas abertas",
-      "link": "https://vagas.example.com"
+      "link": "/trabalhe"
     },
     "reserva": {
       "titulo": "Reserve sua mesa",
       "sub": "Escolha a loja, o dia e o horário",
-      "link": "https://reservas.example.com"
+      "link": "/reservas"
     },
     "sugestoes": {
       "mostrar": true,
@@ -175,6 +175,39 @@
           "numero": "84900000001",
           "mensagem": "Olá! Vim pela página de links."
         }
+      },
+      "reservas": {
+        "ativa": true,
+        "duracaoMin": 90,
+        "intervaloMin": 15,
+        "passoMin": 30,
+        "antecedenciaMinMin": 60,
+        "antecedenciaMaxDias": 10,
+        "grupoMaximo": 8,
+        "toleranciaMin": 15,
+        "mesas": [
+          {
+            "id": "S1",
+            "lugares": 2,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "S2",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["S3"]
+          },
+          {
+            "id": "S3",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "V1",
+            "lugares": 4,
+            "ambiente": "Varanda"
+          }
+        ]
       }
     },
     {
@@ -573,6 +606,31 @@
           "numero": "84900000004",
           "mensagem": "Olá! Vim pela página de links."
         }
+      },
+      "reservas": {
+        "ativa": true,
+        "duracaoMin": 90,
+        "intervaloMin": 15,
+        "passoMin": 30,
+        "antecedenciaMinMin": 60,
+        "antecedenciaMaxDias": 10,
+        "grupoMaximo": 8,
+        "toleranciaMin": 15,
+        "mesas": [
+          {
+            "id": "C1",
+            "lugares": 6
+          },
+          {
+            "id": "C2",
+            "lugares": 6
+          }
+        ],
+        "bloqueios": [
+          {
+            "data": "2026-12-30"
+          }
+        ]
       }
     }
   ],
@@ -761,5 +819,27 @@
         "ultimoMin": 7
       }
     }
+  },
+  "reservas": {
+    "titulo": "Reserve sua mesa",
+    "sub": "Escolha o dia e o horário",
+    "motivos": [
+      "Aniversário",
+      "Confraternização",
+      "Reunião",
+      "Encontro",
+      "Outro"
+    ],
+    "combinados": [
+      "Se o grupo mudar de tamanho, avise a loja com antecedência."
+    ]
+  },
+  "vagas": {
+    "ativa": true,
+    "titulo": "Trabalhe com a gente",
+    "texto": "Formulário de teste.",
+    "cargos": ["Pizzaiolo", "Atendente", "Entregador"],
+    "turnos": ["Tarde", "Noite"],
+    "consentimento": "Autorizo o uso dos meus dados somente para esta seleção. Posso pedir a exclusão a qualquer momento."
   }
 }

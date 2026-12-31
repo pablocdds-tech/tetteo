@@ -17,15 +17,17 @@ Plataformas externas não foram reconstruídas: a versão própria só encaminha
 
 ## Na versão própria
 
-| Canal                                | Situação                             | Onde configurar                  |
-| ------------------------------------ | ------------------------------------ | -------------------------------- |
-| Pedido (Cardápio Web, iFood, outro)  | ✅ encaminhamento por link           | `lojas[].canais.pedido`          |
-| Google Maps                          | ✅ encaminhamento                    | `lojas[].canais.mapa`            |
-| WhatsApp                             | ✅ link `wa.me` com mensagem inicial | `lojas[].canais.whatsapp`        |
-| Instagram (perfil e posts)           | ✅ exibição a partir da configuração | `redes.instagram`, `instagram[]` |
-| Indicadores: demonstração e previsão | ✅                                   | `metricas`                       |
-| Sugestões                            | ✅ gravadas em arquivo local         | `DATA_DIR`                       |
-| Eventos de navegação                 | ✅ gravados em arquivo local         | `DATA_DIR`                       |
+| Canal                                | Situação                                                       | Onde configurar                  |
+| ------------------------------------ | -------------------------------------------------------------- | -------------------------------- |
+| Pedido (Cardápio Web, iFood, outro)  | ✅ encaminhamento por link                                     | `lojas[].canais.pedido`          |
+| Google Maps                          | ✅ encaminhamento                                              | `lojas[].canais.mapa`            |
+| WhatsApp                             | ✅ link `wa.me` com mensagem inicial                           | `lojas[].canais.whatsapp`        |
+| Instagram (perfil e posts)           | ✅ exibição a partir da configuração                           | `redes.instagram`, `instagram[]` |
+| Indicadores: demonstração e previsão | ✅                                                             | `metricas`                       |
+| Sugestões                            | ✅ gravadas em arquivo local                                   | `DATA_DIR`                       |
+| Eventos de navegação                 | ✅ gravados em arquivo local                                   | `DATA_DIR`                       |
+| Reservas                             | ✅ gravadas em arquivo local; confirmação por link de WhatsApp | `lojas[].reservas`, `reservas`   |
+| Candidaturas e currículos            | ✅ gravados em pasta privada                                   | `vagas`, `DATA_DIR`              |
 
 ## Dependem de credencial ou de confirmação na documentação oficial
 

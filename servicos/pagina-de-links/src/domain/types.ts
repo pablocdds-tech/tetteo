@@ -45,6 +45,42 @@ export type Loja = {
   };
   /** Chave da loja na fonte de indicadores ao vivo. */
   chaveMetricas?: string;
+  /** Regras de reserva de mesa. Ausente ou inativa = a loja não aceita reserva pelo site. */
+  reservas?: RegrasDeReserva;
+};
+
+export type Mesa = {
+  id: string;
+  lugares: number;
+  ambiente?: string;
+  /** Mesas que podem ser unidas a esta para grupos maiores. */
+  juntaCom?: string[];
+};
+
+export type RegrasDeReserva = {
+  ativa: boolean;
+  mesas: Mesa[];
+  /** Tempo médio de ocupação da mesa. */
+  duracaoMin: number;
+  /** Folga entre uma reserva e a seguinte na mesma mesa. */
+  intervaloMin: number;
+  /** De quanto em quanto tempo há um horário de chegada. */
+  passoMin: number;
+  /** Horários de chegada por dia da semana. Sem isto, valem os do salão menos a duração. */
+  janelas?: { dia: number; inicio: string; fim: string }[];
+  antecedenciaMinMin: number;
+  antecedenciaMaxDias: number;
+  /** Máximo de pessoas com reserva ao mesmo tempo, somando todas as mesas. */
+  limiteSimultaneo?: number;
+  /** Acima disto, o grupo é atendido pessoalmente, fora do site. */
+  grupoMaximo: number;
+  toleranciaMin: number;
+  bloqueios?: {
+    data: string;
+    inicio?: string;
+    fim?: string;
+    motivo?: string;
+  }[];
 };
 
 export type Avaliacao = {
@@ -124,6 +160,21 @@ export type ConfiguracaoDoSite = {
         ultimoMin?: number;
       }
     >;
+  };
+  reservas?: {
+    titulo: string;
+    sub?: string;
+    motivos: string[];
+    combinados: string[];
+  };
+  vagas?: {
+    ativa: boolean;
+    titulo: string;
+    texto?: string;
+    cargos: string[];
+    turnos: string[];
+    /** Texto do consentimento que a pessoa aceita ao enviar. */
+    consentimento: string;
   };
   /** Indica que o conteúdo é de demonstração e não representa dados reais. */
   demonstracao: boolean;

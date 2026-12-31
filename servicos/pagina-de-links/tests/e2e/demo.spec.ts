@@ -28,15 +28,32 @@ test.describe("configuração de demonstração", () => {
     await expect(page.locator(".redes a")).toHaveCount(0);
   });
 
-  test('reserva sem link aparece como "Em breve" e não é clicável', async ({
+  test("reserva e trabalhe apontam para as páginas próprias", async ({
     page,
   }) => {
     await abrir(page, HORA.aberto, "", DEMO);
-    const r = page.locator(".apoio-item[aria-disabled]");
-    await expect(r).toContainText("Reserve sua mesa");
-    await expect(r.locator("em")).toHaveText("Em breve");
-    expect(await r.evaluate((el) => el.tagName)).toBe("DIV");
-    await expect(page.locator(".apoio a")).toHaveCount(0);
+    await expect(page.locator(".apoio > a.apoio-item")).toHaveCount(2);
+    await expect(page.locator(".apoio-item[aria-disabled]")).toHaveCount(0);
+  });
+
+  test("as 30 mesas de exemplo vêm da configuração e permitem reservar", async ({
+    page,
+    request,
+  }) => {
+    const r = await request.get(
+      `${DEMO}/api/reservas/disponibilidade?loja=mossoro&data=2026-12-30&pessoas=8&agora=${encodeURIComponent(HORA.aberto)}`,
+    );
+    const { horarios } = await r.json();
+    expect(horarios.length).toBeGreaterThan(0);
+    expect(horarios.every((h: { disponivel: boolean }) => h.disponivel)).toBe(
+      true,
+    );
+    await page.goto(`${DEMO}/reservas`);
+    await expect(page.locator(".demo")).toBeVisible();
+    // uma loja só: o fluxo pula a escolha de unidade
+    await expect(page.getByRole("heading", { level: 2 })).toHaveText(
+      "Quantas pessoas vêm?",
+    );
   });
 
   test("a loja só mostra as ações que têm destino", async ({ page }) => {

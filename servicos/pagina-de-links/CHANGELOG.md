@@ -1,5 +1,11 @@
 # Registro de mudanças
 
+## 0.2.0 — 31/12/2026
+
+- Reservas em `/reservas`: unidade, pessoas, dia, ambiente, horário, dados, combinados, código, acompanhar e cancelar. Capacidade por mesas configuráveis, com união de mesas, folga, bloqueios e limite simultâneo.
+- Trabalhe conosco em `/trabalhe`: candidatura com currículo opcional e consentimento registrado.
+- Correção: em modo de prévia a sugestão não é mais gravada.
+
 ## 0.1.0 — 31/12/2026
 
 - Mapeamento da página de referência, das reservas e do trabalhe conosco.

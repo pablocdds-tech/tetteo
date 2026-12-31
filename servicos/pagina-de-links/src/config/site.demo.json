@@ -26,12 +26,18 @@
   "apoio": {
     "reserva": {
       "titulo": "Reserve sua mesa",
-      "sub": "Escolha o dia e o horário"
+      "sub": "Escolha o dia e o horário",
+      "link": "/reservas"
     },
     "sugestoes": {
       "mostrar": true,
       "titulo": "Mande sua sugestão",
       "sub": "Conte o que você gostaria de ver por aqui"
+    },
+    "trabalhe": {
+      "titulo": "Trabalhe com a gente",
+      "sub": "Envie a sua candidatura",
+      "link": "/trabalhe"
     }
   },
   "barraFixa": true,
@@ -114,6 +120,183 @@
           "tipo": "cardapioweb",
           "url": "https://vitalianopizzaria.com.br"
         }
+      },
+      "reservas": {
+        "ativa": true,
+        "duracaoMin": 90,
+        "intervaloMin": 15,
+        "passoMin": 30,
+        "antecedenciaMinMin": 60,
+        "antecedenciaMaxDias": 30,
+        "grupoMaximo": 12,
+        "toleranciaMin": 15,
+        "mesas": [
+          {
+            "id": "M01",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M02"]
+          },
+          {
+            "id": "M02",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M03",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M04"]
+          },
+          {
+            "id": "M04",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M05",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M06"]
+          },
+          {
+            "id": "M06",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M07",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M08"]
+          },
+          {
+            "id": "M08",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M09",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M10"]
+          },
+          {
+            "id": "M10",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M11",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M12"]
+          },
+          {
+            "id": "M12",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M13",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M14"]
+          },
+          {
+            "id": "M14",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M15",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M16"]
+          },
+          {
+            "id": "M16",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M17",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M18"]
+          },
+          {
+            "id": "M18",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M19",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M20"]
+          },
+          {
+            "id": "M20",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M21",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M22"]
+          },
+          {
+            "id": "M22",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M23",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M24"]
+          },
+          {
+            "id": "M24",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M25",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M26"]
+          },
+          {
+            "id": "M26",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M27",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M28"]
+          },
+          {
+            "id": "M28",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M29",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M30"]
+          },
+          {
+            "id": "M30",
+            "lugares": 4,
+            "ambiente": "Salão"
+          }
+        ]
       }
     }
   ],
@@ -181,5 +364,27 @@
   "metricas": {
     "fonte": "nenhuma",
     "intervaloMs": 20000
+  },
+  "reservas": {
+    "titulo": "Reserve sua mesa",
+    "sub": "Escolha o dia e o horário",
+    "motivos": [
+      "Aniversário",
+      "Confraternização",
+      "Reunião",
+      "Encontro",
+      "Outro"
+    ],
+    "combinados": [
+      "Se o grupo mudar de tamanho, avise a loja com antecedência."
+    ]
+  },
+  "vagas": {
+    "ativa": true,
+    "titulo": "Trabalhe com a gente",
+    "texto": "Conte um pouco sobre você. Leva poucos minutos.",
+    "cargos": ["Pizzaiolo", "Auxiliar de cozinha", "Atendente", "Entregador"],
+    "turnos": ["Noite"],
+    "consentimento": "Autorizo o uso dos meus dados somente para esta seleção. Posso pedir a exclusão a qualquer momento."
   }
 }

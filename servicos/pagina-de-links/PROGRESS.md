@@ -11,7 +11,7 @@ Atualizado em 31/12/2026.
 | 05 Design System           | Concluída                                                           | `src/styles/tokens.css`, `docs/design-system`                                                                                                |
 | 06 Arquitetura             | Concluída                                                           | `README.md`, `DECISIONS.md`                                                                                                                  |
 | 07 Componentes             | Concluída para links                                                | `src/components`                                                                                                                             |
-| 08 Páginas                 | Links concluída; reservas e trabalhe pendentes                      | `src/app/links`                                                                                                                              |
+| 08 Páginas                 | Links, reservas e trabalhe conosco concluídas                       | `src/app`                                                                                                                                    |
 | 09 Regras de negócio       | Concluída para links                                                | `src/domain`, `BUSINESS_RULES.md`                                                                                                            |
 | 10 Integrações             | Encaminhamentos prontos; fontes reais pendentes                     | `INTEGRATIONS.md`                                                                                                                            |
 | 11 Testes funcionais       | Concluída para o que foi implementado                               | `TEST_MATRIX.md`                                                                                                                             |
@@ -21,9 +21,7 @@ Atualizado em 31/12/2026.
 
 ## Onde parou
 
-A página de links está pronta e testada com dados fictícios. O próximo passo depende do
-dono: dados reais do Vitaliano e identidade visual. Depois: reservas, trabalhe conosco,
-fonte medida dos indicadores e banco.
+A página de links, as reservas e o trabalhe conosco estão prontos e testados com dados fictícios. O próximo passo depende do dono: dados reais do Vitaliano e identidade visual. Depois: painel da loja (reservas e candidaturas), fonte medida dos indicadores e banco.
 
 ## Problemas encontrados
 

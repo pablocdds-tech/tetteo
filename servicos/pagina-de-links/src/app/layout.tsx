@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { carregarConfiguracao } from "@/services/configuracao";
 import "@/styles/tokens.css";
 import "@/styles/links.css";
+import "@/styles/formularios.css";
 
 const titulo = Fredoka({
   subsets: ["latin"],

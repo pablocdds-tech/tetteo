@@ -74,5 +74,14 @@ Nenhuma reserva foi iniciada.
 
 ## Trabalhe conosco (PG-04 `#trabalhe`)
 
-A seção existe no site institucional. Sem interação, nenhum campo de formulário apareceu:
-vagas, filtros, campos e anexos ficam **não verificados**.
+A seção tem um botão que abre o formulário em uma janela sobre o site. Os campos abaixo
+foram **lidos no código da página**; o formulário não foi aberto nem preenchido.
+
+- Dados: nome completo, CPF, data de nascimento, e-mail, WhatsApp, CEP (preenche o bairro por consulta externa), bairro, "conte um pouco sobre você".
+- Vaga: cargos de interesse (busca e opção "outro"), turnos, unidade.
+- Perguntas: disponibilidade nos fins de semana, transporte próprio, experiência, por que quer trabalhar ali, se conhece alguém da equipe e quem.
+- Currículo em PDF ou Word.
+- Antes de aceitar, a página consulta o servidor para saber se aquela pessoa pode se candidatar (regra não visível).
+- Existe um segundo cadastro, para trabalho por diária, com termo de ciência.
+
+A versão própria é mais enxuta: ver `BUSINESS_RULES.md` e a decisão D15.
