@@ -1,0 +1,46 @@
+# Matriz de testes
+
+Execução de 31/12/2026, neste ambiente (Linux, Chromium 159 sem interface).
+**Tudo é emulação. Nenhum teste foi feito em aparelho físico, em Safari ou em Firefox.**
+
+| Tipo                                 | Comando                                | Resultado                                                                               |
+| ------------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------- |
+| Typecheck                            | `npm run typecheck`                    | sem erros                                                                               |
+| Lint                                 | `npm run lint`                         | sem erros                                                                               |
+| Unitários                            | `npm test`                             | 41 aprovados, 0 reprovados                                                              |
+| Ponta a ponta                        | `npm run test:e2e`                     | 121 aprovados, 0 reprovados (63 celular 430×932, 58 computador 1440×900)                |
+| Build                                | `npm run build`                        | concluído                                                                               |
+| Comparação visual                    | `node tools/comparar.mjs`              | 15 pares, divergência máxima 0,067%                                                     |
+| Acessibilidade (Lighthouse, celular) | Chrome DevTools MCP                    | 100                                                                                     |
+| SEO (Lighthouse, celular)            | Chrome DevTools MCP                    | 100                                                                                     |
+| Boas práticas (Lighthouse, celular)  | Chrome DevTools MCP                    | 96; a única falha era o ícone do site ausente, acrescentado depois (não medido de novo) |
+| LCP / CLS (laboratório)              | Chrome DevTools MCP, 4G lento e CPU 4× | LCP 3,7 s (acima da meta), CLS 0,02                                                     |
+
+## Cobertura por fluxo
+
+| Fluxo                                                            | Unitário    | Ponta a ponta | Observação                                       |
+| ---------------------------------------------------------------- | ----------- | ------------- | ------------------------------------------------ |
+| Navegação inicial e ordem das seções                             | —           | ✅            |                                                  |
+| Rolagem horizontal em 8 tamanhos, inclusive deitado              | —           | ✅            |                                                  |
+| Âncoras, atualizar, voltar, acesso direto                        | —           | ✅            |                                                  |
+| Status de funcionamento (7 horários)                             | ✅ 19 casos | ✅            | relógio simulado                                 |
+| Limites de horário, meia-noite, mudança de data                  | ✅          | ✅            |                                                  |
+| Datas especiais, pausa, vários intervalos, retirada, fuso        | ✅          | —             | só regra; a tela usa o mesmo resultado           |
+| Mudança de status sem recarregar                                 | —           | ✅            |                                                  |
+| Expandir, recolher, várias abertas                               | —           | ✅            |                                                  |
+| Animação (duração e curva) e movimento reduzido                  | —           | ✅            |                                                  |
+| Teclado e foco                                                   | —           | ✅            |                                                  |
+| Botões de pedido, mapa e WhatsApp                                | ✅ links    | ✅            | destinos fictícios; nenhum clique saiu da página |
+| Indicadores: exibição, atualização, dado indisponível, falha     | ✅ 10 casos | ✅ 7          |                                                  |
+| Mascote: falas, menu, Esc, clique fora, posição                  | ✅ 4        | ✅ 6          |                                                  |
+| Sugestão: validação, envio, robô, falha, servidor                | ✅          | ✅ 6          | grava em pasta de teste                          |
+| Avaliações: ordem, Ler tudo, setas, sem autoplay                 | ✅          | ✅ 4          |                                                  |
+| Instagram e links de apoio                                       | —           | ✅            |                                                  |
+| Origem e eventos                                                 | ✅          | ✅ 4          |                                                  |
+| Configuração de demonstração (dados ausentes)                    | —           | ✅ 5          |                                                  |
+| Reservas                                                         | —           | —             | não implementado                                 |
+| Trabalhe conosco                                                 | —           | —             | não implementado                                 |
+| Arrastar o carrossel com o mouse                                 | —           | —             | implementado, sem teste automatizado             |
+| Toque, gesto de arrastar, teclado virtual, área segura do iPhone | —           | —             | exige aparelho                                   |
+| WebKit e Firefox                                                 | —           | —             | bloqueado: navegadores ausentes                  |
+| Leitor de tela                                                   | —           | —             | não testado com leitor real                      |

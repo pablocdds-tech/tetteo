@@ -1,0 +1,51 @@
+# Página de links
+
+Aplicação independente (Next.js). Não depende do Tetteo.
+
+## Rodar localmente
+
+```bash
+cd servicos/pagina-de-links
+npm install
+npm run dev          # http://localhost:3100/links
+```
+
+Sem configuração, abre o conteúdo de demonstração (`src/config/site.demo.json`).
+Para usar outro arquivo: `SITE_CONFIG=caminho/do/site.json npm run dev`.
+Variáveis em `.env.example`.
+
+## Verificar
+
+```bash
+npm run check        # typecheck, lint e testes unitários
+npm run build
+npm run test:e2e     # precisa do build; sobe dois servidores de teste sozinho
+```
+
+Os testes de ponta a ponta usam um Chromium já instalado, quando existe
+(`CHROME_PATH` ou `/opt/pw-browsers/chromium`); senão rode `npx playwright install chromium`.
+
+## Estrutura
+
+```
+src/domain/      regras de negócio puras, com testes (*.test.ts)
+src/services/    de onde vêm e para onde vão os dados (arquivo hoje; banco ou Tetteo depois)
+src/components/  apresentação
+src/app/         rotas e API
+src/styles/      tokens e estilos
+src/config/      conteúdo de demonstração
+tests/           fixture fictício e testes de ponta a ponta
+tools/           captura da referência e comparação visual
+docs/            evidências e documentação
+```
+
+## Manutenção
+
+- **Conteúdo, tema, lojas, horários, links, mensagens do mascote:** arquivo de configuração (formato em `src/domain/types.ts`).
+- **Regras:** `src/domain`. Mude a regra e o teste juntos.
+- **Trocar arquivo por banco:** só `src/services`.
+- **Comparar com a referência:** `tools/comparar.mjs` (instruções no topo do arquivo). Depende dos dados capturados em `docs/discovery/raw/`, que não vão para o git; `tools/capturar-referencia.mjs` e `tools/gerar-fixture-referencia.mjs` os recriam.
+
+Documentos: `PROJECT_CONTEXT.md`, `PROGRESS.md`, `PENDING.md`, `DECISIONS.md`, `REQUIREMENTS.md`,
+`FUNCTIONAL_INVENTORY.md`, `VISUAL_INVENTORY.md`, `INTERACTION_MAP.md`, `BUSINESS_RULES.md`,
+`INTEGRATIONS.md`, `TEST_MATRIX.md`, `CHANGELOG.md`.

@@ -1,0 +1,32 @@
+{
+  "name": "links-vitaliano",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Página de links com lojas, funcionamento, indicadores ao vivo, avaliações e mascote. Aplicação independente, configurável por arquivo.",
+  "scripts": {
+    "dev": "next dev -p 3100",
+    "build": "next build",
+    "start": "next start -p 3100",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src tests",
+    "test": "tsx --test \"src/**/*.test.ts\"",
+    "test:e2e": "playwright test --trace off",
+    "check": "npm run typecheck && npm run lint && npm run test"
+  },
+  "dependencies": {
+    "next": "16.5.3",
+    "react": "19.2.8",
+    "react-dom": "19.2.8",
+    "server-only": "^0.0.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "16.5.3",
+    "tsx": "^4",
+    "typescript": "^5"
+  }
+}
