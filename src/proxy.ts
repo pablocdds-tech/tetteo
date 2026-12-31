@@ -9,10 +9,14 @@ import {
   ambienteDaRequisicao,
   configurarCardapio,
   configurarDominios,
+  configurarLinks,
   destinoEntreAmbientes,
   destinoNoCardapio,
+  destinoNosLinks,
   ehCardapio,
   ehHostDeCardapio,
+  ehHostDeLinks,
+  ehLinks,
   urlDaRequisicaoPublica,
 } from "@/lib/dominios-publicos";
 
@@ -22,8 +26,9 @@ import { authConfigBase } from "@/core/auth/config-base";
  * Roda antes de qualquer página, no servidor.
  *
  * Nada no Tetteo é público: só a tela de login e os arquivos estáticos
- * passam; todo o resto exige sessão válida. A exceção é o endereço do cardápio
- * (`APP_CARDAPIO_URL`), que mostra só o cardápio e nunca o sistema.
+ * passam; todo o resto exige sessão válida. As exceções são dois endereços do
+ * cliente, que nunca mostram o sistema: o do cardápio (`APP_CARDAPIO_URL`) e o
+ * da página de links (`APP_LINKS_URL`).
  *
  * (No Next.js 16 este arquivo se chamava `middleware.ts`. Foi renomeado para
  * `proxy.ts` — mesma função, nome novo.)
@@ -32,7 +37,7 @@ const { auth } = NextAuth(authConfigBase);
 // A chamada direta conserva o authorized e o redirecionamento do Auth.js.
 const verificarSessao = auth as NextMiddleware;
 
-const PAGINA_INEXISTENTE = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Página não encontrada</title><body style="font:17px/1.5 system-ui;margin:15vh auto;max-width:22rem;padding:0 1rem;text-align:center"><p>Esta página não existe.</p><p><a href="/" style="color:#a81f1f">Ver o cardápio</a></p>`;
+const PAGINA_INEXISTENTE = `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Página não encontrada</title><body style="font:17px/1.5 system-ui;margin:15vh auto;max-width:22rem;padding:0 1rem;text-align:center"><p>Esta página não existe.</p><p><a href="/" style="color:#a81f1f">Voltar ao início</a></p>`;
 const naoExiste = () =>
   new NextResponse(PAGINA_INEXISTENTE, {
     status: 404,
@@ -40,9 +45,12 @@ const naoExiste = () =>
   });
 
 /** O endereço do cliente: reescreve por dentro o que existe e nega o resto. */
-function noCardapio(request: NextRequest) {
+function noEnderecoAberto(
+  request: NextRequest,
+  destinoDe: typeof destinoNoCardapio,
+) {
   const { pathname } = request.nextUrl;
-  const destino = destinoNoCardapio(pathname, request.method);
+  const destino = destinoDe(pathname, request.method);
   if (destino.passar) return NextResponse.next();
   if (!destino.interno) return naoExiste();
   const url = request.nextUrl.clone();
@@ -78,12 +86,21 @@ export default async function proxy(
     config,
     process.env.APP_URL,
   );
-  if (ehCardapio(request.headers, cardapio)) return noCardapio(request);
-  // Host de cardápio sem configuração, e a página do cliente fora do endereço
+  if (ehCardapio(request.headers, cardapio))
+    return noEnderecoAberto(request, destinoNoCardapio);
+  const links = configurarLinks(
+    process.env.APP_LINKS_URL,
+    config,
+    process.env.APP_URL,
+  );
+  if (ehLinks(request.headers, links))
+    return noEnderecoAberto(request, destinoNosLinks);
+  // Endereço do cliente sem configuração, e página do cliente fora do endereço
   // dela: nos dois casos não existe.
   if (
     ehHostDeCardapio(request.headers) ||
-    /^\/pedir(?:\/|$)/.test(request.nextUrl.pathname)
+    ehHostDeLinks(request.headers) ||
+    /^\/(?:pedir|bio)(?:\/|$)/.test(request.nextUrl.pathname)
   )
     return naoExiste();
   const ambiente = ambienteDaRequisicao(request.headers, config);
@@ -163,8 +180,8 @@ export default async function proxy(
  *                      de contas configuradas; outras rotas continuam privadas.
  *
  * O SEGUNDO filtro existe por causa das exceções acima: elas valem para o
- * sistema, não para o cardápio. Em qualquer host `cardapio.`, o login e as
- * rotas de máquina também passam por aqui, e recebem 404.
+ * sistema, não para o cliente. Em qualquer host `cardapio.` ou `links.`, o
+ * login e as rotas de máquina também passam por aqui, e recebem 404.
  */
 export const config = {
   matcher: [
@@ -172,6 +189,10 @@ export const config = {
     {
       source: "/((?!_next/static/).*)",
       has: [{ type: "host", value: "cardapio\\..*" }],
+    },
+    {
+      source: "/((?!_next/static/).*)",
+      has: [{ type: "host", value: "links\\..*" }],
     },
   ],
 };

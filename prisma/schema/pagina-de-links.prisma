@@ -1,0 +1,62 @@
+/// A página do link da bio: o que está no ar e o rascunho da unidade.
+model LinksPagina {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  /// Uma única unidade no ar por instalação (índice parcial na migração).
+  publicada Boolean @default(false)
+  revisao Int @default(0)
+  conteudo Json
+  publicadoEm DateTime?
+  publicadoPor String?
+  /// Conta os salvamentos do rascunho; com a revisão, forma a ficha da tela.
+  rascunhoNumero Int @default(0)
+  rascunho Json?
+  rascunhoEm DateTime?
+  rascunhoPor String?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@unique([organizacaoId, unidadeId])
+  @@map("links_pagina")
+}
+
+/// O que já esteve no ar, para poder voltar atrás.
+model LinksVersao {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  revisao Int
+  mudancas String
+  por String
+  conteudo Json
+  criadoEm DateTime @default(now())
+  @@unique([organizacaoId, unidadeId, revisao])
+  @@map("links_versao")
+}
+
+/// Sugestão deixada pelo cliente na página.
+model LinksSugestao {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  nome String
+  texto String
+  arquivadaEm DateTime?
+  arquivadaPor String?
+  criadoEm DateTime @default(now())
+  @@index([organizacaoId, unidadeId, arquivadaEm, criadoEm])
+  @@map("links_sugestao")
+}
+
+/// Visitas e toques por dia. Só a soma: nada identifica quem visitou.
+model LinksContagem {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  /// Dia da loja, AAAA-MM-DD.
+  dia String
+  evento String
+  total Int @default(0)
+  @@unique([organizacaoId, unidadeId, dia, evento])
+  @@map("links_contagem")
+}
