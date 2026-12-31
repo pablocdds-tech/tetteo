@@ -2893,7 +2893,7 @@ Expected: os três terminam sem erro, sem aviso novo do ESLint além dos cinco a
 
 Se a `main` andar antes da publicação, refaça este passo depois de integrar.
 
-- [ ] **Step 2: Varrer o que vai ser publicado**
+- [x] **Step 2: Varrer o que vai ser publicado**
 
 ```bash
 git diff origin/main...HEAD | grep -n -E "eyJ[A-Za-z0-9_-]{30,}|AIza[0-9A-Za-z_-]{20,}|oaiapp_[A-Za-z0-9]{12,}|sk-[A-Za-z0-9]{20,}|sv-[0-9a-f]{8}-[0-9a-f]{4}|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}" | grep -v -E "127\.0\.0\.1|203\.0\.113\." || echo "nada encontrado"
@@ -2902,7 +2902,7 @@ git status --short
 
 Expected: `nada encontrado` — nenhum token, nenhuma chave, nenhum endereço do servidor e nenhum nome real de instância. Os telefones dos testes são fictícios (`55119…`). A imagem de teste da prova fica fora do repositório.
 
-- [ ] **Step 3: Pedir o sim do dono e abrir o pull request**
+- [x] **Step 3: Pedir o sim do dono e abrir o pull request**
 
 **Pare e peça a confirmação do dono.** Diga, em português simples: a foto vai inteira para a OpenAI, pelo plano dele, com tudo o que estiver nela; nada é gravado no Tetteo; e uma foto deve pesar mais no consumo do plano do que um texto (a prova mede quanto).
 
@@ -2938,9 +2938,9 @@ CORPO
 )"
 ```
 
-Expected: o endereço do pull request.
+Expected: o endereço do pull request. Feito em 31/12/2026: o dono disse "Pode"; a `main` não tinha andado, então não houve o que integrar nem o que refazer; pull request 36.
 
-- [ ] **Step 4: Integrar e conferir a publicação**
+- [x] **Step 4: Integrar e conferir a publicação**
 
 ```bash
 gh pr merge --merge
@@ -2952,9 +2952,9 @@ Acompanhe a publicação no Dokploy até `done`. Depois:
 npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo>
 ```
 
-Expected: a mesma situação de antes — número conectado, mensagens chegando, aparelho pareado, sem pausa.
+Expected: a mesma situação de antes — número conectado, mensagens chegando, aparelho pareado, sem pausa. Feito em 31/12/2026: o contêiner novo subiu cerca de três minutos depois da integração e o canal ficou como estava.
 
-- [ ] **Step 5: A prova no servidor, com uma imagem de teste**
+- [x] **Step 5: A prova no servidor, com uma imagem de teste**
 
 Faça **antes** de dizer ao dono que a foto está pronta. A imagem é um número escrito num fundo branco, gerada na hora, fora do repositório. No Windows:
 
@@ -2966,7 +2966,7 @@ Add-Type -AssemblyName System.Drawing; $b = New-Object System.Drawing.Bitmap 480
 npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login do dono no Tetteo> --pergunta "O que está escrito nesta imagem?" --foto "<pasta temporária>/duke-foto-de-teste.png" --depois "Repita só o número que estava na imagem."
 ```
 
-Expected: a primeira resposta traz `DUKE 4821`; a segunda traz `4821`, sem a imagem ter sido enviada de novo; as duas com o modelo do dono e desfecho de resposta.
+Expected: a primeira resposta traz `DUKE 4821`; a segunda traz `4821`, sem a imagem ter sido enviada de novo; as duas com o modelo do dono e desfecho de resposta. Feito em 31/12/2026: foi isso, em 3,5 s e 1,4 s; nenhuma linha da tabela abaixo foi necessária. O detalhe está em `docs/duke.md`, "O que a prova da foto mostrou".
 
 O que fazer se não for isso:
 
