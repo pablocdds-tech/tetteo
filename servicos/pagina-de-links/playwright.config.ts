@@ -78,6 +78,10 @@ export default defineConfig({
       WHATSAPP_EVOLUTION_INSTANCIA: "instancia-de-teste",
       WHATSAPP_EVOLUTION_CHAVE: "chave-somente-para-os-testes",
       WHATSAPP_PRAZO_MS: "1200",
+      // Cardápio Web de mentira, que o teste dos tempos ao vivo sobe nesta porta.
+      CARDAPIOWEB_URL: "http://127.0.0.1:3191",
+      CARDAPIOWEB_CHAVE: "chave-cw-de-teste",
+      CARDAPIOWEB_INTERVALO_MS: "700",
       // Agendador dos lembretes: roda a cada 1,5 s e enxerga sempre o mesmo instante,
       // 28/12/2026 às 10h30 em Fortaleza (dentro do horário de envio).
       LEMBRETES_INTERVALO_MS: "1500",

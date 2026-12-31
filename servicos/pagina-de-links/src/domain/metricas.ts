@@ -42,7 +42,7 @@ export type MetricasDaLoja = {
 export type OpcoesDeCalculo = {
   janelaMin?: number; // média móvel, padrão 60
   amostraMinima?: number; // padrão 3
-  atrasoMaximoMin?: number; // sem pedido pronto há tanto tempo: não mostra. Padrão 30
+  atrasoMaximoMin?: number; // sem pedido terminado há tanto tempo: não mostra. Padrão 30
   tempoMaximoMin?: number; // tempos acima disso são descartados como discrepantes. Padrão 180
   metaCozinhaMin?: number; // acima da meta: "a todo vapor"
 };
@@ -71,59 +71,77 @@ export function calcularMetricas(
   const valido = (d: number | null): d is number =>
     d != null && d >= 0 && d <= tempoMaximo;
 
-  // Só delivery concluído na cozinha; cancelados e agendados distorcem o tempo.
-  const prontos = pedidos
-    .filter(
-      (p) => p.tipo === "delivery" && !p.cancelado && !p.agendado && p.prontoEm,
-    )
-    .filter((p) => Date.parse(p.prontoEm!) <= t)
-    .sort((a, b) => Date.parse(b.prontoEm!) - Date.parse(a.prontoEm!));
-  if (!prontos.length) return { mostrar: false, motivo: "sem_dados" };
-
-  const ultimo = prontos[0];
-  if ((t - Date.parse(ultimo.prontoEm!)) / MIN > atrasoMaximo)
+  // Cancelados e agendados distorcem o tempo.
+  const uteis = pedidos.filter(
+    (p) => p.tipo === "delivery" && !p.cancelado && !p.agendado,
+  );
+  // Cada tempo vale pela hora em que terminou: cozinha pelo "pronto", entrega e
+  // casa pela chegada. Um lado parado não esconde nem envelhece o outro.
+  const terminados = (fim: "prontoEm" | "entregueEm") => {
+    const hora = (p: PedidoEvento) => Date.parse(p[fim] ?? "");
+    const lista = uteis
+      .filter((p) => hora(p) <= t)
+      .sort((x, y) => hora(y) - hora(x));
+    const parado =
+      lista.length > 0 && (t - hora(lista[0])) / MIN > atrasoMaximo;
+    return {
+      algum: lista.length > 0,
+      parado,
+      lista: parado ? [] : lista.filter((p) => (t - hora(p)) / MIN <= janela),
+    };
+  };
+  const prontos = terminados("prontoEm");
+  const entregues = terminados("entregueEm");
+  if (!prontos.algum && !entregues.algum)
+    return { mostrar: false, motivo: "sem_dados" };
+  if (!prontos.lista.length && !entregues.lista.length)
     return { mostrar: false, motivo: "dados_atrasados" };
 
-  const naJanela = prontos.filter(
-    (p) => (t - Date.parse(p.prontoEm!)) / MIN <= janela,
+  const tempos = (
+    lista: PedidoEvento[],
+    f: (p: PedidoEvento) => number | null,
+  ) => lista.map(f).filter(valido);
+  const cozinha = tempos(prontos.lista, (p) =>
+    dif(p.aceitoEm ?? p.criadoEm, p.prontoEm),
   );
-  const cozinha = naJanela
-    .map((p) => dif(p.aceitoEm ?? p.criadoEm, p.prontoEm))
-    .filter(valido);
-  if (cozinha.length < amostraMinima)
+  const total = tempos(entregues.lista, (p) => dif(p.criadoEm, p.entregueEm));
+  if (cozinha.length < amostraMinima && total.length < amostraMinima)
     return {
       mostrar: false,
       motivo: "amostra_insuficiente",
-      amostra: cozinha.length,
+      amostra: Math.max(cozinha.length, total.length),
     };
 
-  const aceitacao = naJanela
-    .map((p) => dif(p.criadoEm, p.aceitoEm))
-    .filter(valido);
-  const espera = naJanela.map((p) => dif(p.prontoEm, p.saiuEm)).filter(valido);
-  const rota = naJanela.map((p) => dif(p.saiuEm, p.entregueEm)).filter(valido);
-  const total = naJanela
-    .map((p) => dif(p.criadoEm, p.entregueEm))
-    .filter(valido);
-  const cozinhaMin = arred(media(cozinha))!;
+  const aceitacao = tempos(prontos.lista, (p) => dif(p.criadoEm, p.aceitoEm));
+  const espera = tempos(prontos.lista, (p) => dif(p.prontoEm, p.saiuEm));
+  const rota = tempos(entregues.lista, (p) => dif(p.saiuEm, p.entregueEm));
+  const cozinhaMin =
+    cozinha.length >= amostraMinima ? arred(media(cozinha)) : undefined;
+  const ultimo = prontos.lista[0];
   const ultimoMin = arred(
-    dif(ultimo.aceitoEm ?? ultimo.criadoEm, ultimo.prontoEm),
+    dif(ultimo?.aceitoEm ?? ultimo?.criadoEm, ultimo?.prontoEm),
   );
 
   return {
     mostrar: true,
     natureza: "medido",
     janela: "hora",
-    todoVapor: o.metaCozinhaMin != null && cozinhaMin > o.metaCozinhaMin,
+    todoVapor:
+      o.metaCozinhaMin != null &&
+      cozinhaMin != null &&
+      cozinhaMin > o.metaCozinhaMin,
     aceitacaoMin: arred(media(aceitacao)),
     cozinhaMin,
     esperaEntregadorMin: arred(media(espera)),
     // "Entrega" só existe com pedidos que de fato saíram e chegaram
     entregaMin: rota.length >= amostraMinima ? arred(media(rota)) : undefined,
     casaMin: total.length >= amostraMinima ? arred(media(total)) : undefined,
-    ultimoMin: ultimoMin != null && valido(ultimoMin) ? ultimoMin : undefined,
-    ultimoEm: ultimo.prontoEm,
-    amostra: cozinha.length,
+    ultimoMin:
+      cozinhaMin != null && ultimoMin != null && valido(ultimoMin)
+        ? ultimoMin
+        : undefined,
+    ultimoEm: ultimo?.prontoEm,
+    amostra: cozinhaMin != null ? cozinha.length : total.length,
     atualizadoEm: agora.toISOString(),
   };
 }
@@ -147,7 +165,7 @@ const TITULO: Record<NonNullable<MetricasDaLoja["natureza"]>, string> = {
   demonstracao: "Demonstração",
 };
 
-/** Loja fechada, sem dados ou sem tempo de cozinha: não aparece nada. */
+/** Loja fechada, sem dados ou sem nenhum tempo medido: não aparece nada. */
 export function apresentarMetricas(
   m: MetricasDaLoja | undefined,
   lojaAberta: boolean,
@@ -156,16 +174,23 @@ export function apresentarMetricas(
     !m ||
     !m.mostrar ||
     !lojaAberta ||
-    !(m.todoVapor || Number(m.cozinhaMin) > 0)
+    !(m.todoVapor || Number(m.cozinhaMin) > 0 || Number(m.casaMin) > 0)
   )
     return { faixa: null, quadro: null };
   const natureza = m.natureza ?? "medido";
   if (m.todoVapor) return { faixa: "Cozinha a todo vapor agora", quadro: null };
   const faixa = m.ultimoMin
     ? "Último pedido pronto em"
-    : "Saindo da cozinha em";
-  const faixaValor = `${m.ultimoMin || m.cozinhaMin} min`;
-  const colunas = [{ rotulo: "Cozinha", valor: `${m.cozinhaMin} min` }];
+    : m.cozinhaMin
+      ? "Saindo da cozinha em"
+      : "Na sua casa em";
+  const faixaValor =
+    m.ultimoMin || m.cozinhaMin
+      ? `${m.ultimoMin || m.cozinhaMin} min`
+      : `~${m.casaMin} min`;
+  const colunas: { rotulo: string; valor: string; destaque?: boolean }[] = [];
+  if (m.cozinhaMin)
+    colunas.push({ rotulo: "Cozinha", valor: `${m.cozinhaMin} min` });
   if (m.entregaMin)
     colunas.push({ rotulo: "Entrega", valor: `${m.entregaMin} min` });
   if (m.casaMin)
@@ -173,7 +198,7 @@ export function apresentarMetricas(
       rotulo: "Na sua casa",
       valor: `~${m.casaMin} min`,
       destaque: true,
-    } as never);
+    });
   return {
     faixa,
     faixaValor,

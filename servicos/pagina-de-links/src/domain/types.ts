@@ -149,7 +149,11 @@ export type ConfiguracaoDoSite = {
   instagram: PostInstagram[];
   mascote: { nome: string; mensagens: MensagemMascote[] };
   metricas: {
-    fonte: "nenhuma" | "demonstracao" | "previsao";
+    fonte: "nenhuma" | "demonstracao" | "previsao" | "cardapioweb";
+    /** Fonte "cardapioweb": a loja medida. Ausente = a primeira. */
+    lojaId?: string;
+    /** A loja confirmou que dá baixa quando o pedido chega ao cliente. */
+    baixaNaEntrega?: boolean;
     intervaloMs: number;
     /** Usado pelas fontes "demonstracao" e "previsao". */
     valores?: Record<

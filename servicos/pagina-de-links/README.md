@@ -98,6 +98,7 @@ A página de links é uma aplicação própria no Dokploy, separada do Tetteo. A
 | `WHATSAPP_EVOLUTION_URL`       | Endereço da Evolution                                                | Não      |
 | `WHATSAPP_EVOLUTION_INSTANCIA` | Instância (número) que envia os avisos                               | Não      |
 | `WHATSAPP_EVOLUTION_CHAVE`     | Chave da Evolution                                                   | **Sim**  |
+| `CARDAPIOWEB_CHAVE`            | Chave da API do Cardápio Web, para medir os tempos ao vivo           | **Sim**  |
 | `SITE_CONFIG`                  | Só se quiser outro arquivo de partida                                | Não      |
 
 Sem as variáveis do painel, o site sobe com o conteúdo de demonstração e o painel desligado. Sem as da Evolution, os avisos ficam desligados.

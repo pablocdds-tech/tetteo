@@ -144,14 +144,25 @@ describe("indicadores ao vivo", () => {
       "amostra_insuficiente",
     );
   });
-  it("dados atrasados (nenhum pedido pronto há mais de 30 min): não mostra", () => {
+  it("dados atrasados (nada pronto nem entregue há 30 min): não mostra", () => {
     assert.equal(
       calcularMetricas(
-        [pedido("1", 31, 8), pedido("2", 35, 9), pedido("3", 40, 9)],
+        [pedido("1", 43, 8), pedido("2", 45, 9), pedido("3", 50, 9)],
         agora,
       ).motivo,
       "dados_atrasados",
     );
+  });
+  it("cozinha parada há mais de 30 min some, sem esconder as entregas recentes", () => {
+    const m = calcularMetricas(
+      [pedido("1", 31, 8), pedido("2", 35, 9), pedido("3", 40, 9)],
+      agora,
+    );
+    assert.equal(m.mostrar, true);
+    assert.equal(m.cozinhaMin, undefined);
+    assert.equal(m.ultimoMin, undefined);
+    assert.equal(m.entregaMin, 10);
+    assert.equal(m.casaMin, 22);
   });
   it("tempos discrepantes e negativos ficam fora da média", () => {
     const m = calcularMetricas(

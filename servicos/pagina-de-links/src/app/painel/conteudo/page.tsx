@@ -16,6 +16,7 @@ import {
 } from "@/domain/avisos";
 import { listarMidia } from "@/services/armazenamento";
 import { estadoDeTrabalho, listarVersoes } from "@/services/configuracao";
+import { situacaoDaMedicao } from "@/services/pedidos";
 import { exigir } from "@/services/sessao";
 
 const NOVAS = 2; // linhas em branco no fim de cada lista, para acrescentar
@@ -35,6 +36,8 @@ const ROTULO_SECAO: Record<string, string> = {
   instagram: "Instagram",
   mascote: "Mascote",
   vagas: "Vagas e reservas",
+  indicadores: "Tempos ao vivo",
+  avisos: "Avisos por WhatsApp",
   loja: "Loja",
   lojaNova: "Nova loja",
   lojaRemover: "Loja removida",
@@ -51,7 +54,11 @@ export default async function Conteudo({
   await exigir("conteudo");
   const p = await searchParams;
   const { cfg, noAr, rascunho, ficha } = await estadoDeTrabalho();
-  const [versoes, midia] = await Promise.all([listarVersoes(), listarMidia()]);
+  const [versoes, midia, medicao] = await Promise.all([
+    listarVersoes(),
+    listarMidia(),
+    situacaoDaMedicao(cfg),
+  ]);
   const salvo = typeof p.salvo === "string" ? p.salvo : "";
   const lojas: [string, string][] = [
     ["", "Nenhuma"],
@@ -555,6 +562,46 @@ export default async function Conteudo({
             rotulo="Reservas: combinados"
             valor={cfg.reservas?.combinados.join("\n")}
             dica="Um por linha. A tolerância de atraso e o tempo de mesa já aparecem sozinhos."
+          />
+        </FormularioDeConteudo>
+      </Secao>
+
+      <Secao
+        titulo="Tempos ao vivo"
+        id="indicadores"
+        aberta={salvo === "indicadores"}
+      >
+        <p className="apoio-texto">
+          Tempo médio de cozinha, de entrega e até a casa do cliente, medidos
+          nos pedidos de delivery do Cardápio Web. Aparecem só com a loja aberta
+          e com pelo menos 3 pedidos.
+        </p>
+        <p data-teste="medicao">
+          {!medicao.ligado
+            ? "Medição desligada: falta a chave do Cardápio Web no servidor."
+            : medicao.erro
+              ? `Medição com problema: ${medicao.erro}`
+              : medicao.medida?.mostrar
+                ? `Medido agora (${medicao.medida.janela === "dia" ? "média de hoje" : "última hora"}): ${[
+                    ["cozinha", medicao.medida.cozinhaMin],
+                    ["entrega", medicao.medida.entregaMin],
+                    ["na casa do cliente", medicao.medida.casaMin],
+                  ]
+                    .filter(([, v]) => v)
+                    .map(([r, v]) => `${r} ${v} min`)
+                    .join(", ")}.`
+                : "Medição ligada, ainda sem pedidos suficientes."}
+        </p>
+        <FormularioDeConteudo secao="indicadores" {...f}>
+          <Caixa
+            nome="medir"
+            rotulo="Mostrar os tempos medidos na página"
+            marcada={cfg.metricas.fonte === "cardapioweb"}
+          />
+          <Caixa
+            nome="baixaNaEntrega"
+            rotulo="A baixa do pedido é dada quando ele chega ao cliente (libera os tempos de entrega e na sua casa)"
+            marcada={cfg.metricas.baixaNaEntrega === true}
           />
         </FormularioDeConteudo>
       </Secao>

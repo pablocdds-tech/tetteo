@@ -1,5 +1,10 @@
 # Registro de mudanças
 
+## 0.9.0 — 31/12/2026
+
+- Tempos ao vivo medidos nos pedidos de delivery do Cardápio Web: cozinha, entrega e na sua casa.
+- Seção "Tempos ao vivo" no painel de conteúdo, com o que está sendo medido.
+
 ## 0.8.1 — 31/12/2026
 
 - Cópia de segurança diária do volume `/dados`, com conferência, retenção e passo a passo de restauração.

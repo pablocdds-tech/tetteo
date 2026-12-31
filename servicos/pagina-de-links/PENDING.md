@@ -17,12 +17,12 @@
 - **Avisos por WhatsApp sem prova real**: o envio foi testado contra uma Evolution de mentira. Falta ligar a uma instância de verdade (endereço, instância e chave no servidor) e mandar uma mensagem real. O número de atendimento a clientes precisa estar conectado na Evolution.
 - **Avisos**: não há aviso para candidaturas ou sugestões; a confirmação de entrega e a resposta do cliente não voltam para o painel.
 - **Agendador dos lembretes**: roda dentro do servidor, de 5 em 5 minutos. Se o servidor ficar fora do ar durante todo o horário de envio (da hora configurada até as 21h), os lembretes daquele dia não saem sozinhos; o botão do painel resolve. Com mais de uma instância do servidor, só uma deve manter o agendador ligado.
-- **Fonte medida de indicadores** (Saipos/Tetteo).
+- **Tempos ao vivo**: falta a chave do Cardápio Web no servidor, ligar no painel e confirmar quem dá a baixa da entrega.
 - **Banco de dados**: hoje é arquivo local.
 - **Prévia**: mostra as três páginas com o rascunho, mas os links internos da página (reserva, trabalhe) saem da prévia; use os atalhos da faixa do topo. As imagens enviadas valem na hora, sem passar pelo rascunho.
 - **Um rascunho só**: é compartilhado por todos os usuários com o papel de conteúdo; não há rascunho por pessoa.
 - **Imagens**: o painel aceita JPG, PNG e WebP até 2 MB e guarda como vieram; não redimensiona nem converte.
-- **Fonte dos indicadores** e janelas próprias de horário de reserva: ainda só no arquivo de partida.
+- Janelas próprias de horário de reserva: ainda só no arquivo de partida.
 - **Usuários do painel** ficam em variável de ambiente; trocar senha exige gerar o hash de novo e reiniciar. Não há segundo fator.
 - **Prazo de guarda** de candidaturas: a exclusão é manual, uma a uma.
 - **Avaliações e Instagram automáticos**: hoje vêm do arquivo de configuração.
