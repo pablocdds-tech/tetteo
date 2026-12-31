@@ -24,6 +24,7 @@ model CardapioWebConexao {
   desconectadaEm DateTime?
   criadoEm DateTime @default(now())
   atualizadoEm DateTime @updatedAt
+  recebimentos CardapioWebRecebimento[]
   @@unique([organizacaoId, unidadeId, ambiente, clientId])
   @@unique([ambiente, clientId, merchantId])
   @@map("cardapioweb_conexao")
@@ -66,6 +67,14 @@ model CardapioWebRecebimento {
   merchantId Int
   merchantNome String
   ativo Boolean @default(false)
+  /// API_KEY (legado) ou OAUTH. Os dois modelos nunca se misturam sozinhos.
+  autenticacao String @default("API_KEY")
+  conexaoId String?
+  conexao CardapioWebConexao? @relation(fields: [conexaoId], references: [id], onDelete: Restrict)
+  falhasSeguidas Int @default(0)
+  /// Formas de pagamento e entregadores lidos do fornecedor, para o de-para.
+  cadastros Json?
+  cadastrosEm DateTime?
   apiKeyCifrada String?
   webhookTokenHash String?
   apiPendenteCifrada String?
@@ -84,6 +93,11 @@ model CardapioWebRecebimento {
   atualizadoEm DateTime @updatedAt
   eventos CardapioWebEvento[]
   pedidos CardapioWebPedido[]
+  vinculos CardapioWebVinculo[]
+  saidas CardapioWebSaida[]
+  importacoes CardapioWebImportacao[]
+  divergencias CardapioWebDivergencia[]
+  execucoes CardapioWebExecucao[]
   @@unique([ambiente, merchantId])
   @@unique([organizacaoId, unidadeId, id])
   @@index([organizacaoId, unidadeId, ambiente])
@@ -130,7 +144,179 @@ model CardapioWebPedido {
   atualizadoNoProvedorEm DateTime
   conferidoEm DateTime @default(now())
   pdvPublicadoEm DateTime?
+  /// AO_VIVO (webhook/consulta) ou HISTORICO (importação: nunca vira cartão).
+  registro String @default("AO_VIVO")
+  /// Resumo gerencial sem nome, telefone ou endereço do cliente.
+  gerencial Json?
   @@unique([recebimentoId, orderId])
   @@index([organizacaoId, unidadeId, atualizadoNoProvedorEm])
   @@map("cardapioweb_pedido")
+}
+
+/// Modo de operação e capacidades da integração, por unidade e ambiente.
+model CardapioWebConfiguracao {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  unidade Unidade @relation(fields: [organizacaoId, unidadeId], references: [organizacaoId, id], onDelete: Restrict)
+  ambiente String
+  modo String @default("OBSERVACAO")
+  capacidades Json
+  versao Int @default(1)
+  atualizadoPorId String?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@unique([organizacaoId, unidadeId, ambiente])
+  @@map("cardapioweb_configuracao")
+}
+
+/// Liga um pedido criado no Tetteo ao pedido correspondente na Cardápio Web.
+model CardapioWebVinculo {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  recebimentoId String
+  recebimento CardapioWebRecebimento @relation(fields: [organizacaoId, unidadeId, recebimentoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  /// order_id enviado: estável para o mesmo pedido interno.
+  referencia String
+  /// Ids do PDV, sem chave estrangeira: o conector só lê o dado do App dono.
+  pdvPedidoId String
+  vendaId String
+  numero String
+  modalidade String
+  totalCentavos Int
+  orderId Int?
+  estado String @default("PENDENTE")
+  statusRemoto String?
+  marcoEnviado String?
+  entregadorEnviado Int?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  saidas CardapioWebSaida[]
+  @@unique([recebimentoId, referencia])
+  @@unique([recebimentoId, orderId])
+  @@unique([recebimentoId, pdvPedidoId])
+  @@unique([organizacaoId, unidadeId, id])
+  @@index([recebimentoId, estado])
+  @@map("cardapioweb_vinculo")
+}
+
+/// Fila de saída: toda escrita na Cardápio Web nasce aqui, na mesma transação do pedido.
+model CardapioWebSaida {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  recebimentoId String
+  recebimento CardapioWebRecebimento @relation(fields: [organizacaoId, unidadeId, recebimentoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  vinculoId String
+  vinculo CardapioWebVinculo @relation(fields: [organizacaoId, unidadeId, vinculoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  tipo String @default("CRIAR_PEDIDO")
+  chave String
+  /// Corpo cifrado do pedido; apagado quando a operação termina.
+  cargaCifrada String?
+  estado String @default("PENDENTE")
+  tentativas Int @default(0)
+  proximaTentativaEm DateTime @default(now())
+  ultimoErro String?
+  detalheErro Json?
+  solicitadoPorId String?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  concluidaEm DateTime?
+  @@unique([recebimentoId, chave])
+  @@index([recebimentoId, estado, proximaTentativaEm])
+  @@map("cardapioweb_saida")
+}
+
+/// De-para entre o cadastro do Tetteo e os identificadores da Cardápio Web.
+model CardapioWebMapeamento {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  unidade Unidade @relation(fields: [organizacaoId, unidadeId], references: [organizacaoId, id], onDelete: Restrict)
+  ambiente String
+  merchantId Int
+  /// PAGAMENTO, BANDEIRA ou ENTREGADOR.
+  tipo String
+  chaveInterna String
+  idExterno Int
+  nomeExterno String
+  criadoPorId String?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@unique([organizacaoId, unidadeId, ambiente, merchantId, tipo, chaveInterna])
+  @@map("cardapioweb_mapeamento")
+}
+
+/// Importação histórica: pausável, retomável e sem efeito operacional.
+model CardapioWebImportacao {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  recebimentoId String
+  recebimento CardapioWebRecebimento @relation(fields: [organizacaoId, unidadeId, recebimentoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  inicio DateTime
+  fim DateTime
+  estado String @default("EXECUTANDO")
+  proximaPagina Int @default(1)
+  totalPaginas Int?
+  totalPedidos Int?
+  lidos Int @default(0)
+  novos Int @default(0)
+  existentes Int @default(0)
+  ultimoErro String?
+  solicitadoPorId String?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  concluidaEm DateTime?
+  @@index([recebimentoId, estado])
+  @@map("cardapioweb_importacao")
+}
+
+/// Divergência para revisão manual. Sem dados pessoais no detalhe.
+model CardapioWebDivergencia {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  recebimentoId String
+  recebimento CardapioWebRecebimento @relation(fields: [organizacaoId, unidadeId, recebimentoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  tipo String
+  chave String
+  orderId Int?
+  vinculoId String?
+  detalhe Json
+  estado String @default("ABERTA")
+  resolucao String?
+  resolvidaPorId String?
+  resolvidaEm DateTime?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@unique([recebimentoId, chave])
+  @@index([organizacaoId, unidadeId, estado, criadoEm])
+  @@map("cardapioweb_divergencia")
+}
+
+/// Histórico das passagens de sincronização (consulta, histórico e saída).
+model CardapioWebExecucao {
+  id String @id @default(cuid())
+  organizacaoId String
+  unidadeId String
+  recebimentoId String
+  recebimento CardapioWebRecebimento @relation(fields: [organizacaoId, unidadeId, recebimentoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  tipo String
+  iniciadaEm DateTime @default(now())
+  terminadaEm DateTime?
+  lidos Int @default(0)
+  novos Int @default(0)
+  erro String?
+  @@index([recebimentoId, iniciadaEm])
+  @@map("cardapioweb_execucao")
+}
+
+/// Janela de uso por classe de limite do fornecedor.
+model CardapioWebCota {
+  chave String @id
+  inicio DateTime
+  usados Int
+  @@map("cardapioweb_cota")
 }

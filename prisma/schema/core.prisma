@@ -57,6 +57,8 @@ model Unidade {
   cardapioWebConexoes CardapioWebConexao[]
   cardapioWebAutorizacoes CardapioWebAutorizacao[]
   cardapioWebRecebimentos CardapioWebRecebimento[]
+  cardapioWebConfiguracoes CardapioWebConfiguracao[]
+  cardapioWebMapeamentos CardapioWebMapeamento[]
   crmSaiposSync CrmSaiposSync[]
   crmCrmSale       CrmSale[]
   crmCrmContact    CrmContact[]

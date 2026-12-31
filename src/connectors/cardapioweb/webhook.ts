@@ -20,7 +20,7 @@ export async function receberWebhookCw(
   if (ambiente !== "sandbox" && ambiente !== "producao")
     return responder(400, "Informe o ambiente do webhook.");
   const token = request.headers.get("x-webhook-token");
-  if (!token || token.length < 32 || token.length > 512)
+  if (!token || token.length < 16 || token.length > 512)
     return responder(401, "Webhook não autorizado.");
   if (
     request.headers.get("content-type")?.split(";")[0].trim().toLowerCase() !==

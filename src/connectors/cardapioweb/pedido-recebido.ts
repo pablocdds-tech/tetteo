@@ -110,7 +110,8 @@ export function normalizarPedidoRecebidoCw(
     itens: p.items
       .filter((i) => i.status !== "canceled" && i.quantity > 0)
       .map((i) => ({
-        produtoId: `externo:${i.item_id}`,
+        produtoId:
+          i.item_id == null ? "externo:sem-vinculo" : `externo:${i.item_id}`,
         nome: i.name,
         quantidade: i.quantity,
         observacao: i.observation ?? "",

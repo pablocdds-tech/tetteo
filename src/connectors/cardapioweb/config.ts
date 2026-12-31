@@ -4,6 +4,8 @@ export class ErroCw extends Error {
   constructor(
     public readonly codigo: string,
     mensagem: string,
+    /** Motivos devolvidos pelo fornecedor, já cortados; nunca credenciais. */
+    public readonly detalhes: readonly string[] = [],
   ) {
     super(mensagem);
   }
@@ -75,6 +77,19 @@ export function configApiCw(ambiente: AmbienteCw) {
   if (ambiente !== "sandbox" && ambiente !== "producao")
     throw new ErroCw("configuracao", "Ambiente Cardápio Web inválido.");
   return { ambiente, api: HOSTS_CW[ambiente].api };
+}
+
+/**
+ * Token de webhook do aplicativo OAuth. É um só por aplicativo e ambiente,
+ * gerado pela Cardápio Web no cadastro do app e entregue pelo suporte.
+ */
+export function tokenWebhookDoAppCw(
+  ambiente: string,
+  env: Record<string, string | undefined> = process.env,
+) {
+  const token = env.CARDAPIOWEB_WEBHOOK_TOKEN?.trim();
+  if ((env.CARDAPIOWEB_ENVIRONMENT || "sandbox") !== ambiente) return null;
+  return token && token.length >= 16 && token.length <= 512 ? token : null;
 }
 
 export function urlWebhookCw(ambiente: AmbienteCw) {

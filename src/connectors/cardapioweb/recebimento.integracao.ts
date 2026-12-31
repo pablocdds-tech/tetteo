@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { lerConfiguracaoCw, salvarConfiguracaoCw } from "./configuracao";
 import { after, before, beforeEach, test } from "node:test";
 import { db } from "@/server/db";
 import {
@@ -149,6 +150,7 @@ async function conectar(scope = a, api = "api-ficticia-a", segredo = segredoA) {
   await prepararLegadoCw(scope, "producao", api, segredo);
   const row = (await painelRecebimentoCw(scope)).vinculos[0];
   await confirmarLegadoCw(scope, row.id);
+  await modoGestaoCw(scope);
   return row.id;
 }
 
@@ -161,6 +163,7 @@ test("vínculo exige confirmação da unidade e não expõe tokens", async () =>
   const id = painel.vinculos[0].id;
   await assert.rejects(confirmarLegadoCw(b, id));
   await confirmarLegadoCw(a, id);
+  await modoGestaoCw(a);
   await assert.rejects(
     prepararLegadoCw(b, "producao", "api-ficticia-a", segredoB),
   );
@@ -292,3 +295,23 @@ test("falha do polling não avança cursor e OAuth recusa retorno repetido ou de
     "ATIVA",
   );
 });
+
+/** Conexões novas nascem em Observação; estes cenários exercitam o modo Gestão. */
+async function modoGestaoCw(scope: {
+  organizacaoId: string;
+  unidadeId: string;
+  usuarioId: string;
+}) {
+  const atual = await lerConfiguracaoCw(db, scope, "producao");
+  if (atual.modo !== "GESTAO")
+    await salvarConfiguracaoCw(
+      scope,
+      "producao",
+      {
+        modo: "GESTAO",
+        capacidades: { publicarNoPdv: true },
+        versao: atual.versao,
+      },
+      true,
+    );
+}

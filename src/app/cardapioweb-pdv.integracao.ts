@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import {
+  lerConfiguracaoCw,
+  salvarConfiguracaoCw,
+} from "@/connectors/cardapioweb/configuracao";
 import { randomUUID } from "node:crypto";
 import test, { after } from "node:test";
 import { db } from "@/server/db";
@@ -251,6 +255,7 @@ test("webhook → API → evento durável → mesmo kanban, com sequência compa
       },
     });
     await confirmarLegadoCw(scope, vinculo.id);
+    await modoGestaoCw(scope);
     assert.equal(
       await gravarEventoCw("producao", segredo, {
         event_id: "criou-pdv",
@@ -562,3 +567,23 @@ test("agendado externo aguarda confirmação da origem e mantém a sequência qu
   assert.equal(quadro.pedidos[0].status, "COZINHA");
   assert.equal((await listarAgendamentos(ctx)).pedidos[0].origem?.numero, "10");
 });
+
+/** Conexões novas nascem em Observação; estes cenários exercitam o modo Gestão. */
+async function modoGestaoCw(scope: {
+  organizacaoId: string;
+  unidadeId: string;
+  usuarioId: string;
+}) {
+  const atual = await lerConfiguracaoCw(db, scope, "producao");
+  if (atual.modo !== "GESTAO")
+    await salvarConfiguracaoCw(
+      scope,
+      "producao",
+      {
+        modo: "GESTAO",
+        capacidades: { publicarNoPdv: true },
+        versao: atual.versao,
+      },
+      true,
+    );
+}

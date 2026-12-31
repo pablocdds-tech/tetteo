@@ -99,6 +99,10 @@ export type PedidosCw = z.output<typeof pedidosCw>;
 export type CatalogoCw = z.output<typeof catalogoCw>;
 
 const opcaoPedidoCw = z.object({
+  option_id: id.nullish(),
+  external_code: texto.nullish(),
+  option_group_id: id.nullish(),
+  option_group_total_selected_options: z.number().int().nonnegative().nullish(),
   name: texto,
   quantity: z.number().nonnegative().max(10000),
   option_group_name: texto.nullish(),
@@ -106,7 +110,11 @@ const opcaoPedidoCw = z.object({
   total_price: centavosCw.optional(),
 });
 const linhaPedidoCw = z.object({
-  item_id: id,
+  // Item lançado sem vínculo com o catálogo chega com item_id nulo.
+  item_id: id.nullish(),
+  order_item_id: id.nullish(),
+  external_code: texto.nullish(),
+  kind: texto.nullish(),
   name: texto,
   quantity: z.number().nonnegative().max(10000),
   unit_price: centavosCw,
@@ -122,6 +130,30 @@ export const detalhePedidoCw = pedidoCw
   .extend({
     merchant_id: id,
     display_id: z.union([texto, z.number().int()]).nullish(),
+    order_timing: texto.nullish(),
+    external_order_id: texto.nullish(),
+    external_display_id: texto.nullish(),
+    customer_origin: texto.nullish(),
+    delivered_by: texto.nullish(),
+    driver_id: id.nullish(),
+    driver_fee: centavosCw.nullish(),
+    additional_fee: centavosCw.nullish(),
+    service_fee: centavosCw.nullish(),
+    table_number: texto.nullish(),
+    table_type: texto.nullish(),
+    discounts: z
+      .array(
+        z.object({
+          kind: texto.nullish(),
+          category: texto.nullish(),
+          sponsorship: texto.nullish(),
+          total: centavosCw,
+          coupon_code: texto.nullish(),
+          coupon_name: texto.nullish(),
+        }),
+      )
+      .max(100)
+      .default([]),
     total: centavosCw,
     observation: z.string().max(1000).nullish(),
     cancellation_reason: z.string().max(1000).nullish(),
@@ -163,6 +195,8 @@ export const detalhePedidoCw = pedidoCw
           payment_type: texto,
           status: texto,
           change_for: centavosCw.nullish(),
+          payment_fee: centavosCw.nullish(),
+          card_brand: texto.nullish(),
         }),
       )
       .max(100)
@@ -185,3 +219,54 @@ export const eventoWebhookCw = z.object({
   created_at: data,
 });
 export type EventoWebhookCw = z.infer<typeof eventoWebhookCw>;
+
+export type DetalhePedidoCw = z.output<typeof detalhePedidoCw>;
+
+export const metodosPagamentoCw = z
+  .array(
+    z.object({
+      id,
+      name: texto.min(1),
+      kind: texto,
+      brands: z
+        .array(z.object({ id, name: texto }))
+        .max(200)
+        .default([]),
+    }),
+  )
+  .max(500);
+export type MetodosPagamentoCw = z.output<typeof metodosPagamentoCw>;
+
+export const entregadoresCw = z.object({
+  data: z.array(z.object({ id, name: texto.min(1), status: texto })).max(1000),
+  meta: z.object({
+    page: z.number().int().positive(),
+    total_pages: z.number().int().nonnegative(),
+  }),
+});
+
+/** O contexto devolve o id da loja como texto ou número; comparamos como texto. */
+export const contextoIdentidadeCw = z.object({
+  company: z.object({
+    id: z.union([z.string().min(1).max(64), z.number().int().positive()]),
+    name: texto.min(1),
+  }),
+  scopes: z.array(z.string().max(64)).max(64),
+});
+
+export const historicoCw = z.object({
+  orders: z.array(pedidoCw).max(100),
+  pagination: z.object({
+    current_page: z.number().int().positive(),
+    total_pages: z.number().int().nonnegative(),
+    total_orders: z.number().int().nonnegative(),
+  }),
+});
+export type HistoricoCw = z.output<typeof historicoCw>;
+
+export const pedidoCriadoCw = z.object({
+  id,
+  status: texto.min(1),
+  created_at: data,
+  updated_at: data,
+});

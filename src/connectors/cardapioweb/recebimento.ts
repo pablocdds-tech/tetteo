@@ -1,7 +1,13 @@
 import type { Prisma } from "@prisma/client";
 import { db } from "@/server/db";
 import { ClienteCw } from "./client";
-import { configApiCw, ErroCw, type AmbienteCw } from "./config";
+import {
+  configApiCw,
+  configCw,
+  ErroCw,
+  tokenWebhookDoAppCw,
+  type AmbienteCw,
+} from "./config";
 import { cifrarCw, hashCw, igualCw, type EscopoCw } from "./seguranca";
 import type { GravarEventoCw } from "./webhook";
 
@@ -158,6 +164,8 @@ export async function confirmarLegadoCw(scope: EscopoCw, id: string) {
       where: { id },
       data: {
         ativo: true,
+        autenticacao: "API_KEY",
+        conexaoId: null,
         apiKeyCifrada: row.apiPendenteCifrada,
         webhookTokenHash: row.webhookPendenteHash,
         apiPendenteCifrada: null,
@@ -182,6 +190,7 @@ export async function desativarRecebimentoCw(scope: EscopoCw, id: string) {
       where: { ...escopo(scope), id },
       data: {
         ativo: false,
+        conexaoId: null,
         apiKeyCifrada: null,
         webhookTokenHash: null,
         apiPendenteCifrada: null,
@@ -198,6 +207,103 @@ export async function desativarRecebimentoCw(scope: EscopoCw, id: string) {
     await auditarRecebimentoCw(tx, scope, id, "RECEBIMENTO_DESATIVADO");
   });
 }
+/**
+ * Passa o recebimento da unidade para a conexão OAuth já autorizada. É uma
+ * escolha explícita de quem administra: nunca há troca automática de modelo.
+ */
+export async function ativarRecebimentoOauthCw(scope: EscopoCw) {
+  await validar(scope);
+  const config = configCw();
+  await db.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cw-unidade:${scope.organizacaoId}:${scope.unidadeId}`}, 0))`;
+    const conexao = await tx.cardapioWebConexao.findFirst({
+      where: {
+        ...escopo(scope),
+        ambiente: config.ambiente,
+        clientId: config.clientId,
+        estado: "ATIVA",
+      },
+    });
+    if (!conexao)
+      throw new ErroCw(
+        "reconectar",
+        "Autorize e confirme a loja por OAuth antes de ativar o recebimento.",
+      );
+    if (!conexao.escopos.split(/\s+/).includes("orders"))
+      throw new ErroCw(
+        "escopo",
+        "O aplicativo precisa da permissão de pedidos para receber.",
+      );
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`cw-loja:${conexao.ambiente}:${conexao.merchantId}`}, 0))`;
+    const anterior = await tx.cardapioWebRecebimento.findUnique({
+      where: {
+        ambiente_merchantId: {
+          ambiente: conexao.ambiente,
+          merchantId: conexao.merchantId,
+        },
+      },
+    });
+    if (
+      anterior &&
+      (anterior.organizacaoId !== scope.organizacaoId ||
+        anterior.unidadeId !== scope.unidadeId)
+    )
+      throw new ErroCw(
+        "vinculo",
+        "Essa loja já está vinculada a outra unidade. Revise com o administrador.",
+      );
+    const outroAtivo = await tx.cardapioWebRecebimento.findFirst({
+      where: {
+        ...escopo(scope),
+        ambiente: conexao.ambiente,
+        ativo: true,
+        autenticacao: "API_KEY",
+      },
+      select: { id: true },
+    });
+    if (outroAtivo)
+      throw new ErroCw(
+        "modelo",
+        "Desconecte primeiro o recebimento por token da loja. Os dois modelos não funcionam juntos.",
+      );
+    const dados = {
+      merchantNome: conexao.merchantNome,
+      autenticacao: "OAUTH",
+      conexaoId: conexao.id,
+      ativo: true,
+      apiKeyCifrada: null,
+      webhookTokenHash: null,
+      apiPendenteCifrada: null,
+      webhookPendenteHash: null,
+      pendentePorId: null,
+      pendenteAte: null,
+      ultimoErro: null,
+      falhasSeguidas: 0,
+      concessaoAte: null,
+      concessaoDono: null,
+    };
+    const registro = anterior
+      ? await tx.cardapioWebRecebimento.update({
+          where: { id: anterior.id },
+          data: { ...dados, revisao: { increment: 1 } },
+        })
+      : await tx.cardapioWebRecebimento.create({
+          data: {
+            ...escopo(scope),
+            ambiente: conexao.ambiente,
+            merchantId: conexao.merchantId,
+            ...dados,
+          },
+        });
+    await auditarRecebimentoCw(
+      tx,
+      scope,
+      registro.id,
+      "RECEBIMENTO_OAUTH_ATIVADO",
+    );
+  });
+}
+
 export async function painelRecebimentoCw(scope: EscopoCw) {
   await validar(scope);
   await db.cardapioWebRecebimento.updateMany({
@@ -225,6 +331,9 @@ export async function painelRecebimentoCw(scope: EscopoCw) {
       merchantId: true,
       merchantNome: true,
       ativo: true,
+      autenticacao: true,
+      falhasSeguidas: true,
+      cadastrosEm: true,
       pendentePorId: true,
       ultimoEventoEm: true,
       ultimaReconciliacaoEm: true,
@@ -273,10 +382,15 @@ async function persistirEventoCw(
           },
         },
       });
+      // Conexão OAuth usa o token do aplicativo; a legada, o token da loja.
+      const esperado =
+        row?.autenticacao === "OAUTH"
+          ? ((t) => (t ? hashCw(t) : null))(tokenWebhookDoAppCw(ambiente))
+          : row?.webhookTokenHash;
       if (
         !row?.ativo ||
-        !row.webhookTokenHash ||
-        !igualCw(row.webhookTokenHash, hashCw(token)) ||
+        !esperado ||
+        !igualCw(esperado, hashCw(token)) ||
         !row.unidade.ativa ||
         row.unidade.excluidoEm ||
         !row.unidade.organizacao.ativa ||

@@ -544,6 +544,11 @@ export async function desconectarCw(scope: EscopoCw) {
         ocupadaAte: null,
       },
     });
+    // Sem a autorização, o recebimento OAuth desta conexão para junto.
+    await tx.cardapioWebRecebimento.updateMany({
+      where: { conexaoId: row.id },
+      data: { ativo: false, conexaoId: null, revisao: { increment: 1 } },
+    });
     if (salva.count) await auditar(tx, scope, row.id, "DESCONECTADA");
   });
 }
@@ -589,4 +594,33 @@ export async function cancelarCw(scope: EscopoCw, id: string) {
       verifierCifrado: null,
     },
   });
+}
+
+/**
+ * Token OAuth vigente de uma conexão, para o processamento em segundo plano.
+ * Renova sob trava quando falta pouco para expirar. O aplicativo configurado
+ * no servidor precisa ser o mesmo que autorizou a conexão.
+ */
+export async function tokenDaConexaoCw(conexaoId: string) {
+  const config = configCw();
+  const row = await db.cardapioWebConexao.findUnique({
+    where: { id: conexaoId },
+  });
+  if (!row || row.estado !== "ATIVA")
+    throw new ErroCw("reconectar", "Conecte a loja Cardápio Web novamente.");
+  if (row.ambiente !== config.ambiente || row.clientId !== config.clientId)
+    throw new ErroCw(
+      "configuracao",
+      "O aplicativo Cardápio Web do servidor não é o que autorizou esta loja.",
+    );
+  const scope = {
+    organizacaoId: row.organizacaoId,
+    unidadeId: row.unidadeId,
+    usuarioId: undefined as unknown as string,
+  };
+  return {
+    config,
+    token: await accessToken(scope, config, row.id, row.revisao),
+    escopos: new Set(row.escopos.split(/\s+/)),
+  };
 }
