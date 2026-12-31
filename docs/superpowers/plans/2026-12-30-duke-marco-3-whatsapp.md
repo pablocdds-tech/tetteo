@@ -6793,7 +6793,7 @@ Esta tarefa mexe no número JB em produção. A ordem é de propósito: o códig
 
 - Modify: `docs/duke.md` (acrescenta a seção "O que a prova do marco 3 mostrou")
 
-- [ ] **Step 1: Rodar tudo**
+- [x] **Step 1: Rodar tudo**
 
 ```bash
 npm run check
@@ -6803,7 +6803,7 @@ npm run build
 
 Expected: os três terminam sem erro. Em `npm run build`, aparecem `ƒ /api/duke/canal` e `ƒ /api/duke/whatsapp/[canalId]`, sem aviso novo do Turbopack além dos três antigos.
 
-- [ ] **Step 2: Varrer o que vai ser publicado**
+- [x] **Step 2: Varrer o que vai ser publicado**
 
 ```bash
 git diff origin/main...HEAD | grep -n -E "eyJ[A-Za-z0-9_-]{30,}|oaiapp_[A-Za-z0-9]{12,}|sk-[A-Za-z0-9]{20,}|sv-[0-9a-f]{8}-[0-9a-f]{4}|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}" | grep -v -E "127\.0\.0\.1|203\.0\.113\." || echo "nada encontrado"
@@ -6812,7 +6812,7 @@ git status --short
 
 Expected: `nada encontrado` — nenhum token, nenhum endereço do servidor e nenhum nome real de instância. Os telefones dos testes são fictícios (`55119…`).
 
-- [ ] **Step 3: Atualizar o ramo e abrir o pull request**
+- [x] **Step 3: Atualizar o ramo e abrir o pull request**
 
 ```bash
 git fetch origin main
@@ -6848,7 +6848,7 @@ EOF
 
 Expected: o endereço do pull request.
 
-- [ ] **Step 4: Integrar e conferir a publicação**
+- [x] **Step 4: Integrar e conferir a publicação**
 
 ```bash
 gh pr merge --merge
@@ -6862,7 +6862,7 @@ npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo>
 
 Expected: `O Duke ainda não tem um número ligado.`, o modelo `gpt-6.2-sol` e a lista das contas particulares do dono em Atendimentos, com a instância de cada uma. A conta do número do Duke aparece como **ainda atendendo**.
 
-- [ ] **Step 5: O dono confirma a saída do número de Atendimentos**
+- [x] **Step 5: O dono confirma a saída do número de Atendimentos**
 
 **Pare e peça a confirmação do dono.** Diga, em português simples: a partir daqui o número JB deixa de aparecer em Severina › Atendimentos e passa a ser só do Duke.
 
@@ -6874,7 +6874,7 @@ npx tsx scripts/chatgpt-plano/duke.ts canal --email <login>
 
 Expected: a conta não aparece mais como "ainda atendendo".
 
-- [ ] **Step 6: Ligar o número ao Duke**
+- [x] **Step 6: Ligar o número ao Duke**
 
 ```bash
 npx tsx scripts/chatgpt-plano/duke.ts canal --email <login> --ligar <instância que o comando mostrou> --substituir
@@ -6885,7 +6885,7 @@ Expected: `Número do Duke ligado à instância …` e, na situação, `Número 
 
 Se `--ligar` responder que o Evolution não aceitou o webhook, a credencial administrativa não serve para essa instância: **pare**. O desenho prevê guardar cifrada a chave da própria instância; isso é um ajuste a planejar, não a improvisar.
 
-- [ ] **Step 7: Parear o aparelho do dono**
+- [x] **Step 7: Parear o aparelho do dono**
 
 ```bash
 npx tsx scripts/chatgpt-plano/duke.ts canal --email <login> --parear
@@ -6896,6 +6896,8 @@ Mostre o código ao dono e peça que ele o envie, do WhatsApp dele, para o núme
 Expected: ele recebe "Pronto: este aparelho agora fala com o Duke." e a situação mostra o aparelho mascarado. **Esta é também a prova de que a credencial administrativa envia mensagem pela instância.**
 
 - [ ] **Step 8: A prova pelo WhatsApp**
+
+> Feito em parte em 30/12/2026: os itens 1, 4 e 5. Os itens 2 e 3 não foram exercitados com o aparelho. O resultado está em `docs/duke.md`, seção "O que a prova do marco 3 mostrou".
 
 Peça ao dono para mandar, do aparelho pareado, e confira cada item:
 
@@ -6909,7 +6911,7 @@ Depois, nos registros do contêiner, confira que as linhas `[duke]` não trazem 
 
 Qualquer item que falhe: **pause o Duke** (`canal --pausar`), investigue e corrija antes de seguir.
 
-- [ ] **Step 9: Registrar o que a prova mostrou**
+- [x] **Step 9: Registrar o que a prova mostrou**
 
 Em `docs/duke.md`, acrescente no fim a seção abaixo, com o que o Step 8 mostrou. Nenhum token, telefone, nome de instância ou número do negócio.
 
@@ -6928,7 +6930,7 @@ Registrado na prova do marco 3, pelo WhatsApp, com o aparelho do dono.
 
 Este commit vai num ramo novo a partir da `main` atualizada, com pull request próprio, só de documentação.
 
-- [ ] **Step 10: Diário, Notion e resumo ao dono**
+- [x] **Step 10: Diário, Notion e resumo ao dono**
 
 ```bash
 node "C:/Users/Lenovo/.agents/diario/diario.mjs" anotar claude 'Duke marco 3 em producao: conversa por texto no WhatsApp, so com o aparelho pareado do dono; numero do Duke ligado e pareado pelo comando duke.ts canal. Proximo e o marco 4 (foto e audio)' 'docs/duke.md; docs/superpowers/plans/2026-12-30-duke-marco-3-whatsapp.md'

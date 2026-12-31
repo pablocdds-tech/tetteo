@@ -460,3 +460,85 @@ O que a prova mostrou e fica para o plano do marco 3:
   `127.0.0.1`, as rotas que não são exceção respondem 400 (o login recusa o
   endereço), e não o redirecionamento 307 visto de fora. As três rotas
   internas respondem 401 sem o segredo.
+
+## O que a prova do marco 3 mostrou
+
+Registrado na prova do marco 3, em 30/12/2026, pelo WhatsApp, com o aparelho
+do dono. O que não foi exercitado com o aparelho está dito no fim.
+
+- **Envio pela instância:** a credencial administrativa do Evolution
+  configurou o webhook e enviou as mensagens. Não foi preciso guardar chave
+  própria da instância. O código de pareamento saiu em 1,4 s.
+- **Pareamento:** o aparelho pareou na primeira tentativa, 40 s depois de o
+  código ser gerado.
+- **Resposta:** a primeira pergunta, de vendas, foi tratada em 11,4 s, com
+  `vendas_do_periodo`; as duas seguintes, sem consulta, em 7,0 s e 7,7 s.
+  Esses tempos contam os 4 s em que o Duke espera para ver se vem mais
+  mensagem. Nenhuma resposta saiu com asterisco, cerquilha ou crase.
+- **Fidelidade:** o valor da resposta de vendas foi conferido contra o banco,
+  por consulta só de leitura, e bateu. As duas respostas sem consulta não
+  inventaram dado.
+- **Outro número:** duas mensagens de um número não pareado chegaram à
+  entrada. Não houve resposta nem evento gravado; só a "Última mensagem
+  recebida" mudou.
+- **Tipo não lido:** uma mensagem do aparelho pareado, de tipo que o Duke não
+  lia, ficou `IGNORADO` com o motivo `tipo-nao-lido`, e o aviso saiu em 0,7 s.
+- **Assunto:** as três perguntas ficaram na mesma conversa. A mensagem
+  seguinte chegou mais de três horas depois: a conversa antiga foi encerrada
+  por silêncio e a nova começou sem o histórico.
+- **Registros:** as linhas `[duke]` do contêiner não trouxeram telefone,
+  pergunta nem resposta.
+
+O que a prova mostrou sobre a operação:
+
+- **A tela Conectar WhatsApp abre na primeira conta da lista,** não na conta
+  do Duke. Na prova, a pausa das respostas da equipe foi dada como feita sem
+  ter chegado à conta do Duke. Antes de ligar o número, confira no banco que
+  a pausa chegou à conta certa.
+- **Mensagem descartada na entrada não grava evento.** Olhando só o banco,
+  "não chegou" e "foi descartada" parecem iguais. O sinal de que algo chegou
+  é a "Última mensagem recebida", mostrada pelo comando `canal`.
+- **O número estava conectado duas vezes no Evolution:** a instância do
+  Tetteo e outra, criada fora dele, sem webhook. Não atrapalhou a prova. O
+  recomendado é manter só a do Tetteo.
+
+Ainda não exercitado com o aparelho, só pelos testes com banco: duas
+mensagens em menos de 4 s e "novo assunto" por escrito.
+
+## O que a prova do áudio mostrou
+
+Registrado em 30/12/2026, depois da publicação do áudio (marco 4), com uma
+nota de voz do aparelho do dono.
+
+- **Publicação:** sem migração e sem variável nova. O canal ficou como
+  estava: número conectado, aparelho pareado, sem pausa.
+- **Escuta:** a nota de voz entrou como evento `AUDIO` e a transcrição ficou
+  guardada no evento, como uma frase inteira e coerente. A fidelidade palavra
+  a palavra não foi conferida com o dono. O formato entregue pelo WhatsApp
+  não fica registrado.
+- **Tempo:** a conversa abriu 6,2 s depois do áudio. Nesse tempo estão os 4 s
+  de espera do lote, a batida do trabalhador, o download e a transcrição; os
+  dois últimos, somados, ficaram entre 1 e 2 s. O modelo levou 5,3 s, em duas
+  rodadas, com `movimento_de_hoje` (37 ms). A resposta chegou ao WhatsApp
+  12 s depois do áudio.
+- **Resposta:** começou com a linha `Ouvi: “…”`, depois uma linha em branco e
+  a resposta, sem marcação. Citou o dia, a unidade, a fonte e o horário da
+  última leitura da Saipos.
+- **Fidelidade:** o resultado foi conferido contra o banco, por consulta só
+  de leitura, e bateu.
+- **Assunto:** a conversa anterior, parada havia mais de três horas, foi
+  encerrada por silêncio e o áudio abriu uma conversa nova.
+- **Registros:** nenhuma linha `[duke]`, nenhum erro e nenhum trecho de fala
+  ou de resposta nos registros do contêiner.
+
+Ainda não exercitado com o aparelho, só pelos testes automáticos: texto e
+áudio no mesmo lote, "novo assunto" falado, áudio encaminhado, áudio longo e
+o aviso novo para foto. Não se sabe se a chave do Gemini do servidor é da
+faixa gratuita ou da paga.
+
+O que a prova mostrou sobre a operação:
+
+- **Mensagem enviada durante a publicação é tratada pela versão que está no
+  ar naquele instante.** Uma mensagem de tipo ainda não lido chegou 36 s
+  antes de o contêiner novo subir e recebeu o aviso antigo. Confirme que a
+  versão nova subiu antes de pedir a prova.
