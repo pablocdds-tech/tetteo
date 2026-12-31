@@ -117,14 +117,18 @@ Outras propostas:
 
 ### Avisos por WhatsApp (todas propostas)
 
-| #    | Regra                                                                                                                    |
-| ---- | ------------------------------------------------------------------------------------------------------------------------ |
-| AV01 | Reserva criada: avisa o cliente (recebida) e a loja (nova reserva)                                                       |
-| AV02 | Confirmada no painel: avisa o cliente. Cancelada no painel: avisa o cliente. Cancelada pelo cliente: avisa a loja        |
-| AV03 | Marcar presença ou falta não envia mensagem                                                                              |
-| AV04 | Cada aviso sai uma vez por reserva; enviado e incerto contam como enviados                                               |
-| AV05 | Aviso que com certeza não saiu pode ser reenviado pelo painel; o incerto, só por decisão de uma pessoa; o enviado, nunca |
-| AV06 | Cada aviso pode ser desligado e ter texto próprio no painel de conteúdo; marcador inexistente é recusado                 |
-| AV07 | Para o cliente vai só o primeiro nome; quebras de linha no nome são removidas do texto                                   |
-| AV08 | O aviso da loja vai para o WhatsApp cadastrado da unidade; sem número, registra que não foi enviado                      |
-| AV09 | Na prévia nada é enviado (a reserva nem é criada)                                                                        |
+| #    | Regra                                                                                                                                                      |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| AV01 | Reserva criada: avisa o cliente (recebida) e a loja (nova reserva)                                                                                         |
+| AV02 | Confirmada no painel: avisa o cliente. Cancelada no painel: avisa o cliente. Cancelada pelo cliente: avisa a loja                                          |
+| AV03 | Marcar presença ou falta não envia mensagem                                                                                                                |
+| AV04 | Cada aviso sai uma vez por reserva; enviado e incerto contam como enviados                                                                                 |
+| AV05 | Aviso que com certeza não saiu pode ser reenviado pelo painel; o incerto, só por decisão de uma pessoa; o enviado, nunca                                   |
+| AV06 | Cada aviso pode ser desligado e ter texto próprio no painel de conteúdo; marcador inexistente é recusado                                                   |
+| AV07 | Para o cliente vai só o primeiro nome; quebras de linha no nome são removidas do texto                                                                     |
+| AV08 | O aviso da loja vai para o WhatsApp cadastrado da unidade; sem número, registra que não foi enviado                                                        |
+| AV09 | Na prévia nada é enviado (a reserva nem é criada)                                                                                                          |
+| AV10 | Lembrete na véspera: vai para o cliente de reserva confirmada para o dia seguinte (no fuso da loja), feita antes do dia do lembrete, que ainda não recebeu |
+| AV11 | O lembrete automático sai da hora configurada (08h a 20h, padrão 10h) até as 21h; fora disso, só pelo botão do painel                                      |
+| AV12 | Falhando sempre, o automático tenta três vezes e desiste daquela reserva; o botão do painel ainda tenta                                                    |
+| AV13 | O botão "Enviar agora os lembretes de amanhã" respeita todas as outras regras: só confirmadas, só de amanhã, uma vez cada                                  |

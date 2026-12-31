@@ -12,6 +12,7 @@ export const TIPOS_DE_AVISO = [
   "reservaRecebida",
   "reservaConfirmada",
   "reservaCancelada",
+  "lembreteVespera",
   "lojaNovaReserva",
   "lojaCancelamento",
 ] as const;
@@ -21,6 +22,7 @@ export const ROTULO_AVISO: Record<TipoDeAviso, string> = {
   reservaRecebida: "Para o cliente: reserva recebida",
   reservaConfirmada: "Para o cliente: reserva confirmada",
   reservaCancelada: "Para o cliente: reserva cancelada pela loja",
+  lembreteVespera: "Para o cliente: lembrete na véspera",
   lojaNovaReserva: "Para a loja: nova reserva",
   lojaCancelamento: "Para a loja: cliente cancelou",
 };
@@ -35,6 +37,8 @@ export const MODELOS_PADRAO: Record<TipoDeAviso, string> = {
     "{nome}, sua reserva no {marca} está confirmada: {data} às {hora}, {pessoas}. Código {codigo}. Seguramos a mesa por {tolerancia} minutos. Até lá!",
   reservaCancelada:
     "{nome}, a sua reserva {codigo} no {marca}, de {data} às {hora}, foi cancelada. Se precisar, fale com a gente por aqui.",
+  lembreteVespera:
+    "Oi, {nome}! Lembrete da sua reserva no {marca} amanhã, {data}, às {hora}, {pessoas}. Código {codigo}. Se não puder vir, cancele pelo site ou avise por aqui.",
   lojaNovaReserva:
     "Nova reserva pelo site: {nomeCompleto}, {data} às {hora}, {pessoas}{ambiente}. Código {codigo}. Confirme no painel.",
   lojaCancelamento:
@@ -59,6 +63,8 @@ export type ConfiguracaoDeAvisos = {
   ativos?: Partial<Record<TipoDeAviso, boolean>>;
   /** Texto próprio. Ausente ou vazio = o padrão. */
   modelos?: Partial<Record<TipoDeAviso, string>>;
+  /** Hora local, HH:MM, a partir da qual o lembrete da véspera sai. Padrão 10:00. */
+  horaDoLembrete?: string;
 };
 
 /** Confere um modelo de mensagem: tamanho e marcadores que existem. */
@@ -181,4 +187,75 @@ export function avisosDaMudanca(
     case "cancelada_pelo_cliente":
       return ["lojaCancelamento"];
   }
+}
+
+// ── Lembrete na véspera ────────────────────────────────────────────────────
+
+export const HORA_PADRAO_DO_LEMBRETE = "10:00";
+export const MAX_TENTATIVAS_DO_LEMBRETE = 3;
+/** Depois desta hora o lembrete automático não sai mais: ninguém recebe mensagem tarde da noite. */
+export const ULTIMA_HORA_DO_LEMBRETE = "21:00";
+
+type RelogioDaLoja = { data: string; minuto: number };
+const emMinutos = (h: string) =>
+  Number(h.slice(0, 2)) * 60 + Number(h.slice(3, 5));
+const diaSeguinte = (data: string) =>
+  new Date(Date.parse(`${data}T12:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+/**
+ * Reservas que devem receber o lembrete agora.
+ *
+ * Recebe quem: está confirmada, é para amanhã (no fuso da loja), foi feita
+ * antes de hoje e ainda não recebeu. O envio automático só acontece entre a
+ * hora configurada e as 21h; fora disso, só pelo botão do painel (`manual`).
+ */
+export function lembretesDevidos(
+  reservas: Reserva[],
+  registros: RegistroDeAviso[],
+  cfg: Pick<ConfiguracaoDoSite, "lojas"> & { avisos?: ConfiguracaoDeAvisos },
+  agora: Date,
+  relogio: (agora: Date, fuso: string) => RelogioDaLoja,
+  opcoes: { manual?: boolean } = {},
+): Reserva[] {
+  if (cfg.avisos?.ativos?.lembreteVespera === false) return [];
+  const hora = cfg.avisos?.horaDoLembrete ?? HORA_PADRAO_DO_LEMBRETE;
+  return reservas.filter((r) => {
+    if (r.status !== "confirmada") return false;
+    const loja = cfg.lojas.find((l) => l.id === r.lojaId);
+    if (!loja) return false;
+    const local = relogio(agora, loja.fusoHorario);
+    if (r.data !== diaSeguinte(local.data)) return false;
+    if (
+      !opcoes.manual &&
+      (local.minuto < emMinutos(hora) ||
+        local.minuto >= emMinutos(ULTIMA_HORA_DO_LEMBRETE))
+    )
+      return false;
+    // Quem reservou hoje para amanhã acabou de receber a confirmação: não precisa de lembrete.
+    const criada = r.criadoEm
+      ? relogio(new Date(r.criadoEm), loja.fusoHorario).data
+      : "";
+    if (!criada || criada >= local.data) return false;
+    if (jaAvisado(registros, r.id, "lembreteVespera")) return false;
+    // Falhando sempre (chave errada, número inválido), o automático desiste depois de
+    // algumas tentativas, em vez de insistir a cada rodada. Pelo painel ainda dá para tentar.
+    const falhas = registros.filter(
+      (x) =>
+        x.reservaId === r.id &&
+        x.tipo === "lembreteVespera" &&
+        x.resultado === "nao-chegou",
+    ).length;
+    return opcoes.manual || falhas < MAX_TENTATIVAS_DO_LEMBRETE;
+  });
+}
+
+/** Confere a hora do lembrete escolhida no painel. */
+export function validarHoraDoLembrete(h: string | undefined): string | null {
+  if (h == null) return null;
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(h)) return "use o formato 10:00.";
+  const m = emMinutos(h);
+  if (m < 8 * 60 || m > 20 * 60) return "escolha uma hora entre 08:00 e 20:00.";
+  return null;
 }

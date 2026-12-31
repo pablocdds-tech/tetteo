@@ -379,3 +379,196 @@ test.describe("avisos automáticos por WhatsApp", () => {
     expect(String(recebidos[0].corpo.text)).toMatch(/^Olá, Maria! Recebemos/);
   });
 });
+
+test.describe("lembrete na véspera", () => {
+  // O agendador do servidor de teste enxerga sempre 28/12/2026, 10h30 em Fortaleza.
+  const DOIS_DIAS_ANTES = "2026-12-26T15:00:00-03:00";
+  const textos = () => recebidos.map((p) => String(p.corpo.text));
+  const lembretes = () =>
+    textos().filter((t) => t.includes("Lembrete da sua reserva"));
+
+  async function confirmar(page: Page, codigo: string, data = "2026-12-29") {
+    await page.goto(
+      `${BASE}/painel/reservas?data=${data}&agora=${encodeURIComponent(AGORA)}`,
+    );
+    const cartao = page.locator(`[data-reserva="${codigo}"]`);
+    await cartao.getByRole("button", { name: "Confirmar" }).click();
+    await expect(cartao.locator(".status")).toHaveText("Confirmada");
+    return cartao;
+  }
+
+  test("reserva confirmada de amanhã recebe o lembrete sozinha, uma vez só", async ({
+    page,
+    request,
+  }) => {
+    const { codigo } = (
+      await (await reservar(request, { agora: DOIS_DIAS_ANTES })).json()
+    ).reserva;
+    await entrar(page);
+    const cartao = await confirmar(page, codigo);
+    await expect.poll(() => lembretes().length, { timeout: 8000 }).toBe(1);
+    expect(lembretes()[0]).toBe(
+      `Oi, Maria! Lembrete da sua reserva no PIZZARIA EXEMPLO amanhã, 29/12, às 19h00, 4 pessoas. Código ${codigo}. Se não puder vir, cancele pelo site ou avise por aqui.`,
+    );
+    expect(
+      recebidos.find((p) => String(p.corpo.text).includes("Lembrete"))!.corpo
+        .number,
+    ).toBe("5584999991111");
+    // várias rodadas do agendador depois, continua um só
+    await new Promise((ok) => setTimeout(ok, 4000));
+    expect(lembretes()).toHaveLength(1);
+    await page.reload();
+    await expect(
+      cartao.locator('[data-aviso="lembreteVespera"]'),
+    ).toContainText("Para o cliente: lembrete na véspera: enviado");
+  });
+
+  test("reserva ainda não confirmada, cancelada ou feita hoje não recebe lembrete", async ({
+    page,
+    request,
+  }) => {
+    // não confirmada
+    await reservar(request, { agora: DOIS_DIAS_ANTES });
+    // feita hoje (28/12) para amanhã e confirmada
+    const hoje = (
+      await (
+        await reservar(request, {
+          telefone: "84988882222",
+          hora: "21:00",
+          ambiente: "Salão",
+        })
+      ).json()
+    ).reserva.codigo;
+    // confirmada e depois cancelada
+    const cancelada = (
+      await (
+        await reservar(request, {
+          telefone: "84977773333",
+          hora: "21:00",
+          ambiente: "Varanda",
+          agora: DOIS_DIAS_ANTES,
+        })
+      ).json()
+    ).reserva.codigo;
+    await entrar(page);
+    await confirmar(page, hoje);
+    // cancela pelo cliente antes de qualquer confirmação: nunca chega a ficar confirmada
+    await request.post(`${BASE}/api/reservas/cancelar`, {
+      headers: origem(),
+      data: { codigo: cancelada, finalTelefone: "3333", agora: AGORA },
+    });
+    await new Promise((ok) => setTimeout(ok, 5000));
+    expect(lembretes()).toHaveLength(0);
+  });
+
+  test("pelo botão do painel sai fora do horário, e o segundo toque não manda de novo", async ({
+    page,
+    request,
+  }) => {
+    // reserva para 30/12: para o agendador (28/12) ainda não é véspera
+    const { codigo } = (
+      await (
+        await reservar(request, { data: "2026-12-30", agora: DOIS_DIAS_ANTES })
+      ).json()
+    ).reserva;
+    await entrar(page);
+    await confirmar(page, codigo, "2026-12-30");
+    await new Promise((ok) => setTimeout(ok, 3500));
+    expect(lembretes()).toHaveLength(0);
+    // dia 29, 22h30: é véspera, mas fora do horário do automático
+    const tarde = "2026-12-29T22:30:00-03:00";
+    await page.goto(
+      `${BASE}/painel/reservas?data=2026-12-30&agora=${encodeURIComponent(tarde)}`,
+    );
+    await page
+      .getByRole("button", { name: "Enviar agora os lembretes de amanhã" })
+      .click();
+    await expect(page.getByTestId("lembretes")).toHaveText(
+      "Lembretes: 1 enviados.",
+    );
+    expect(lembretes()).toHaveLength(1);
+    expect(lembretes()[0]).toContain("amanhã, 30/12, às 19h00");
+    expect(avisos().at(-1)).toMatchObject({
+      tipo: "lembreteVespera",
+      resultado: "aceito",
+      reenviadoPor: "gerente",
+    });
+    await page.goto(
+      `${BASE}/painel/reservas?data=2026-12-30&agora=${encodeURIComponent(tarde)}`,
+    );
+    await page
+      .getByRole("button", { name: "Enviar agora os lembretes de amanhã" })
+      .click();
+    await expect(page.getByTestId("lembretes")).toContainText(
+      "Nenhum lembrete para enviar",
+    );
+    expect(lembretes()).toHaveLength(1);
+  });
+
+  test("Evolution recusando: o automático tenta três vezes e para; depois do conserto, o botão envia", async ({
+    page,
+    request,
+  }) => {
+    const { codigo } = (
+      await (await reservar(request, { agora: DOIS_DIAS_ANTES })).json()
+    ).reserva;
+    await entrar(page);
+    await confirmar(page, codigo);
+    modo = "chave";
+    const falhas = () =>
+      avisos().filter(
+        (a) => a.tipo === "lembreteVespera" && a.resultado === "nao-chegou",
+      ).length;
+    await expect.poll(falhas, { timeout: 12_000 }).toBe(3);
+    await new Promise((ok) => setTimeout(ok, 4000));
+    expect(falhas()).toBe(3); // desistiu
+    modo = "ok";
+    await page.goto(
+      `${BASE}/painel/reservas?data=2026-12-29&agora=${encodeURIComponent(AGORA)}`,
+    );
+    await expect(
+      page.locator(`[data-reserva="${codigo}"] [data-aviso="lembreteVespera"]`),
+    ).toContainText("não foi enviado (A Evolution recusou a chave.)");
+    await page
+      .getByRole("button", { name: "Enviar agora os lembretes de amanhã" })
+      .click();
+    await expect(page.getByTestId("lembretes")).toHaveText(
+      "Lembretes: 1 enviados.",
+    );
+    await expect(
+      page.locator(`[data-reserva="${codigo}"] [data-aviso="lembreteVespera"]`),
+    ).toContainText("lembrete na véspera: enviado");
+  });
+
+  test("hora do lembrete no painel de conteúdo: fora da faixa é recusada; desligado não sai", async ({
+    page,
+    request,
+  }) => {
+    await entrar(page);
+    await page.goto(`${BASE}/painel/conteudo`);
+    await page.locator("#avisos > summary").click();
+    const f = page.locator('form[data-secao="avisos"]');
+    await expect(f.getByLabel("Hora do lembrete na véspera")).toHaveValue(
+      "10:00",
+    );
+    await f.getByLabel("Hora do lembrete na véspera").fill("23h");
+    await f.getByRole("button", { name: "Salvar no rascunho" }).click();
+    await expect(f.locator(".painel-erros")).toContainText(
+      "Hora do lembrete: escolha uma hora entre 08:00 e 20:00.",
+    );
+    // hora depois do instante do agendador (10h30): o automático ainda não manda
+    await f.getByLabel("Hora do lembrete na véspera").fill("11h");
+    await f.getByRole("button", { name: "Salvar no rascunho" }).click();
+    await page
+      .locator(".painel-rascunho")
+      .getByRole("button", { name: "Publicar" })
+      .click();
+    await expect(page.locator(".painel-ok")).toContainText("Publicado.");
+    const { codigo } = (
+      await (await reservar(request, { agora: DOIS_DIAS_ANTES })).json()
+    ).reserva;
+    await confirmar(page, codigo);
+    await new Promise((ok) => setTimeout(ok, 4000));
+    expect(lembretes()).toHaveLength(0);
+  });
+});

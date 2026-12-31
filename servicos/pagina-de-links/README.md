@@ -74,4 +74,6 @@ O que o painel publica fica em `DATA_DIR/configuracao.json`; o arquivo de partid
 
 Com `WHATSAPP_EVOLUTION_URL`, `WHATSAPP_EVOLUTION_INSTANCIA` e `WHATSAPP_EVOLUTION_CHAVE` definidas no servidor, o site avisa sozinho o cliente e a loja a cada mudança de reserva. A instância é o número que envia: use o WhatsApp de atendimento a clientes, já conectado na Evolution. Sem as três variáveis, nada é enviado e o painel mostra que os avisos estão desligados; o botão "Avisar no WhatsApp" de cada reserva continua funcionando.
 
+Na véspera, as reservas confirmadas do dia seguinte recebem um lembrete (padrão: a partir das 10h, nunca depois das 21h). Quem cuida disso é um agendador dentro do próprio servidor, que verifica de 5 em 5 minutos; `LEMBRETES_AUTOMATICOS=0` o desliga. No painel de reservas há um botão para enviar os lembretes de amanhã na hora.
+
 Os textos e o liga/desliga de cada aviso ficam no painel, em Conteúdo → Avisos por WhatsApp. O resultado de cada envio fica em `DATA_DIR/avisos.jsonl`, sem telefone e sem o texto.

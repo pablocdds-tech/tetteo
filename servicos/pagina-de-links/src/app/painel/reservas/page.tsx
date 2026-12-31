@@ -13,6 +13,7 @@ import { whatsappLigado } from "@/services/whatsapp";
 import {
   acaoBloquear,
   acaoDesbloquear,
+  acaoLembretes,
   acaoReenviarAviso,
   acaoReserva,
 } from "../acoes";
@@ -57,6 +58,15 @@ export default async function Reservas({
   const reservas = await reservasDoDia(data, lojaId || undefined);
   const bloqueios = (await listarBloqueios()).filter((b) => b.data >= hoje);
   const avisos = await lerAvisos();
+  // resultado do botão de lembretes: enviados.incertos.falhas
+  const partes = /^(\d+)\.(\d+)\.(\d+)$/.exec(
+    typeof p.lembretes === "string" ? p.lembretes : "",
+  );
+  const resumoDosLembretes = !partes
+    ? ""
+    : Number(partes[1]) + Number(partes[2]) + Number(partes[3]) === 0
+      ? "Nenhum lembrete para enviar: só recebem as reservas confirmadas de amanhã, feitas antes de hoje, que ainda não receberam."
+      : `Lembretes: ${partes[1]} enviados${Number(partes[2]) ? `, ${partes[2]} sem confirmação` : ""}${Number(partes[3]) ? `, ${partes[3]} não enviados` : ""}.`;
   const hora = (iso: string) =>
     new Date(iso).toLocaleString("pt-BR", {
       timeZone: lojas[0]?.fusoHorario ?? "America/Fortaleza",
@@ -83,6 +93,22 @@ export default async function Reservas({
           ? "Avisos automáticos por WhatsApp: ligados."
           : "Avisos automáticos por WhatsApp: desligados (falta configurar o envio no servidor). Use o botão Avisar no WhatsApp de cada reserva."}
       </p>
+      {whatsappLigado() && (
+        <form action={acaoLembretes} className="painel-em-linha">
+          <input type="hidden" name="volta" value={volta} />
+          {typeof p.agora === "string" && (
+            <input type="hidden" name="agora" value={p.agora} />
+          )}
+          <button type="submit" className="botao secundario">
+            Enviar agora os lembretes de amanhã
+          </button>
+        </form>
+      )}
+      {resumoDosLembretes && (
+        <p className="painel-ok" role="status" data-teste="lembretes">
+          {resumoDosLembretes}
+        </p>
+      )}
       {typeof p.erro === "string" && (
         <p className="aviso-erro" role="alert">
           {p.erro}

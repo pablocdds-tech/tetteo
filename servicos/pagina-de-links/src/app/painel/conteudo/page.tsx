@@ -8,7 +8,12 @@ import {
 } from "@/components/painel/Campos";
 import { BarraDoRascunho } from "@/components/painel/BarraDoRascunho";
 import { FormularioDeConteudo } from "@/components/painel/FormularioDeConteudo";
-import { MODELOS_PADRAO, ROTULO_AVISO, TIPOS_DE_AVISO } from "@/domain/avisos";
+import {
+  HORA_PADRAO_DO_LEMBRETE,
+  MODELOS_PADRAO,
+  ROTULO_AVISO,
+  TIPOS_DE_AVISO,
+} from "@/domain/avisos";
 import { listarMidia } from "@/services/armazenamento";
 import { estadoDeTrabalho, listarVersoes } from "@/services/configuracao";
 import { exigir } from "@/services/sessao";
@@ -568,6 +573,12 @@ export default async function Conteudo({
           .
         </p>
         <FormularioDeConteudo secao="avisos" {...f}>
+          <Texto
+            nome="horaDoLembrete"
+            rotulo="Hora do lembrete na véspera"
+            valor={cfg.avisos?.horaDoLembrete ?? HORA_PADRAO_DO_LEMBRETE}
+            dica="Entre 08:00 e 20:00, no horário da loja. O lembrete vai para as reservas confirmadas do dia seguinte."
+          />
           {TIPOS_DE_AVISO.map((tipo) => (
             <fieldset key={tipo} className="painel-item" data-aviso={tipo}>
               <legend>{ROTULO_AVISO[tipo]}</legend>

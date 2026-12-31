@@ -1,5 +1,11 @@
 # Registro de mudanças
 
+## 0.7.0 — 31/12/2026
+
+- Lembrete automático na véspera da reserva, por WhatsApp, para reservas confirmadas.
+- Botão no painel para enviar os lembretes de amanhã na hora.
+- Hora do lembrete e texto editáveis no painel de conteúdo.
+
 ## 0.6.0 — 31/12/2026
 
 - Avisos automáticos por WhatsApp sobre reservas, pela Evolution API: recebida, confirmada e cancelada para o cliente; nova reserva e cancelamento para a loja.

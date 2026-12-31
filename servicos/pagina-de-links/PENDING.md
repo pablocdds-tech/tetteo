@@ -10,7 +10,8 @@
 ## Não implementado
 
 - **Avisos por WhatsApp sem prova real**: o envio foi testado contra uma Evolution de mentira. Falta ligar a uma instância de verdade (endereço, instância e chave no servidor) e mandar uma mensagem real. O número de atendimento a clientes precisa estar conectado na Evolution.
-- **Avisos**: não há lembrete na véspera, nem aviso para candidaturas ou sugestões; a confirmação de entrega e a resposta do cliente não voltam para o painel.
+- **Avisos**: não há aviso para candidaturas ou sugestões; a confirmação de entrega e a resposta do cliente não voltam para o painel.
+- **Agendador dos lembretes**: roda dentro do servidor, de 5 em 5 minutos. Se o servidor ficar fora do ar durante todo o horário de envio (da hora configurada até as 21h), os lembretes daquele dia não saem sozinhos; o botão do painel resolve. Com mais de uma instância do servidor, só uma deve manter o agendador ligado.
 - **Fonte medida de indicadores** (Saipos/Tetteo).
 - **Banco de dados**: hoje é arquivo local.
 - **Prévia**: mostra as três páginas com o rascunho, mas os links internos da página (reserva, trabalhe) saem da prévia; use os atalhos da faixa do topo. As imagens enviadas valem na hora, sem passar pelo rascunho.

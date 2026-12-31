@@ -6,12 +6,14 @@ import { redirect } from "next/navigation";
 import { TIPOS_DE_AVISO } from "@/domain/avisos";
 import type { StatusDaReserva } from "@/domain/reservas";
 import {
+  agoraDoPedido,
   falhasRecentes,
   limparFalhas,
   registrarFalha,
 } from "@/services/armazenamento";
 import { avisar, avisarMudanca } from "@/services/avisos";
 import { carregarConfiguracao } from "@/services/configuracao";
+import { rodarLembretes } from "@/services/lembretes";
 import {
   atualizarSugestao,
   criarBloqueio,
@@ -119,6 +121,22 @@ export async function acaoReenviarAviso(f: FormData) {
       : r.tipo === "aceito"
         ? { ok: true }
         : { ok: false, mensagem: `O aviso não saiu: ${r.motivo}` },
+  );
+}
+
+/** Envia agora os lembretes das reservas confirmadas de amanhã que ainda não receberam. */
+export async function acaoLembretes(f: FormData) {
+  const quem = await exigir("reservas");
+  const r = await rodarLembretes(agoraDoPedido(f.get("agora")), {
+    manual: true,
+    por: quem.usuario,
+  });
+  const pedido = texto(f, "volta");
+  const destino = /^\/painel\/reservas(\?[\w=&-]*)?$/.test(pedido)
+    ? pedido
+    : "/painel/reservas";
+  redirect(
+    `${destino}${destino.includes("?") ? "&" : "?"}lembretes=${r.enviados}.${r.incertos}.${r.falhas}`,
   );
 }
 

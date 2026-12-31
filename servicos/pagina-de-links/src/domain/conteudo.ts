@@ -12,6 +12,7 @@ import {
   MODELOS_PADRAO,
   ROTULO_AVISO,
   TIPOS_DE_AVISO,
+  validarHoraDoLembrete,
   validarModelo,
   type TipoDeAviso,
 } from "./avisos";
@@ -404,7 +405,15 @@ export function aplicarSecao(
         // texto igual ao padrão não é guardado: assim o padrão pode melhorar depois
         if (texto && texto !== MODELOS_PADRAO[tipo]) modelos[tipo] = texto;
       }
-      cfg.avisos = { ativos, modelos };
+      const horaBruta = t(c, "horaDoLembrete");
+      const hora = horaBruta ? lerHora(horaBruta) : null;
+      if (horaBruta && !hora)
+        erros.push(
+          'Hora do lembrete: não entendi "' +
+            horaBruta +
+            '". Use, por exemplo, 10:00.',
+        );
+      cfg.avisos = { ativos, modelos, horaDoLembrete: hora ?? undefined };
       break;
     }
     case "loja": {
@@ -762,6 +771,8 @@ export function validarConfiguracao(cfg: ConfiguracaoDoSite): string[] {
     )
       e.push("Reservas: até 10 combinados, com até 200 caracteres cada.");
   }
+  const erroDaHora = validarHoraDoLembrete(cfg.avisos?.horaDoLembrete);
+  if (erroDaHora) e.push(`Hora do lembrete: ${erroDaHora}`);
   for (const tipo of TIPOS_DE_AVISO) {
     const erro = validarModelo(cfg.avisos?.modelos?.[tipo] ?? "");
     if (erro) e.push(`Aviso "${ROTULO_AVISO[tipo]}": ${erro}`);

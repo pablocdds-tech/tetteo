@@ -7,8 +7,8 @@ Execução de 31/12/2026, neste ambiente (Linux, Chromium 159 sem interface).
 | ------------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------- |
 | Typecheck                            | `npm run typecheck`                    | sem erros                                                                               |
 | Lint                                 | `npm run lint`                         | sem erros                                                                               |
-| Unitários                            | `npm test`                             | 116 aprovados, 0 reprovados                                                             |
-| Ponta a ponta                        | `npm run test:e2e`                     | 258 aprovados, 0 reprovados (132 celular 430×932, 126 computador 1440×900)              |
+| Unitários                            | `npm test`                             | 129 aprovados, 0 reprovados                                                             |
+| Ponta a ponta                        | `npm run test:e2e`                     | 268 aprovados, 0 reprovados (137 celular 430×932, 131 computador 1440×900)              |
 | Build                                | `npm run build`                        | concluído                                                                               |
 | Comparação visual                    | `node tools/comparar.mjs`              | 15 pares, divergência máxima 0,067%                                                     |
 | Acessibilidade (Lighthouse, celular) | Chrome DevTools MCP                    | 100                                                                                     |
@@ -44,6 +44,7 @@ Execução de 31/12/2026, neste ambiente (Linux, Chromium 159 sem interface).
 | Edição de conteúdo: papéis, origem do pedido, marca, lojas, horários, pausa, datas, mesas, listas, imagens, versões, edição simultânea      | ✅ 28 casos | ✅ 14         | cada teste devolve o site ao conteúdo de partida                   |
 | Rascunho e prévia: invisível ao público, prévia só com sessão, descartar, acumular mudanças, nada enviado na prévia, horários pelo rascunho | ✅ 3 casos  | ✅ 6          |                                                                    |
 | Avisos por WhatsApp: cada mudança de reserva, chave recusada, demora, erro 500, reenvio, texto próprio, aviso desligado, sem configuração   | ✅ 10 casos | ✅ 9          | contra uma Evolution de mentira; nenhuma mensagem real foi enviada |
+| Lembrete na véspera: quem recebe e quando, uma vez só, fora do horário, três tentativas, botão do painel, hora configurável                 | ✅ 13 casos | ✅ 5          | agendador do servidor de teste com relógio fixo                    |
 | Arrastar o carrossel com o mouse                                                                                                            | —           | —             | implementado, sem teste automatizado                               |
 | Toque, gesto de arrastar, teclado virtual, área segura do iPhone                                                                            | —           | —             | exige aparelho                                                     |
 | WebKit e Firefox                                                                                                                            | —           | —             | bloqueado: navegadores ausentes                                    |
