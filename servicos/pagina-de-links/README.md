@@ -105,3 +105,21 @@ Sem as variáveis do painel, o site sobe com o conteúdo de demonstração e o p
 A verificação de saúde é `GET /api/saude`. Faça cópia de segurança do volume `/dados`: é onde estão os dados pessoais de clientes e candidatos.
 
 Nos testes de ponta a ponta, o `next start` avisa que não combina com a saída `standalone`; é só um aviso, e a imagem usa `node server.js`.
+
+## Cópia de segurança
+
+A tarefa `backup-pagina-de-links` do Dokploy (Schedules do servidor) roda `tools/copiar-volume.sh` todo dia às 04h15 (Fortaleza). O script fica gravado na própria tarefa: ao mudar o arquivo aqui, atualize-a também.
+
+- As cópias ficam em `/etc/dokploy/backups-pagina-de-links`, na VPS, legíveis só pelo root. Contêm dados pessoais.
+- O volume é montado só para leitura. Cada cópia é extraída e comparada com o volume antes de valer.
+- São guardados 30 dias, e nunca menos que as 7 cópias mais novas.
+- **Fica na mesma VPS.** Protege contra erro, dado apagado ou volume perdido; não protege contra a perda da máquina. Para isso há só a cópia semanal da VPS inteira, feita pela Hostinger.
+
+Para restaurar, pare a aplicação no Dokploy, faça uma cópia do estado atual (rode a tarefa) e, no terminal do servidor, troque o nome do arquivo e execute:
+
+```bash
+docker run --rm -v pagina-de-links-dados:/dados -v /etc/dokploy/backups-pagina-de-links:/copias:ro \
+  alpine:3.22 sh -c 'tar -tzf /copias/dados-AAAAMMDD-HHMMSS.tar.gz > /dev/null && find /dados -mindepth 1 -delete && tar -xzpf /copias/dados-AAAAMMDD-HHMMSS.tar.gz -C /dados'
+```
+
+Depois, inicie a aplicação de novo.

@@ -9,7 +9,8 @@
 
 ## Publicação
 
-- A imagem Docker foi construída e provada localmente, mas a aplicação ainda não foi criada no Dokploy: falta o endereço (domínio) e o acesso ao Dokploy, ou alguém seguir o passo a passo do README.
+- No ar desde 31/12/2026 em `links.vitalianopizzaria.com.br`, ainda com o conteúdo de demonstração.
+- A cópia de segurança diária fica na mesma VPS; falta uma cópia diária fora dela (destino S3 no Dokploy).
 
 ## Não implementado
 

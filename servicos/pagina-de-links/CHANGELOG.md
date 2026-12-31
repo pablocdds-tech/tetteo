@@ -1,5 +1,9 @@
 # Registro de mudanças
 
+## 0.8.1 — 31/12/2026
+
+- Cópia de segurança diária do volume `/dados`, com conferência, retenção e passo a passo de restauração.
+
 ## 0.8.0 — 31/12/2026
 
 - Imagem Docker de produção (saída `standalone`), verificação de saúde em `/api/saude` e passo a passo de publicação no Dokploy.
