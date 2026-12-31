@@ -2347,7 +2347,7 @@ Sem migração e sem variável nova. Depois de publicado, o áudio do dono passa
 
 - Modify: `docs/duke.md` (acrescenta "O que a prova do marco 3 mostrou" e "O que a prova do áudio mostrou")
 
-- [ ] **Step 1: Rodar tudo**
+- [x] **Step 1: Rodar tudo**
 
 ```bash
 npm run check
@@ -2357,7 +2357,7 @@ npm run build
 
 Expected: os três terminam sem erro, sem aviso novo do Turbopack além dos três antigos.
 
-- [ ] **Step 2: Varrer o que vai ser publicado**
+- [x] **Step 2: Varrer o que vai ser publicado**
 
 ```bash
 git diff origin/main...HEAD | grep -n -E "eyJ[A-Za-z0-9_-]{30,}|AIza[0-9A-Za-z_-]{20,}|oaiapp_[A-Za-z0-9]{12,}|sk-[A-Za-z0-9]{20,}|sv-[0-9a-f]{8}-[0-9a-f]{4}|[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}" | grep -v -E "127\.0\.0\.1|203\.0\.113\." || echo "nada encontrado"
@@ -2366,7 +2366,7 @@ git status --short
 
 Expected: `nada encontrado` — nenhum token, nenhuma chave do Google, nenhum endereço do servidor e nenhum nome real de instância. Os telefones dos testes são fictícios (`55119…`).
 
-- [ ] **Step 3: Pedir o sim do dono e abrir o pull request**
+- [x] **Step 3: Pedir o sim do dono e abrir o pull request**
 
 **Pare e peça a confirmação do dono.** Diga, em português simples: o áudio dele vai para o Google para ser transcrito, com a chave que o servidor já usa; na faixa gratuita o Google pode usar esse conteúdo.
 
@@ -2404,7 +2404,7 @@ CORPO
 
 Expected: o endereço do pull request.
 
-- [ ] **Step 4: Integrar e conferir a publicação**
+- [x] **Step 4: Integrar e conferir a publicação**
 
 ```bash
 gh pr merge --merge
@@ -2420,6 +2420,8 @@ Expected: a mesma situação de antes — número conectado, mensagens chegando,
 
 - [ ] **Step 5: A prova pelo WhatsApp**
 
+> Feito em parte em 30/12/2026: o item 1. Os itens 2, 3 e 4 não foram exercitados com o aparelho. O resultado está em `docs/duke.md`, seção "O que a prova do áudio mostrou".
+
 Peça ao dono para mandar, do aparelho pareado, e confira cada item por consulta só de leitura:
 
 1. **Uma nota de voz com uma pergunta de vendas** — chega uma resposta que começa com `Ouvi: “…”` e traz total, período, unidade e fonte. Confira o valor contra o banco. No evento, o tipo é `AUDIO` e o texto é a transcrição.
@@ -2433,7 +2435,7 @@ Depois, nos registros do contêiner, confira que as linhas `[duke]` não trazem 
 
 Qualquer item que falhe: veja o motivo em `[duke] áudio não ouvido (…)`, corrija e repita. Se o áudio atrapalhar o texto, **pause o Duke** (`canal --pausar`).
 
-- [ ] **Step 6: Registrar o que as provas mostraram**
+- [x] **Step 6: Registrar o que as provas mostraram**
 
 Em `docs/duke.md`, acrescente no fim as duas seções, com o que foi visto. Nenhum token, telefone, nome de instância, transcrição ou número do negócio.
 
@@ -2457,7 +2459,7 @@ Em `docs/duke.md`, acrescente no fim as duas seções, com o que foi visto. Nenh
 
 Este commit vai num ramo novo a partir da `main` atualizada, com pull request próprio, só de documentação. Marque também os passos pendentes da tarefa 10 do plano do marco 3.
 
-- [ ] **Step 7: Diário, Notion e resumo ao dono**
+- [x] **Step 7: Diário, Notion e resumo ao dono**
 
 ```bash
 node "C:/Users/Lenovo/.agents/diario/diario.mjs" anotar claude 'Duke ouve audio no WhatsApp (marco 4, parte 1): transcricao pelo Gemini com a chave do servidor, so a transcricao fica guardada; provas do marco 3 e do audio registradas. Falta a foto' 'docs/duke.md; docs/superpowers/plans/2026-12-30-duke-marco-4-audio.md'
