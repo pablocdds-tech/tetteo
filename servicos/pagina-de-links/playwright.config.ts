@@ -72,6 +72,12 @@ export default defineConfig({
     servidor(3101, {
       SITE_CONFIG: "tests/fixtures/site.teste.json",
       ...PAINEL,
+      // Evolution de mentira, que o teste dos avisos sobe nesta porta. Nos outros
+      // testes ela não existe: o envio falha na hora e a reserva segue normalmente.
+      WHATSAPP_EVOLUTION_URL: "http://127.0.0.1:3190",
+      WHATSAPP_EVOLUTION_INSTANCIA: "instancia-de-teste",
+      WHATSAPP_EVOLUTION_CHAVE: "chave-somente-para-os-testes",
+      WHATSAPP_PRAZO_MS: "1200",
     }),
     servidor(3102, {}),
   ],

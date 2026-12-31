@@ -283,3 +283,31 @@ form.painel-em-linha {
   background: var(--vidro-08);
   border: 1px solid var(--vidro-14);
 }
+
+/* avisos por WhatsApp */
+.painel-avisos {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+.painel-avisos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.painel-avisos b {
+  color: #fff;
+}
+.painel-avisos li[data-resultado="nao-chegou"] b,
+.painel-avisos li[data-resultado="incerto"] b {
+  color: var(--cor-erro-texto);
+}
+.painel-avisos .botao {
+  min-height: 36px;
+  font-size: 13px;
+  padding: 0 14px;
+}

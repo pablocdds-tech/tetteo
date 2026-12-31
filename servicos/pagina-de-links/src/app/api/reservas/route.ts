@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { visaoPublica, type DadosDaReserva } from "@/domain/reservas";
 import {
   agoraDoPedido,
@@ -5,6 +6,7 @@ import {
   quemPediu,
 } from "@/services/armazenamento";
 import { carregarConfiguracao } from "@/services/configuracao";
+import { avisarMudanca } from "@/services/avisos";
 import { criarReserva, comBloqueios } from "@/services/reservas";
 
 export async function POST(req: Request) {
@@ -36,15 +38,15 @@ export async function POST(req: Request) {
     observacoes: texto(c.observacoes) || undefined,
     aceite: c.aceite === true,
   };
-  const r = await criarReserva(
-    await comBloqueios(await carregarConfiguracao()),
-    dados,
-    agoraDoPedido(c.agora),
-  );
+  const cfg = await comBloqueios(await carregarConfiguracao());
+  const r = await criarReserva(cfg, dados, agoraDoPedido(c.agora));
   if (!r.ok)
     return Response.json(
       { mensagem: r.mensagem, campo: r.campo },
       { status: r.campo === "hora" ? 409 : 422 },
     );
-  return Response.json({ reserva: visaoPublica(r.reserva) }, { status: 201 });
+  // Depois de responder: avisa o cliente e a loja. Falha no aviso não desfaz a reserva.
+  const reserva = r.reserva;
+  after(() => avisarMudanca(cfg, reserva, "criada"));
+  return Response.json({ reserva: visaoPublica(reserva) }, { status: 201 });
 }

@@ -1,13 +1,21 @@
 import { classes } from "@/components/classes";
+import { ROTULO_AVISO, ROTULO_RESULTADO, ultimoPorTipo } from "@/domain/avisos";
 import { relogioLocal } from "@/domain/horarios";
 import { ROTULO_ACAO, transicoes } from "@/domain/painel";
 import { dataValida, ROTULO_STATUS } from "@/domain/reservas";
 import { linkWhatsapp } from "@/domain/url";
 import { agoraDoPedido } from "@/services/armazenamento";
+import { lerAvisos } from "@/services/avisos";
 import { carregarConfiguracao } from "@/services/configuracao";
 import { listarBloqueios, reservasDoDia } from "@/services/painel";
 import { exigir } from "@/services/sessao";
-import { acaoBloquear, acaoDesbloquear, acaoReserva } from "../acoes";
+import { whatsappLigado } from "@/services/whatsapp";
+import {
+  acaoBloquear,
+  acaoDesbloquear,
+  acaoReenviarAviso,
+  acaoReserva,
+} from "../acoes";
 
 const DIAS = [
   "domingo",
@@ -48,6 +56,13 @@ export default async function Reservas({
       : "";
   const reservas = await reservasDoDia(data, lojaId || undefined);
   const bloqueios = (await listarBloqueios()).filter((b) => b.data >= hoje);
+  const avisos = await lerAvisos();
+  const hora = (iso: string) =>
+    new Date(iso).toLocaleString("pt-BR", {
+      timeZone: lojas[0]?.fusoHorario ?? "America/Fortaleza",
+      dateStyle: "short",
+      timeStyle: "short",
+    });
   const nomeLoja = (id: string) =>
     cfg.lojas.find((l) => l.id === id)?.nome ?? id;
   const volta = `/painel/reservas?data=${data}${lojaId ? `&loja=${lojaId}` : ""}`;
@@ -63,6 +78,11 @@ export default async function Reservas({
   return (
     <>
       <h1>Reservas</h1>
+      <p className="apoio-texto" data-teste="avisos-estado">
+        {whatsappLigado()
+          ? "Avisos automáticos por WhatsApp: ligados."
+          : "Avisos automáticos por WhatsApp: desligados (falta configurar o envio no servidor). Use o botão Avisar no WhatsApp de cada reserva."}
+      </p>
       {typeof p.erro === "string" && (
         <p className="aviso-erro" role="alert">
           {p.erro}
@@ -201,6 +221,43 @@ export default async function Reservas({
                   </a>
                 )}
               </div>
+              {ultimoPorTipo(avisos, r.id).length > 0 && (
+                <ul className="painel-avisos" aria-label="Avisos por WhatsApp">
+                  {ultimoPorTipo(avisos, r.id).map((a) => (
+                    <li
+                      key={a.tipo}
+                      data-aviso={a.tipo}
+                      data-resultado={a.resultado}
+                    >
+                      <span>
+                        {ROTULO_AVISO[a.tipo]}:{" "}
+                        <b>{ROTULO_RESULTADO[a.resultado]}</b>
+                        {a.motivo ? ` (${a.motivo})` : ""} · {hora(a.quando)}
+                      </span>
+                      {(a.resultado === "nao-chegou" ||
+                        a.resultado === "incerto") && (
+                        <form action={acaoReenviarAviso}>
+                          <input type="hidden" name="id" value={r.id} />
+                          <input type="hidden" name="tipo" value={a.tipo} />
+                          <input type="hidden" name="volta" value={volta} />
+                          {a.resultado === "incerto" && (
+                            <input
+                              type="hidden"
+                              name="mesmoIncerto"
+                              value="sim"
+                            />
+                          )}
+                          <button type="submit" className="botao secundario">
+                            {a.resultado === "incerto"
+                              ? "Enviar de novo mesmo assim"
+                              : "Reenviar"}
+                          </button>
+                        </form>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              )}
               <details>
                 <summary>Histórico</summary>
                 <ul className="painel-historico">

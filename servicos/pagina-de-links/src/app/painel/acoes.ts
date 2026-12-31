@@ -1,13 +1,16 @@
 "use server";
 
 import { headers } from "next/headers";
+import { after } from "next/server";
 import { redirect } from "next/navigation";
+import { TIPOS_DE_AVISO } from "@/domain/avisos";
 import type { StatusDaReserva } from "@/domain/reservas";
 import {
   falhasRecentes,
   limparFalhas,
   registrarFalha,
 } from "@/services/armazenamento";
+import { avisar, avisarMudanca } from "@/services/avisos";
 import { carregarConfiguracao } from "@/services/configuracao";
 import {
   atualizarSugestao,
@@ -16,6 +19,7 @@ import {
   mudarStatusDaCandidatura,
   mudarStatusDaReserva,
   removerBloqueio,
+  reservaPorId,
 } from "@/services/painel";
 import {
   conferirSenha,
@@ -72,14 +76,49 @@ export async function sair() {
 
 export async function acaoReserva(f: FormData) {
   const quem = await exigir("reservas");
+  const para = texto(f, "para") as StatusDaReserva;
+  const r = await mudarStatusDaReserva(quem, texto(f, "id"), para);
+  if (r.ok && r.reserva && (para === "confirmada" || para === "cancelada")) {
+    const reserva = r.reserva;
+    const cfg = await carregarConfiguracao();
+    // Depois de responder: avisa o cliente. Falha no aviso não desfaz a mudança.
+    after(() =>
+      avisarMudanca(
+        cfg,
+        reserva,
+        para === "confirmada" ? "confirmada" : "cancelada_pela_loja",
+      ),
+    );
+  }
+  voltar(f, "/painel/reservas", r);
+}
+
+/** Reenvia um aviso que não saiu. Um aviso já aceito pela Evolution nunca é repetido. */
+export async function acaoReenviarAviso(f: FormData) {
+  const quem = await exigir("reservas");
+  const tipo = TIPOS_DE_AVISO.find((t) => t === texto(f, "tipo"));
+  const reserva = await reservaPorId(texto(f, "id"));
+  if (!tipo || !reserva)
+    voltar(f, "/painel/reservas", {
+      ok: false,
+      mensagem: "Aviso não encontrado.",
+    });
+  const r = await avisar(await carregarConfiguracao(), reserva, tipo, {
+    reenviadoPor: quem.usuario,
+    mesmoIncerto: f.get("mesmoIncerto") === "sim",
+  });
   voltar(
     f,
     "/painel/reservas",
-    await mudarStatusDaReserva(
-      quem,
-      texto(f, "id"),
-      texto(f, "para") as StatusDaReserva,
-    ),
+    r === null
+      ? {
+          ok: false,
+          mensagem:
+            "Esse aviso não foi reenviado: já saiu antes, está desligado ou o envio automático não está configurado.",
+        }
+      : r.tipo === "aceito"
+        ? { ok: true }
+        : { ok: false, mensagem: `O aviso não saiu: ${r.motivo}` },
   );
 }
 

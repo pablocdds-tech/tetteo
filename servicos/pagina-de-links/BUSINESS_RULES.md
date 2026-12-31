@@ -114,3 +114,17 @@ Outras propostas:
 | CT13 | O rascunho só aparece em prévia, para quem tem sessão com o papel de conteúdo; o público vê sempre o publicado                                                   |
 | CT14 | Na prévia nada é enviado nem medido                                                                                                                              |
 | CT15 | Rascunho igual ao que está no ar não vira publicação; rascunho feito sobre uma revisão que já mudou é ignorado                                                   |
+
+### Avisos por WhatsApp (todas propostas)
+
+| #    | Regra                                                                                                                    |
+| ---- | ------------------------------------------------------------------------------------------------------------------------ |
+| AV01 | Reserva criada: avisa o cliente (recebida) e a loja (nova reserva)                                                       |
+| AV02 | Confirmada no painel: avisa o cliente. Cancelada no painel: avisa o cliente. Cancelada pelo cliente: avisa a loja        |
+| AV03 | Marcar presença ou falta não envia mensagem                                                                              |
+| AV04 | Cada aviso sai uma vez por reserva; enviado e incerto contam como enviados                                               |
+| AV05 | Aviso que com certeza não saiu pode ser reenviado pelo painel; o incerto, só por decisão de uma pessoa; o enviado, nunca |
+| AV06 | Cada aviso pode ser desligado e ter texto próprio no painel de conteúdo; marcador inexistente é recusado                 |
+| AV07 | Para o cliente vai só o primeiro nome; quebras de linha no nome são removidas do texto                                   |
+| AV08 | O aviso da loja vai para o WhatsApp cadastrado da unidade; sem número, registra que não foi enviado                      |
+| AV09 | Na prévia nada é enviado (a reserva nem é criada)                                                                        |

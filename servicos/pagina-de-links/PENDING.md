@@ -9,7 +9,8 @@
 
 ## Não implementado
 
-- **Aviso automático por WhatsApp** (Evolution API) na reserva: hoje é um link que o cliente toca.
+- **Avisos por WhatsApp sem prova real**: o envio foi testado contra uma Evolution de mentira. Falta ligar a uma instância de verdade (endereço, instância e chave no servidor) e mandar uma mensagem real. O número de atendimento a clientes precisa estar conectado na Evolution.
+- **Avisos**: não há lembrete na véspera, nem aviso para candidaturas ou sugestões; a confirmação de entrega e a resposta do cliente não voltam para o painel.
 - **Fonte medida de indicadores** (Saipos/Tetteo).
 - **Banco de dados**: hoje é arquivo local.
 - **Prévia**: mostra as três páginas com o rascunho, mas os links internos da página (reserva, trabalhe) saem da prévia; use os atalhos da faixa do topo. As imagens enviadas valem na hora, sem passar pelo rascunho.

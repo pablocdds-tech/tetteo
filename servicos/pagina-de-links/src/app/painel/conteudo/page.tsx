@@ -8,6 +8,7 @@ import {
 } from "@/components/painel/Campos";
 import { BarraDoRascunho } from "@/components/painel/BarraDoRascunho";
 import { FormularioDeConteudo } from "@/components/painel/FormularioDeConteudo";
+import { MODELOS_PADRAO, ROTULO_AVISO, TIPOS_DE_AVISO } from "@/domain/avisos";
 import { listarMidia } from "@/services/armazenamento";
 import { estadoDeTrabalho, listarVersoes } from "@/services/configuracao";
 import { exigir } from "@/services/sessao";
@@ -550,6 +551,39 @@ export default async function Conteudo({
             valor={cfg.reservas?.combinados.join("\n")}
             dica="Um por linha. A tolerância de atraso e o tempo de mesa já aparecem sozinhos."
           />
+        </FormularioDeConteudo>
+      </Secao>
+
+      <Secao
+        titulo="Avisos por WhatsApp"
+        id="avisos"
+        aberta={salvo === "avisos"}
+      >
+        <p className="apoio-texto">
+          Mensagens enviadas sozinhas sobre as reservas. Só saem se o envio
+          estiver configurado no servidor. Marcadores:{" "}
+          {
+            "{nome}, {nomeCompleto}, {marca}, {loja}, {data}, {hora}, {pessoas}, {ambiente}, {codigo}, {tolerancia}"
+          }
+          .
+        </p>
+        <FormularioDeConteudo secao="avisos" {...f}>
+          {TIPOS_DE_AVISO.map((tipo) => (
+            <fieldset key={tipo} className="painel-item" data-aviso={tipo}>
+              <legend>{ROTULO_AVISO[tipo]}</legend>
+              <Caixa
+                nome={`ativos.${tipo}`}
+                rotulo="Enviar este aviso"
+                marcada={cfg.avisos?.ativos?.[tipo] !== false}
+              />
+              <Area
+                nome={`modelos.${tipo}`}
+                rotulo="Texto"
+                valor={cfg.avisos?.modelos?.[tipo] ?? MODELOS_PADRAO[tipo]}
+                max={500}
+              />
+            </fieldset>
+          ))}
         </FormularioDeConteudo>
       </Secao>
 

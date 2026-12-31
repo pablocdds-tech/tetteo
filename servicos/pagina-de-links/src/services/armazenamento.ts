@@ -10,7 +10,7 @@ const pasta = () =>
   path.resolve(/* turbopackIgnore: true */ process.env.DATA_DIR || ".dados");
 
 export async function acrescentar(
-  colecao: "sugestoes" | "eventos" | "candidaturas" | "auditoria",
+  colecao: "sugestoes" | "eventos" | "candidaturas" | "auditoria" | "avisos",
   registro: object,
 ): Promise<void> {
   await fs.mkdir(pasta(), { recursive: true });
@@ -95,7 +95,7 @@ export function agoraDoPedido(valor: unknown): Date {
 export const quemPediu = (req: Request) =>
   req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
 
-type Linhas = "sugestoes" | "candidaturas" | "auditoria";
+type Linhas = "sugestoes" | "candidaturas" | "auditoria" | "avisos";
 
 /** Lê um arquivo de um registro por linha. Linha corrompida é pulada, não derruba a leitura. */
 export async function lerLinhas<T>(colecao: Linhas): Promise<T[]> {

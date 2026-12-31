@@ -1,4 +1,5 @@
 /** Tipos do domínio. Nada aqui conhece React, arquivo ou rede. */
+import type { ConfiguracaoDeAvisos } from "./avisos";
 
 /** "HH:MM" em 24 h. Quando `fecha` é menor ou igual a `abre`, o intervalo termina no dia seguinte. */
 export type Intervalo = { abre: string; fecha: string };
@@ -176,6 +177,8 @@ export type ConfiguracaoDoSite = {
     /** Texto do consentimento que a pessoa aceita ao enviar. */
     consentimento: string;
   };
+  /** Avisos automáticos por WhatsApp: quais estão ligados e os textos próprios. */
+  avisos?: ConfiguracaoDeAvisos;
   /** Indica que o conteúdo é de demonstração e não representa dados reais. */
   demonstracao: boolean;
 };

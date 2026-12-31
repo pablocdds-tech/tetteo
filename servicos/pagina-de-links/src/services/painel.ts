@@ -81,7 +81,7 @@ export function mudarStatusDaReserva(
   quem: Sessao,
   id: string,
   para: StatusDaReserva,
-): Promise<Resultado> {
+): Promise<Resultado & { reserva?: Reserva }> {
   return comTrava("reservas", async () => {
     const todas = await lerReservas();
     const r = todas.find((x) => x.id === id);
@@ -96,7 +96,7 @@ export function mudarStatusDaReserva(
     });
     await gravarLista("reservas", todas);
     await auditar(quem, "reserva.status", r.codigo, `${de} → ${para}`);
-    return { ok: true };
+    return { ok: true, reserva: r };
   });
 }
 
@@ -261,3 +261,8 @@ export function atualizarSugestao(
 
 export const registrarAcesso = (quem: Sessao, area: string) =>
   auditar(quem, "acesso", area);
+
+/** Reserva pelo identificador, para o reenvio de aviso. */
+export async function reservaPorId(id: string): Promise<Reserva | undefined> {
+  return (await lerReservas()).find((r) => r.id === id);
+}

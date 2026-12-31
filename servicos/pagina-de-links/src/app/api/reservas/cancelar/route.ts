@@ -1,9 +1,11 @@
+import { after } from "next/server";
 import { visaoPublica } from "@/domain/reservas";
 import {
   agoraDoPedido,
   dentroDoLimite,
   quemPediu,
 } from "@/services/armazenamento";
+import { avisarMudanca } from "@/services/avisos";
 import { carregarConfiguracao } from "@/services/configuracao";
 import { cancelarReserva, comBloqueios } from "@/services/reservas";
 
@@ -19,16 +21,19 @@ export async function POST(req: Request) {
       { mensagem: "Muitas tentativas. Tente de novo daqui a pouco." },
       { status: 429 },
     );
+  const cfg = await comBloqueios(await carregarConfiguracao());
   const r = await cancelarReserva(
-    await comBloqueios(await carregarConfiguracao()),
+    cfg,
     c.codigo,
     c.finalTelefone,
     agoraDoPedido(c.agora),
   );
   if (!r.ok)
     return Response.json({ mensagem: r.mensagem }, { status: r.status });
+  const reserva = r.reserva;
+  after(() => avisarMudanca(cfg, reserva, "cancelada_pelo_cliente"));
   return Response.json({
-    reserva: visaoPublica(r.reserva),
+    reserva: visaoPublica(reserva),
     podeCancelar: false,
   });
 }

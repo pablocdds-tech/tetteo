@@ -69,3 +69,9 @@ Nomes de classe com parte variável usam `classes()` (`src/components/classes.ts
 No painel de conteúdo, cada formulário salva em um rascunho (`DATA_DIR/rascunho.json`). "Ver a prévia" abre o site com `?previa=1`, que só mostra o rascunho a quem está logado com o papel de conteúdo. "Publicar" põe o rascunho no ar.
 
 O que o painel publica fica em `DATA_DIR/configuracao.json`; o arquivo de partida (`SITE_CONFIG` ou o de demonstração) não é alterado e continua sendo o ponto de retorno. As imagens enviadas ficam em `DATA_DIR/midia` e são servidas em `/midia/...`. Faça cópia de segurança de `DATA_DIR`.
+
+## Avisos por WhatsApp
+
+Com `WHATSAPP_EVOLUTION_URL`, `WHATSAPP_EVOLUTION_INSTANCIA` e `WHATSAPP_EVOLUTION_CHAVE` definidas no servidor, o site avisa sozinho o cliente e a loja a cada mudança de reserva. A instância é o número que envia: use o WhatsApp de atendimento a clientes, já conectado na Evolution. Sem as três variáveis, nada é enviado e o painel mostra que os avisos estão desligados; o botão "Avisar no WhatsApp" de cada reserva continua funcionando.
+
+Os textos e o liga/desliga de cada aviso ficam no painel, em Conteúdo → Avisos por WhatsApp. O resultado de cada envio fica em `DATA_DIR/avisos.jsonl`, sem telefone e sem o texto.

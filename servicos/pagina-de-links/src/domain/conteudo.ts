@@ -8,6 +8,13 @@
  * Nada é publicado sem passar pela validação: é ela que impede link perigoso,
  * horário impossível ou loja sem identificador de irem para a página pública.
  */
+import {
+  MODELOS_PADRAO,
+  ROTULO_AVISO,
+  TIPOS_DE_AVISO,
+  validarModelo,
+  type TipoDeAviso,
+} from "./avisos";
 import { minutos } from "./horarios";
 import type {
   Avaliacao,
@@ -388,6 +395,18 @@ export function aplicarSecao(
         combinados: linhasDeTexto(c["reservas.combinados"] ?? ""),
       };
       break;
+    case "avisos": {
+      const ativos: Partial<Record<TipoDeAviso, boolean>> = {};
+      const modelos: Partial<Record<TipoDeAviso, string>> = {};
+      for (const tipo of TIPOS_DE_AVISO) {
+        ativos[tipo] = marcado(c, `ativos.${tipo}`);
+        const texto = t(c, `modelos.${tipo}`);
+        // texto igual ao padrão não é guardado: assim o padrão pode melhorar depois
+        if (texto && texto !== MODELOS_PADRAO[tipo]) modelos[tipo] = texto;
+      }
+      cfg.avisos = { ativos, modelos };
+      break;
+    }
     case "loja": {
       const i = cfg.lojas.findIndex((l) => l.id === c.id);
       if (i < 0) return { ok: false, erros: ["Loja não encontrada."] };
@@ -743,6 +762,10 @@ export function validarConfiguracao(cfg: ConfiguracaoDoSite): string[] {
     )
       e.push("Reservas: até 10 combinados, com até 200 caracteres cada.");
   }
+  for (const tipo of TIPOS_DE_AVISO) {
+    const erro = validarModelo(cfg.avisos?.modelos?.[tipo] ?? "");
+    if (erro) e.push(`Aviso "${ROTULO_AVISO[tipo]}": ${erro}`);
+  }
   return [...new Set(e)];
 }
 
@@ -793,5 +816,6 @@ export function resumoDasMudancas(
   mudou("Mascote", [noAr.mascote, rascunho.mascote]);
   mudou("Vagas", [noAr.vagas, rascunho.vagas]);
   mudou("Textos das reservas", [noAr.reservas, rascunho.reservas]);
+  mudou("Avisos por WhatsApp", [noAr.avisos, rascunho.avisos]);
   return m;
 }

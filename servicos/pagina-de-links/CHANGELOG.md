@@ -1,5 +1,11 @@
 # Registro de mudanças
 
+## 0.6.0 — 31/12/2026
+
+- Avisos automáticos por WhatsApp sobre reservas, pela Evolution API: recebida, confirmada e cancelada para o cliente; nova reserva e cancelamento para a loja.
+- Situação de cada aviso no painel de reservas, com reenvio.
+- Textos e liga/desliga de cada aviso no painel de conteúdo.
+
 ## 0.5.0 — 31/12/2026
 
 - Rascunho e prévia no painel de conteúdo: salvar não publica mais; o painel mostra o que muda, abre a prévia das páginas e tem botões de publicar e descartar.
