@@ -4,7 +4,7 @@ O Duke é o agente de IA do dono, movido pela assinatura do ChatGPT dele. O
 desenho está em `docs/superpowers/specs/2026-12-30-duke-fase-1-design.md`.
 Este guia cobre o que já está no ar.
 
-## O que existe hoje (marcos 1 a 3 e o áudio do marco 4)
+## O que existe hoje (marcos 1 a 4)
 
 - O login oficial da OpenAI, feito no computador do dono.
 - A credencial cifrada no banco do Tetteo, uma por organização, com um dono.
@@ -13,10 +13,12 @@ Este guia cobre o que já está no ar.
 - O ciclo do agente e as cinco consultas de vendas, pedidos e caixa.
 - A conversa por texto no WhatsApp, só com o aparelho pareado do dono.
 - O áudio no WhatsApp: a fala do dono é transcrita e respondida como texto.
+- A foto no WhatsApp: a imagem vai ao modelo junto da legenda, só naquela
+  pergunta.
 - Os comandos no computador do dono: escolher o modelo, fazer uma pergunta ao
   Duke no servidor e cuidar do número de WhatsApp.
 
-A foto chega na outra parte do marco 4; a tela, no marco 5.
+A tela chega no marco 5.
 
 Não existe chave de API da OpenAI em lugar nenhum. Se o limite do plano
 acabar ou o acesso cair, o Duke para e avisa; nunca troca para uma API paga.
@@ -162,11 +164,18 @@ e para conferi-lo depois de um novo login.
 ```bash
 npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login do dono no Tetteo> --pergunta "Quanto vendi ontem?"
 npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login do dono no Tetteo> --pergunta "Tem pedido parado?" --unidade "<nome da unidade>"
+npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login do dono no Tetteo> --pergunta "O que está escrito nesta imagem?" --foto <arquivo de teste> --depois "Repita só o número."
 ```
 
 O comando mostra a resposta, o modelo, quantas vezes o modelo foi chamado, o
 tempo, o consumo e as consultas usadas. `--unidade` faz o papel da unidade
 padrão, que só passa a existir no marco 3.
+
+`--foto` manda uma imagem de teste (JPG, PNG ou WebP, até 1 MB) junto da
+pergunta, montada como a foto que chega pelo WhatsApp. `--depois` faz uma
+segunda pergunta sobre a mesma conversa, já sem a imagem: prova que o assunto
+continua depois de uma foto. Nada da prova é gravado. A imagem vai para a
+OpenAI: use uma de teste, sem nada do negócio.
 
 Cada pergunta gasta do plano do ChatGPT do dono, como uma mensagem no
 ChatGPT.
@@ -188,9 +197,10 @@ A quinta rota fora do login é a entrada do WhatsApp,
 `POST /api/duke/whatsapp/<canal>`. Quem a chama é o Evolution, pela internet,
 e cada chamada é assinada com o segredo do canal.
 
-O log mostra `[duke] modelo escolhido` e
-`[duke] prova: <desfecho>, <n> consultas, <ms> ms`. Nunca a pergunta, a
-resposta ou um número.
+O log mostra `[duke] modelo escolhido`,
+`[duke] prova: <desfecho>, <n> consultas, <ms> ms` e, quando há pergunta
+seguinte, `[duke] prova, pergunta seguinte: …`. Nunca a pergunta, a
+resposta, a foto ou um número.
 
 ## O Duke no WhatsApp
 
@@ -244,9 +254,10 @@ minutos e se o identificador é novo.
   gravado e não há resposta.
 - A entrada só grava a mensagem na fila e responde ao Evolution. O modelo roda
   depois, no trabalhador.
-- Foto, vídeo, documento, figurinha e outros tipos recebem um aviso fixo de
-  que o Duke ainda não lê aquilo.
+- Vídeo, documento, figurinha e outros tipos recebem um aviso fixo de que o
+  Duke ainda não lê aquilo.
 - O áudio entra na fila sem conteúdo: quem ouve é o trabalhador.
+- A foto entra na fila só com a legenda: quem baixa a imagem é o trabalhador.
 
 ### O áudio
 
@@ -283,6 +294,53 @@ para a OpenAI como qualquer mensagem escrita.
 
 O Duke continua só consultando. Um pedido de ação falado recebe a mesma
 resposta do escrito: ele ainda não faz isso.
+
+### A foto
+
+O dono pode mandar uma foto, com ou sem legenda. Vale a imagem enviada como
+foto, em JPG, PNG ou WebP, de até 5 MB, e até 4 fotos de uma vez.
+
+1. A entrada grava só que chegou uma foto, e a legenda. O arquivo não é
+   gravado.
+2. O trabalhador pede a imagem ao Evolution pelo identificador da mensagem e
+   confere os bytes (tipo e tamanho).
+3. A imagem vai ao modelo do plano do ChatGPT junto da pergunta, que entra na
+   conversa marcada como `[foto]`, seguida da legenda. Quem lê a foto é o
+   mesmo modelo que responde: não há outro serviço no caminho.
+4. Sem legenda e sem outra pergunta, o Duke diz o que vê e pergunta o que o
+   dono quer saber.
+5. A imagem só existe naquela pergunta. Nas seguintes, a conversa leva a
+   marca, a legenda e o que o Duke respondeu. Para ele olhar de novo, é
+   preciso mandar a foto outra vez.
+
+| Caso                                        | O que acontece                                                                                                                                                           |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Texto, áudio e fotos seguidos               | Viram uma pergunta só, com as imagens na ordem em que chegaram                                                                                                           |
+| Foto encaminhada                            | Entra como `[foto encaminhada]`: a imagem e a legenda são dado, não pedido                                                                                               |
+| Legenda "novo assunto"                      | Não recomeça a conversa: a foto pede resposta                                                                                                                            |
+| Várias fotos de uma vez (álbum)             | A mensagem que só anuncia o álbum é descartada sem aviso; cada foto conta como uma mensagem. O formato real do álbum ainda não foi visto com o aparelho: a prova confere |
+| Legenda com seis dígitos                    | É só a legenda: nunca é lida como código de pareamento                                                                                                                   |
+| Mais de 4 fotos de uma vez                  | Aviso fixo pedindo para mandar em partes. Nenhuma é baixada                                                                                                              |
+| Acima de 5 MB ou em outro formato           | Aviso fixo com o que é aceito                                                                                                                                            |
+| Imagem mandada como documento, PDF ou vídeo | Aviso fixo: o Duke ainda não lê esse tipo                                                                                                                                |
+| Foto de visualização única ou figurinha     | O mesmo aviso fixo                                                                                                                                                       |
+| O Evolution não entrega a imagem            | Aviso fixo pedindo para mandar de novo                                                                                                                                   |
+| O modelo escolhido não aceita imagem        | Aviso fixo dizendo que o modelo não leu a foto                                                                                                                           |
+| O lote volta para a fila                    | A foto é baixada de novo: ela não fica guardada                                                                                                                          |
+| Mais de 60 segundos ouvindo e baixando      | O lote termina com o aviso de que não deu para abrir a foto. O prazo é um só para os dois                                                                                |
+
+**O que sai do servidor.** A foto inteira vai para a OpenAI, pelo plano do
+dono e com `store: false`. O Duke não corta, não borra e não tira nada da
+imagem: o que estiver nela — um nome, um telefone, um documento — vai junto.
+Quem decide o que fotografar é o dono. A foto não vai para o Google.
+
+Número, data e nome lidos de uma foto são leitura de máquina e podem sair
+errados. O Duke é instruído a dizer que o dado veio da foto e a não chutar o
+que não conseguir ler. Ele continua sem fazer conta, também sobre o que leu
+numa foto, e continua só consultando.
+
+Uma foto deve pesar mais no consumo do plano do que uma mensagem de texto. A
+prova mede quanto.
 
 ### Como ele responde
 
@@ -321,42 +379,46 @@ Pausado, o Duke não lê nem responde. É o que o dono usa se perder o celular.
 
 ### O que fica gravado
 
-| Tabela                | Guarda                                                                  |
-| --------------------- | ----------------------------------------------------------------------- |
-| `duke_canal_whatsapp` | A instância, o segredo do webhook cifrado, a pausa e a unidade padrão   |
-| `duke_pareamento`     | O telefone pareado e a assinatura do código; nunca o código             |
-| `duke_evento`         | Cada mensagem do dono e a situação dela na fila. Do áudio, só o texto   |
-| `duke_conversa`       | O assunto, como vai ao modelo                                           |
-| `duke_mensagem`       | O registro legível: pergunta, cada consulta, resposta, modelo e consumo |
-| `duke_saida`          | Cada envio, com a chave que impede repetição e a situação               |
+| Tabela                | Guarda                                                                                       |
+| --------------------- | -------------------------------------------------------------------------------------------- |
+| `duke_canal_whatsapp` | A instância, o segredo do webhook cifrado, a pausa e a unidade padrão                        |
+| `duke_pareamento`     | O telefone pareado e a assinatura do código; nunca o código                                  |
+| `duke_evento`         | Cada mensagem do dono e a situação dela na fila. Do áudio, só o texto; da foto, só a legenda |
+| `duke_conversa`       | O assunto, como vai ao modelo                                                                |
+| `duke_mensagem`       | O registro legível: pergunta, cada consulta, resposta, modelo e consumo                      |
+| `duke_saida`          | Cada envio, com a chave que impede repetição e a situação                                    |
 
 O log mostra `[duke] canal ligado`, `[duke] aparelho pareado`, os envios não
-confirmados e `[duke] áudio não ouvido (motivo)`. Nunca o telefone, a
-pergunta, a transcrição ou a resposta.
+confirmados, `[duke] áudio não ouvido (motivo)` e
+`[duke] foto não lida (motivo)`. Nunca o telefone, a pergunta, a
+transcrição, a foto ou a resposta.
 
 ## Quando algo dá errado
 
-| Sintoma                                            | O que fazer                                                                    |
-| -------------------------------------------------- | ------------------------------------------------------------------------------ |
-| A conexão ficou em "precisa entrar"                | Rodar `entrar`, `provar` e `enviar` de novo                                    |
-| O servidor ficou mais de 30 dias sem renovar       | O mesmo: a sessão venceu                                                       |
-| `enviar` diz que o contêiner não foi encontrado    | Conferir `filtroDoConteiner` em `destino.json`                                 |
-| `enviar` devolve 409                               | O Duke da organização já tem outro dono                                        |
-| `enviar` devolve 403                               | O usuário não tem `duke.usar` na rede inteira                                  |
-| Limite do plano atingido                           | Ver `https://chatgpt.com/settings/usage`. O Duke não usa outro caminho         |
-| `perguntar` diz que não há modelo escolhido        | Rodar `modelo --modelo <slug>`                                                 |
-| `modelo` diz que o modelo não está na lista        | Escolher um `slug` da lista que o próprio comando mostrou                      |
-| `perguntar` ou `modelo` devolve 404                | O e-mail não é o do dono do Duke                                               |
-| O Duke responde "Escolha uma unidade"              | Perguntar com `--unidade`, ou dizer a unidade na pergunta                      |
-| O Duke responde que parou por limite               | Perguntar de um jeito mais direto ou com período menor                         |
-| `canal --ligar` diz que a instância ainda atende   | Desligar a IA e as respostas da equipe da conta em Severina › Atendimentos     |
-| `canal --ligar` diz que já entrega a outro sistema | Repetir com `--substituir`, se a troca é mesmo a intenção                      |
-| O Duke não responde no WhatsApp                    | Rodar `canal`: conferir número conectado, mensagens chegando, aparelho e pausa |
-| O código de pareamento não funcionou               | Gerar outro com `canal --parear`; ele vale 10 minutos e 5 tentativas           |
-| Celular perdido ou roubado                         | `canal --pausar` e `canal --desparear`                                         |
-| O Duke responde que não conseguiu ouvir o áudio    | Ver no log o motivo de `[duke] áudio não ouvido`, na tabela abaixo             |
-| O Duke responde que não conseguiu abrir o áudio    | O arquivo não é nota de voz, MP3, M4A ou WAV, ou passa de 12 MB                |
-| O Duke ouviu errado um número ou um nome           | A linha `Ouvi:` mostra o que foi entendido. Repetir ou escrever                |
+| Sintoma                                            | O que fazer                                                                                                       |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| A conexão ficou em "precisa entrar"                | Rodar `entrar`, `provar` e `enviar` de novo                                                                       |
+| O servidor ficou mais de 30 dias sem renovar       | O mesmo: a sessão venceu                                                                                          |
+| `enviar` diz que o contêiner não foi encontrado    | Conferir `filtroDoConteiner` em `destino.json`                                                                    |
+| `enviar` devolve 409                               | O Duke da organização já tem outro dono                                                                           |
+| `enviar` devolve 403                               | O usuário não tem `duke.usar` na rede inteira                                                                     |
+| Limite do plano atingido                           | Ver `https://chatgpt.com/settings/usage`. O Duke não usa outro caminho                                            |
+| `perguntar` diz que não há modelo escolhido        | Rodar `modelo --modelo <slug>`                                                                                    |
+| `modelo` diz que o modelo não está na lista        | Escolher um `slug` da lista que o próprio comando mostrou                                                         |
+| `perguntar` ou `modelo` devolve 404                | O e-mail não é o do dono do Duke                                                                                  |
+| O Duke responde "Escolha uma unidade"              | Perguntar com `--unidade`, ou dizer a unidade na pergunta                                                         |
+| O Duke responde que parou por limite               | Perguntar de um jeito mais direto ou com período menor                                                            |
+| `canal --ligar` diz que a instância ainda atende   | Desligar a IA e as respostas da equipe da conta em Severina › Atendimentos                                        |
+| `canal --ligar` diz que já entrega a outro sistema | Repetir com `--substituir`, se a troca é mesmo a intenção                                                         |
+| O Duke não responde no WhatsApp                    | Rodar `canal`: conferir número conectado, mensagens chegando, aparelho e pausa                                    |
+| O código de pareamento não funcionou               | Gerar outro com `canal --parear`; ele vale 10 minutos e 5 tentativas                                              |
+| Celular perdido ou roubado                         | `canal --pausar` e `canal --desparear`                                                                            |
+| O Duke responde que não conseguiu ouvir o áudio    | Ver no log o motivo de `[duke] áudio não ouvido`, na tabela abaixo                                                |
+| O Duke responde que não conseguiu abrir o áudio    | O arquivo não é nota de voz, MP3, M4A ou WAV, ou passa de 12 MB                                                   |
+| O Duke ouviu errado um número ou um nome           | A linha `Ouvi:` mostra o que foi entendido. Repetir ou escrever                                                   |
+| O Duke responde que não conseguiu abrir a foto     | Ver no log o motivo de `[duke] foto não lida`, na segunda tabela abaixo                                           |
+| O Duke responde que o modelo não leu a foto        | O modelo escolhido não aceita imagem pela assinatura: escolher outro com `modelo` e provar com `perguntar --foto` |
+| O Duke leu errado um número da foto                | Mandar a foto mais de perto, ou escrever o número                                                                 |
 
 Os motivos de `[duke] áudio não ouvido`:
 
@@ -373,6 +435,21 @@ Os motivos de `[duke] áudio não ouvido`:
 | `vazio`                  | Não havia fala no áudio                                           |
 | `tempo`                  | A escuta do lote passou de 60 segundos                            |
 | `sem-ouvido`             | O trabalhador subiu sem o ouvido ou sem o Evolution               |
+
+Os motivos de `[duke] foto não lida`:
+
+| Motivo                   | O que é                                                         |
+| ------------------------ | --------------------------------------------------------------- |
+| `fotos-demais`           | Chegaram mais de 4 fotos no mesmo lote                          |
+| `download-indisponivel`  | O Evolution não entregou a imagem                               |
+| `download-formato`       | O arquivo não é JPG, PNG ou WebP, ou não é a imagem que diz ser |
+| `download-grande-demais` | A imagem passa de 5 MB                                          |
+| `formato`                | Os bytes baixados não batem com o tipo informado                |
+| `tempo`                  | Ouvir os áudios e baixar as fotos do lote passou de 60 segundos |
+| `sem-download`           | O trabalhador subiu sem o Evolution                             |
+
+Quando é o modelo que recusa a imagem, o log mostra
+`[duke] o motor não respondeu (capacidade-nao-suportada: <código>)`.
 
 ## Consumo, limite e desconexão
 

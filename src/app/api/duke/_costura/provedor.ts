@@ -30,21 +30,22 @@ export function provedorDoAmbiente(
 }
 
 /**
- * O ÁUDIO DE UMA MENSAGEM.
+ * O ÁUDIO OU A FOTO DE UMA MENSAGEM.
  *
  * O Duke pede ao Evolution o arquivo pelo identificador da mensagem que a
  * própria instância guardou: nunca por endereço, chave de mídia ou caminho
  * vindos de quem enviou. Os bytes são conferidos (tipo e tamanho) antes de
- * voltar, e não são gravados em lugar nenhum.
+ * voltar, e não são gravados em lugar nenhum. Áudio: até 16 MB. Imagem: JPG,
+ * PNG ou WebP, até 5 MB.
  */
-export type AudioBaixado =
+export type MidiaBaixada =
   | { tipo: "ok"; bytes: Uint8Array; arquivo: string }
   | { tipo: "falha"; motivo: "indisponivel" | "grande-demais" | "formato" };
 
 export type MidiaDoCanal = (
   canal: { instancia: string },
-  pedido: { idMensagem: string },
-) => Promise<AudioBaixado>;
+  pedido: { idMensagem: string; tipo: "AUDIO" | "IMAGEM" },
+) => Promise<MidiaBaixada>;
 
 export function midiaDoAmbiente(env: Ambiente = process.env): MidiaDoCanal {
   return async (canal, pedido) => {
@@ -57,7 +58,10 @@ export function midiaDoAmbiente(env: Ambiente = process.env): MidiaDoCanal {
           settings: { url, instance: canal.instancia },
           secrets: { apiKey: chave },
         },
-        { providerMessageId: pedido.idMensagem, kind: "AUDIO" },
+        {
+          providerMessageId: pedido.idMensagem,
+          kind: pedido.tipo === "IMAGEM" ? "IMAGE" : "AUDIO",
+        },
       );
       return { tipo: "ok", bytes: midia.bytes, arquivo: midia.contentType };
     } catch (erro) {

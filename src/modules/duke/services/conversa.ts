@@ -25,8 +25,11 @@ export type MotivoDoEncerramento = "SILENCIO" | "PEDIDO" | "TAMANHO";
 
 export type RegistroDeMensagem = {
   direcao: "ENTRADA" | "SAIDA" | "INTERNA";
-  /** AUDIO: o texto é a transcrição; o arquivo não é guardado. */
-  tipo: "TEXTO" | "AUDIO" | "FERRAMENTA" | "AVISO";
+  /**
+   * AUDIO: o texto é a transcrição. FOTO: o texto é a marca e a legenda. Em
+   * nenhum dos dois o arquivo é guardado.
+   */
+  tipo: "TEXTO" | "AUDIO" | "FOTO" | "FERRAMENTA" | "AVISO";
   texto?: string | null;
   ferramenta?: string;
   entrada?: string;

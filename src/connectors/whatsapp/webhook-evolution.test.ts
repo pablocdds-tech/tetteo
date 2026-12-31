@@ -184,6 +184,7 @@ test("entrada privada expõe só texto, data e id de foto; não URL nem chave de
   assert.equal(r.evento.recebidaEm?.toISOString(), "2026-09-10T23:00:00.000Z");
   assert.equal(r.evento.remetente, "5511900000012@s.whatsapp.net");
   assert.deepEqual(r.evento.midia, { idMensagem: "FOTO-1" });
+  assert.deepEqual(r.evento.foto, { idMensagem: "FOTO-1", encaminhada: false });
   assert.doesNotMatch(
     JSON.stringify(r.evento),
     /private.invalid|chave-privada|bytes-privados/,
@@ -204,8 +205,117 @@ test("foto própria, de grupo e mídia não suportada não são expostas para pr
     );
     assert.ok(r.ok && r.evento.tipo === "messages.upsert");
     assert.equal(r.evento.midia, undefined);
+    assert.equal(r.evento.foto, undefined);
     assert.equal(r.evento.texto, undefined);
   }
+});
+
+test("foto: só o identificador e se foi encaminhada; documento e PDF não são foto", () => {
+  const privada = (message: Record<string, unknown>) =>
+    interpretarWebhook(
+      envelope("messages.upsert", {
+        key: {
+          id: "FOTO-3",
+          fromMe: false,
+          remoteJid: "5511900000012@s.whatsapp.net",
+        },
+        messageTimestamp: 1789081200,
+        message,
+      }),
+    );
+
+  for (const mimetype of ["image/jpeg", "image/png", "image/webp"]) {
+    const r = privada({
+      imageMessage: {
+        mimetype,
+        url: "https://private.invalid",
+        mediaKey: "chave-privada",
+        jpegThumbnail: "bytes-privados",
+      },
+    });
+    assert.ok(r.ok && r.evento.tipo === "messages.upsert");
+    assert.deepEqual(r.evento.foto, {
+      idMensagem: "FOTO-3",
+      encaminhada: false,
+    });
+    assert.equal(r.evento.texto, undefined);
+    assert.doesNotMatch(
+      JSON.stringify(r.evento),
+      /private.invalid|chave-privada|bytes-privados/,
+    );
+  }
+
+  // Encaminhada, pela marca ou pela contagem do WhatsApp. A legenda vem junto.
+  for (const contextInfo of [{ isForwarded: true }, { forwardingScore: 3 }]) {
+    const r = privada({
+      imageMessage: {
+        mimetype: "image/jpeg",
+        caption: "olha isso",
+        contextInfo,
+      },
+    });
+    assert.ok(r.ok && r.evento.tipo === "messages.upsert");
+    assert.deepEqual(r.evento.foto, {
+      idMensagem: "FOTO-3",
+      encaminhada: true,
+    });
+    assert.equal(r.evento.texto, "olha isso");
+  }
+
+  // Imagem mandada como documento, PDF, tipo não aceito, visualização única
+  // e figurinha: nada disso é foto para o Duke.
+  for (const message of [
+    { documentMessage: { mimetype: "image/jpeg", fileName: "foto.jpg" } },
+    { documentMessage: { mimetype: "application/pdf", fileName: "nota.pdf" } },
+    { imageMessage: { mimetype: "image/gif" } },
+    { imageMessage: { mimetype: "application/pdf" } },
+    { imageMessage: { mimetype: "image/jpeg", viewOnce: true } },
+    ...[
+      "viewOnceMessage",
+      "viewOnceMessageV2",
+      "viewOnceMessageV2Extension",
+    ].map((involucro) => ({
+      [involucro]: { message: { imageMessage: { mimetype: "image/jpeg" } } },
+    })),
+    { stickerMessage: { mimetype: "image/webp" } },
+  ]) {
+    const r = privada(message);
+    assert.ok(r.ok && r.evento.tipo === "messages.upsert");
+    assert.equal(r.evento.foto, undefined);
+    assert.equal(r.evento.album, undefined);
+  }
+
+  // A foto numa conversa com mensagens temporárias é foto do mesmo jeito.
+  const temporaria = privada({
+    ephemeralMessage: {
+      message: { imageMessage: { mimetype: "image/jpeg", caption: "olha" } },
+    },
+  });
+  assert.ok(temporaria.ok && temporaria.evento.tipo === "messages.upsert");
+  assert.deepEqual(temporaria.evento.foto, {
+    idMensagem: "FOTO-3",
+    encaminhada: false,
+  });
+  assert.equal(temporaria.evento.texto, "olha");
+});
+
+test("álbum: a mensagem que só anuncia as fotos é reconhecida, sem conteúdo", () => {
+  const r = interpretarWebhook(
+    envelope("messages.upsert", {
+      key: {
+        id: "ALBUM-1",
+        fromMe: false,
+        remoteJid: "5511900000012@s.whatsapp.net",
+      },
+      messageTimestamp: 1789081200,
+      message: { albumMessage: { expectedImageCount: 3 } },
+    }),
+  );
+  assert.ok(r.ok && r.evento.tipo === "messages.upsert");
+  assert.equal(r.evento.album, true);
+  assert.equal(r.evento.foto, undefined);
+  assert.equal(r.evento.midia, undefined);
+  assert.equal(r.evento.texto, undefined);
 });
 
 test("mensagem privada estendida e documento com foto são lidos sem usar citação", () => {

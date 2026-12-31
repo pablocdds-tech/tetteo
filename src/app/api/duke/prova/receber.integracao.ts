@@ -5,7 +5,7 @@ import path from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 
 import { AVISOS } from "@/modules/duke/avisos";
-import type { Motor } from "@/server/agente/tipos";
+import { FalhaDoMotor, type Motor } from "@/server/agente/tipos";
 import { db } from "@/server/db";
 import { prepararSegredoDeImportacao } from "@/server/ia/chatgpt-plano/segredo-de-importacao";
 
@@ -15,7 +15,11 @@ import {
   pede,
   responde,
 } from "../_costura/integracao/duke-pronto";
-import { LIMITE_DO_CORPO, receberProva } from "./receber";
+import {
+  LIMITE_DA_FOTO_DA_PROVA,
+  LIMITE_DO_CORPO,
+  receberProva,
+} from "./receber";
 
 const arquivoDoSegredo = path.join(
   os.tmpdir(),
@@ -211,5 +215,148 @@ describe("POST /api/duke/prova: a resposta", () => {
     assert.deepEqual(JSON.parse(volta.saida), {
       erro: "Escolha uma unidade para continuar. Unidades disponíveis: Loja Exemplo Centro, Loja Exemplo Sul.",
     });
+  });
+});
+
+describe("POST /api/duke/prova: a foto de teste", () => {
+  /** Os primeiros bytes de um JPG. Não é uma imagem de verdade. */
+  const JPG = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+  const foto = { mime: "image/jpeg", base64: JPG.toString("base64") };
+  const comFoto = (extra: Record<string, unknown> = {}) => ({
+    usuarioEmail: pronto.c.diretor.email,
+    pergunta: "O que tem nessa imagem?",
+    foto,
+    ...extra,
+  });
+
+  test("a imagem vai ao modelo depois da pergunta, com a marca de foto", async () => {
+    const { motor, pedidos } = motorDeRoteiro([
+      responde("É um quadrado vermelho."),
+    ]);
+    const resposta = await chamar(comFoto(), motor);
+    assert.equal(resposta.status, 200);
+    const corpo = await resposta.json();
+    assert.equal(corpo.resposta, "É um quadrado vermelho.");
+    assert.equal(corpo.desfecho, "resposta");
+    assert.equal("depois" in corpo, false);
+    assert.equal("falha" in corpo, false);
+    assert.deepEqual(pedidos[0].entrada, [
+      {
+        tipo: "usuario",
+        partes: [
+          { tipo: "texto", texto: "[foto] O que tem nessa imagem?" },
+          { tipo: "imagem", mime: "image/jpeg", base64: foto.base64 },
+        ],
+      },
+    ]);
+    // A resposta da prova não devolve a imagem.
+    assert.equal(JSON.stringify(corpo).includes(foto.base64), false);
+  });
+
+  test("a pergunta seguinte leva a conversa como fica guardada: sem a imagem", async () => {
+    const { motor, pedidos } = motorDeRoteiro([
+      responde("É um quadrado vermelho."),
+      responde("Vermelho."),
+    ]);
+    const resposta = await chamar(
+      comFoto({ depois: "  Qual era a cor?  " }),
+      motor,
+    );
+    assert.equal(resposta.status, 200);
+    const corpo = await resposta.json();
+    assert.equal(corpo.resposta, "É um quadrado vermelho.");
+    assert.deepEqual(
+      [corpo.depois.resposta, corpo.depois.desfecho],
+      ["Vermelho.", "resposta"],
+    );
+    assert.equal(corpo.depois.chamadasAoModelo, 1);
+
+    const segunda = pedidos[1].entrada;
+    assert.deepEqual(segunda[0], {
+      tipo: "usuario",
+      partes: [{ tipo: "texto", texto: "[foto] O que tem nessa imagem?" }],
+    });
+    assert.deepEqual(segunda.at(-1), {
+      tipo: "usuario",
+      partes: [{ tipo: "texto", texto: "Qual era a cor?" }],
+    });
+    // Entre uma e outra, o que o modelo devolveu na primeira rodada.
+    assert.equal(segunda.length, 3);
+    assert.equal(segunda[1].tipo, "saida-do-modelo");
+    assert.equal(JSON.stringify(segunda).includes(foto.base64), false);
+  });
+
+  test("se a primeira não teve resposta, a seguinte não roda, e a prova diz qual foi a falha", async () => {
+    const { motor, pedidos } = motorDeRoteiro([
+      new FalhaDoMotor(
+        "capacidade-nao-suportada",
+        "subscription_sharing_unsupported_capability",
+      ),
+    ]);
+    const resposta = await chamar(comFoto({ depois: "E a cor?" }), motor);
+    assert.equal(resposta.status, 200);
+    const corpo = await resposta.json();
+    assert.deepEqual(
+      [corpo.desfecho, corpo.falha, corpo.resposta, corpo.depois],
+      ["falha", "capacidade-nao-suportada", AVISOS.problemaInterno, null],
+    );
+    assert.equal(pedidos.length, 1);
+  });
+
+  test("foto que não é a imagem que diz ser: 400, e o modelo não é chamado", async () => {
+    const { motor, pedidos } = motorDeRoteiro([]);
+    const grande = Buffer.concat([
+      JPG,
+      Buffer.alloc(LIMITE_DA_FOTO_DA_PROVA - JPG.length + 1),
+    ]);
+    for (const ruim of [
+      // Os bytes são de um JPG; o tipo declarado, não.
+      { mime: "image/png", base64: foto.base64 },
+      {
+        mime: "image/jpeg",
+        base64: Buffer.from("%PDF-1.7").toString("base64"),
+      },
+      // Um byte acima do limite.
+      { mime: "image/jpeg", base64: grande.toString("base64") },
+      // Base64 que não volta igual depois de lido.
+      { mime: "image/jpeg", base64: `${foto.base64.slice(0, -3)}B==` },
+    ]) {
+      const resposta = await chamar(comFoto({ foto: ruim }), motor);
+      assert.equal(resposta.status, 400);
+      assert.deepEqual(await resposta.json(), {
+        ok: false,
+        erro: "foto inválida: use JPG, PNG ou WebP de até 1 MB",
+      });
+    }
+    // Tipo fora da lista, campo a mais e base64 com caractere estranho: formato.
+    for (const ruim of [
+      { mime: "image/gif", base64: foto.base64 },
+      { ...foto, url: "https://exemplo.test/foto.jpg" },
+      { mime: "image/jpeg", base64: "não é base64!" },
+    ]) {
+      const resposta = await chamar(comFoto({ foto: ruim }), motor);
+      assert.equal(resposta.status, 400);
+      assert.deepEqual(await resposta.json(), {
+        ok: false,
+        erro: "formato inválido",
+      });
+    }
+    assert.equal(pedidos.length, 0);
+  });
+
+  test("foto de exatamente 1 MB passa pela porta e chega ao modelo", async () => {
+    const { motor, pedidos } = motorDeRoteiro([responde("Vi.")]);
+    const noLimite = Buffer.concat([
+      JPG,
+      Buffer.alloc(LIMITE_DA_FOTO_DA_PROVA - JPG.length),
+    ]);
+    const resposta = await chamar(
+      comFoto({
+        foto: { mime: "image/jpeg", base64: noLimite.toString("base64") },
+      }),
+      motor,
+    );
+    assert.equal(resposta.status, 200);
+    assert.equal(pedidos.length, 1);
   });
 });

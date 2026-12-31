@@ -309,6 +309,112 @@ describe("POST /api/duke/whatsapp: o aparelho pareado", () => {
     assert.doesNotMatch(JSON.stringify(fila), /privado\.invalid|chave-privada/);
   });
 
+  test("a foto do dono entra na fila com a legenda, para ser lida depois", async () => {
+    const comLegenda = evento({
+      id: "3EB0FOTO",
+      mensagem: {
+        imageMessage: {
+          mimetype: "image/jpeg",
+          caption: "  Confere essa nota  ",
+          url: "https://privado.invalid/foto",
+          mediaKey: "chave-privada",
+          jpegThumbnail: "bytes-privados",
+        },
+      },
+    });
+    assert.equal((await chamar(comLegenda)).status, 200);
+    // A mesma mensagem de novo não entra duas vezes.
+    assert.deepEqual(await (await chamar(comLegenda)).json(), {
+      ok: true,
+      duplicado: true,
+    });
+    const semLegenda = evento({
+      id: "3EB0FOTO2",
+      mensagem: { imageMessage: { mimetype: "image/png" } },
+    });
+    assert.equal((await chamar(semLegenda)).status, 200);
+    const encaminhada = evento({
+      id: "3EB0FOTO3",
+      mensagem: {
+        imageMessage: {
+          mimetype: "image/webp",
+          caption: "olha isso",
+          contextInfo: { forwardingScore: 1 },
+        },
+      },
+    });
+    assert.equal((await chamar(encaminhada)).status, 200);
+
+    const fila = await eventos();
+    assert.deepEqual(
+      fila.map((e) => [e.idExterno, e.tipo, e.situacao, e.texto]),
+      [
+        ["3EB0FOTO", "FOTO", "RECEBIDO", "Confere essa nota"],
+        ["3EB0FOTO2", "FOTO", "RECEBIDO", null],
+        ["3EB0FOTO3", "FOTO_ENCAMINHADA", "RECEBIDO", "olha isso"],
+      ],
+    );
+    // Nenhum aviso: quem responde é o trabalhador, depois de baixar a foto.
+    assert.equal(await db.dukeSaida.count(), 0);
+    // Nada do arquivo fica no banco: nem endereço, chave de mídia ou miniatura.
+    assert.doesNotMatch(
+      JSON.stringify(fila),
+      /privado\.invalid|chave-privada|bytes-privados/,
+    );
+  });
+
+  test("documento, PDF e imagem mandada como arquivo continuam sem leitura", async () => {
+    const arquivos = [
+      {
+        documentMessage: { mimetype: "application/pdf", fileName: "nota.pdf" },
+      },
+      { documentMessage: { mimetype: "image/jpeg", fileName: "foto.jpg" } },
+      { imageMessage: { mimetype: "image/gif", caption: "olha" } },
+    ];
+    for (const [i, mensagem] of arquivos.entries()) {
+      assert.equal(
+        (await chamar(evento({ id: `3EB0ARQUIVO${i}`, mensagem }))).status,
+        200,
+      );
+    }
+    assert.deepEqual(
+      (await eventos()).map((e) => [e.tipo, e.situacao, e.motivo, e.texto]),
+      arquivos.map(() => ["NAO_SUPORTADO", "IGNORADO", "tipo-nao-lido", null]),
+    );
+    assert.deepEqual(
+      (await saidas()).map((s) => s.texto),
+      arquivos.map(() => AVISOS.tipoNaoLido),
+    );
+  });
+
+  test("o anúncio de um álbum é descartado sem aviso e sem registro", async () => {
+    const resposta = await chamar(
+      evento({
+        id: "3EB0ALBUM",
+        mensagem: { albumMessage: { expectedImageCount: 3 } },
+      }),
+    );
+    assert.deepEqual(await resposta.json(), { ok: true, descartado: "album" });
+    await nadaGravado();
+  });
+
+  test("foto de quem não é o aparelho pareado: nada gravado, nenhuma resposta", async () => {
+    const resposta = await chamar(
+      evento({
+        id: "3EB0ESTRANHA",
+        de: ESTRANHO,
+        mensagem: {
+          imageMessage: { mimetype: "image/jpeg", caption: "quanto vendeu?" },
+        },
+      }),
+    );
+    assert.deepEqual(await resposta.json(), {
+      ok: true,
+      descartado: "remetente",
+    });
+    await nadaGravado();
+  });
+
   test("áudio de quem não é o aparelho pareado: nada gravado, nenhuma resposta", async () => {
     const resposta = await chamar(
       evento({
@@ -366,6 +472,47 @@ describe("POST /api/duke/whatsapp: o pareamento pelo código", () => {
       descartado: "remetente",
     });
     assert.equal(await db.dukeEvento.count(), 0);
+  });
+
+  test("a legenda de uma foto nunca é lida como código de pareamento", async () => {
+    const { codigo } = await gerarCodigoDePareamento(pronto.canal.id, AGORA);
+    const foto = (id: string, de: string, legenda: string) =>
+      evento({
+        id,
+        de,
+        mensagem: {
+          imageMessage: { mimetype: "image/jpeg", caption: legenda },
+        },
+      });
+
+    // Do dono: seis dígitos na legenda são só a legenda. A foto entra na fila
+    // e nenhuma tentativa de código é gasta.
+    const doDono = await chamar(foto("F1", CONTATO_DO_DONO, "000000"));
+    assert.deepEqual(await doDono.json(), { ok: true, duplicado: false });
+    assert.deepEqual(
+      (await eventos()).map((e) => [e.tipo, e.texto]),
+      [["FOTO", "000000"]],
+    );
+    assert.equal(
+      (await db.dukePareamento.findMany()).reduce(
+        (soma, p) => soma + p.tentativas,
+        0,
+      ),
+      0,
+    );
+
+    // De outro número: nem o código certo, na legenda, pareia.
+    const deFora = await chamar(foto("F2", ESTRANHO, codigo));
+    assert.deepEqual(await deFora.json(), {
+      ok: true,
+      descartado: "remetente",
+    });
+    assert.equal(
+      (await aparelhoPareado(pronto.canal.id))?.telefone,
+      TELEFONE_DO_DONO,
+    );
+    assert.equal(await db.dukeEvento.count(), 1);
+    assert.equal(await db.dukeSaida.count(), 0);
   });
 
   test("sem código pendente, seis dígitos do dono são só uma mensagem", async () => {

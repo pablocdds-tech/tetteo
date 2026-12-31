@@ -7,9 +7,15 @@ import {
 } from "@/modules/duke/schemas/assunto";
 import {
   ehAudio,
-  MARCA_DO_AUDIO,
-  MARCA_DO_AUDIO_ENCAMINHADO,
+  ehFoto,
+  LIMITE_DE_FOTOS,
+  marcaDoConteudo,
 } from "@/modules/duke/schemas/entrada";
+import {
+  fotoParaOModelo,
+  turnoDoDono,
+  type FotoParaOModelo,
+} from "@/modules/duke/schemas/foto";
 import { canalPorId, marcarAviso } from "@/modules/duke/services/canal";
 import {
   conversaParaResponder,
@@ -38,7 +44,7 @@ import {
   reservarSaida,
 } from "@/modules/duke/services/saidas";
 import type { ResultadoDoCiclo } from "@/server/agente/ciclo";
-import type { ItemDeEntrada, Motor } from "@/server/agente/tipos";
+import type { Motor } from "@/server/agente/tipos";
 import { conexaoDaOrganizacao } from "@/server/ia/chatgpt-plano/conexao";
 import type { Ouvido } from "@/server/ia/ouvido/tipos";
 
@@ -51,7 +57,7 @@ import type { MidiaDoCanal, ProvedorDoCanal } from "./provedor";
  *
  *   1. recupera o que ficou pelo caminho numa queda do processo;
  *   2. responde UM lote de mensagens (todas as que esperam num canal),
- *      ouvindo antes os áudios que vieram nele;
+ *      ouvindo antes os áudios e baixando as fotos que vieram nele;
  *   3. entrega os envios pendentes ao aparelho pareado;
  *   4. confere no Evolution os envios de resultado incerto.
  *
@@ -62,11 +68,11 @@ import type { MidiaDoCanal, ProvedorDoCanal } from "./provedor";
 
 export type DependenciasDoTrabalhador = {
   provedor: ProvedorDoCanal;
-  /** Baixa o áudio de uma mensagem. Sem isto, o Duke não ouve. */
+  /** Baixa o áudio ou a foto de uma mensagem. Sem isto, o Duke não ouve nem vê. */
   midia?: MidiaDoCanal;
   /** Transcreve o áudio. Sem isto, o Duke não ouve. */
   ouvido?: Ouvido;
-  /** Só nos testes: o relógio que mede quanto a escuta já levou. */
+  /** Só nos testes: o relógio que mede quanto a escuta e as fotos já levaram. */
   cronometro?: () => number;
   /** Só nos testes: o motor de mentira. */
   motor?: Motor;
@@ -81,7 +87,11 @@ const UMA_HORA_MS = 60 * 60_000;
 const tetoPadrao = (canalId: string) =>
   permitirTentativa("duke-teto", canalId, TETO_POR_HORA, UMA_HORA_MS);
 
-/** Quanto a escuta de um lote pode levar, somando todos os áudios dele. */
+/**
+ * Quanto a preparação de um lote pode levar, somando ouvir todos os áudios e
+ * baixar todas as fotos dele. O prazo é um só: a reserva do lote precisa
+ * cobrir a preparação e o ciclo.
+ */
 export const TEMPO_DA_ESCUTA_MS = 60_000;
 
 /** Quanto da transcrição volta para o dono na linha "Ouvi:". */
@@ -109,10 +119,10 @@ async function ouvirAudios(
   eventos: EventoNaFila[],
   canal: { instancia: string },
   deps: DependenciasDoTrabalhador,
+  inicio: number,
 ): Promise<Escuta> {
   const textos = new Map<string, string>();
   const cronometro = deps.cronometro ?? (() => Date.now());
-  const inicio = cronometro();
   const falha = (motivo: string, aviso: string): Escuta => ({
     tipo: "falha",
     motivo,
@@ -133,7 +143,10 @@ async function ouvirAudios(
       return falha("tempo", AVISOS.audioFalhou);
     }
 
-    const baixado = await deps.midia(canal, { idMensagem: evento.idExterno });
+    const baixado = await deps.midia(canal, {
+      idMensagem: evento.idExterno,
+      tipo: "AUDIO",
+    });
     if (baixado.tipo === "falha") {
       return falha(
         `download-${baixado.motivo}`,
@@ -162,6 +175,61 @@ async function ouvirAudios(
     textos.set(evento.id, ouvido.texto);
   }
   return { tipo: "ok", textos };
+}
+
+type Vista =
+  | { tipo: "ok"; fotos: FotoParaOModelo[] }
+  | { tipo: "falha"; motivo: string; aviso: string };
+
+/**
+ * AS FOTOS — cada foto do lote é baixada do Evolution, conferida pelos bytes
+ * e preparada para ir ao modelo junto da pergunta.
+ *
+ * Nada é guardado: numa nova tentativa do lote a foto é baixada de novo. Mais
+ * fotos do que o Duke lê de uma vez, ou uma foto que não abre, encerram o
+ * lote com um aviso fixo — como no áudio, ele não responde a uma parte
+ * fingindo que viu o resto.
+ */
+async function verFotos(
+  eventos: EventoNaFila[],
+  canal: { instancia: string },
+  deps: DependenciasDoTrabalhador,
+  inicio: number,
+): Promise<Vista> {
+  const fotos: FotoParaOModelo[] = [];
+  const daVez = eventos.filter((e) => ehFoto(e.tipo));
+  const cronometro = deps.cronometro ?? (() => Date.now());
+  const falha = (motivo: string, aviso: string): Vista => ({
+    tipo: "falha",
+    motivo,
+    aviso,
+  });
+
+  if (daVez.length > LIMITE_DE_FOTOS) {
+    return falha("fotos-demais", AVISOS.fotosDemais);
+  }
+  for (const evento of daVez) {
+    if (!deps.midia) return falha("sem-download", AVISOS.fotoFalhou);
+    if (cronometro() - inicio > TEMPO_DA_ESCUTA_MS) {
+      return falha("tempo", AVISOS.fotoFalhou);
+    }
+    const baixada = await deps.midia(canal, {
+      idMensagem: evento.idExterno,
+      tipo: "IMAGEM",
+    });
+    if (baixada.tipo === "falha") {
+      return falha(
+        `download-${baixada.motivo}`,
+        baixada.motivo === "indisponivel"
+          ? AVISOS.fotoFalhou
+          : AVISOS.fotoNaoAceita,
+      );
+    }
+    const foto = fotoParaOModelo(baixada.bytes, baixada.arquivo);
+    if (!foto) return falha("formato", AVISOS.fotoNaoAceita);
+    fotos.push(foto);
+  }
+  return { tipo: "ok", fotos };
 }
 
 /** O registro legível do que o ciclo fez: cada consulta e a resposta. */
@@ -250,8 +318,15 @@ async function responderAoLote(
     return ignorar("teto");
   }
 
-  // Os áudios do lote viram texto antes de qualquer outra coisa.
-  const escuta = await ouvirAudios(lote.eventos, canal, deps);
+  // Os áudios do lote viram texto antes de qualquer outra coisa; depois, as
+  // fotos são baixadas. Um áudio que não foi ouvido já encerra o lote, então
+  // nesse caso as fotos nem são pedidas.
+  const inicio = (deps.cronometro ?? (() => Date.now()))();
+  const escuta = await ouvirAudios(lote.eventos, canal, deps, inicio);
+  const vista: Vista =
+    escuta.tipo === "ok"
+      ? await verFotos(lote.eventos, canal, deps, inicio)
+      : { tipo: "ok", fotos: [] };
   const textoDe = (e: EventoNaFila) =>
     (
       (escuta.tipo === "ok" ? escuta.textos.get(e.id) : undefined) ??
@@ -259,17 +334,13 @@ async function responderAoLote(
       ""
     ).trim();
   const audios = lote.eventos.filter((e) => ehAudio(e.tipo));
-  const marcaDe = (e: EventoNaFila) =>
-    e.tipo === "AUDIO_ENCAMINHADO"
-      ? MARCA_DO_AUDIO_ENCAMINHADO
-      : MARCA_DO_AUDIO;
+  const temFoto = lote.eventos.some((e) => ehFoto(e.tipo));
 
-  // O que o dono disse, como vai ao modelo e ao registro: cada áudio leva a
-  // marca que diz que aquilo é uma transcrição.
+  // O que o dono disse, como vai ao modelo e ao registro: o áudio leva a
+  // marca que diz que aquilo é uma transcrição, e a foto, a marca que diz
+  // que ali havia uma imagem, seguida da legenda.
   const pergunta = juntarMensagens(
-    lote.eventos.map((e) =>
-      ehAudio(e.tipo) ? `${marcaDe(e)} ${textoDe(e)}` : textoDe(e),
-    ),
+    lote.eventos.map((e) => `${marcaDoConteudo(e.tipo)} ${textoDe(e)}`),
   );
   // O dono lê o que foi ouvido antes da resposta: é como ele percebe um
   // número ou uma data entendidos errado.
@@ -284,7 +355,7 @@ async function responderAoLote(
 
   const entradaDoDono: RegistroDeMensagem = {
     direcao: "ENTRADA",
-    tipo: audios.length > 0 ? "AUDIO" : "TEXTO",
+    tipo: temFoto ? "FOTO" : audios.length > 0 ? "AUDIO" : "TEXTO",
     texto: pergunta,
   };
   const responderFixo = async (conversaId: string, texto: string) => {
@@ -306,8 +377,10 @@ async function responderAoLote(
 
   // "novo assunto" recomeça a conversa e não chama o modelo. Vale escrito ou
   // falado pelo dono; a fala de outra pessoa, encaminhada, não recomeça nada.
+  // Lote com foto nunca é só o pedido de recomeçar: a foto pede resposta.
   const recomecar =
     escuta.tipo === "ok" &&
+    !temFoto &&
     !audios.some((e) => e.tipo === "AUDIO_ENCAMINHADO") &&
     pedeNovoAssunto(juntarMensagens(lote.eventos.map(textoDe)));
   const { conversa } = await conversaParaResponder({
@@ -320,15 +393,17 @@ async function responderAoLote(
     console.warn(`[duke] áudio não ouvido (${escuta.motivo})`);
     return responderFixo(conversa.id, escuta.aviso);
   }
+  if (vista.tipo === "falha") {
+    console.warn(`[duke] foto não lida (${vista.motivo})`);
+    return responderFixo(conversa.id, vista.aviso);
+  }
   if (recomecar) return responderFixo(conversa.id, AVISOS.novoAssunto);
 
-  const doDono: ItemDeEntrada = {
-    tipo: "usuario",
-    partes: [{ tipo: "texto", texto: pergunta }],
-  };
+  // A imagem vai ao modelo só neste turno; na conversa fica o texto dele.
+  const turno = turnoDoDono(pergunta, vista.fotos);
   const atendimento = await atenderDono({
     conexao,
-    entrada: [...conversa.itens, doDono],
+    entrada: [...conversa.itens, turno.aoModelo],
     unidadePadraoId: canal.unidadePadraoId,
     motor: deps.motor,
     agora: deps.agora,
@@ -350,7 +425,15 @@ async function responderAoLote(
     return responderFixo(conversa.id, atendimento.aviso);
   }
 
-  const { resultado, texto } = atendimento;
+  const { resultado } = atendimento;
+  // Num turno com foto, a recusa de capacidade quer dizer que o modelo
+  // escolhido não aceita imagem: o dono lê isso, e não "problema interno".
+  const texto =
+    temFoto &&
+    resultado.desfecho.tipo === "falha" &&
+    resultado.desfecho.falha === "capacidade-nao-suportada"
+      ? AVISOS.fotoNaoLida
+      : atendimento.texto;
   const fim = relogio();
   const respondeu = resultado.desfecho.tipo === "resposta";
   const queda = ehQueda(resultado);
@@ -368,7 +451,7 @@ async function responderAoLote(
     agora: fim,
     // A conversa do modelo só cresce quando houve resposta: um ciclo que
     // parou no meio deixa pedidos de consulta sem par.
-    itensNovos: respondeu ? [doDono, ...resultado.acrescimos] : [],
+    itensNovos: respondeu ? [turno.guardado, ...resultado.acrescimos] : [],
     mensagens: [entradaDoDono, ...registroDoCiclo(resultado, texto)],
   });
   if (resultado.desfecho.tipo === "conversa-grande") {

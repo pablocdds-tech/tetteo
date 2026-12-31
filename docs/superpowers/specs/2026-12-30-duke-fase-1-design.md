@@ -262,7 +262,9 @@ tela diz isso e aponta para as configurações do ChatGPT.
 - **Entrada:** `instructions` com as regras do Duke e `input` com a conversa
   atual. Sem `previous_response_id` e sem item de papel `system`.
 - **Imagens:** a foto entra como item de imagem na mensagem do turno em que
-  chegou. Só é oferecida quando o modelo escolhido aceita imagem.
+  chegou. A lista de modelos lida da conta não diz quais aceitam imagem: o
+  Duke envia e, se a OpenAI recusar a capacidade, responde com um aviso
+  próprio (§14).
 - **Ferramentas:** funções agrupadas em um `namespace` chamado `tetteo`.
 - **Campos proibidos nesta rota**, nunca enviados: `background`,
   `conversation`, `max_output_tokens`, `max_tool_calls`, `metadata`,
@@ -350,7 +352,7 @@ depois, no trabalhador.
 | Chega                                                    | O Duke faz                                                                                                         |
 | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
 | Texto                                                    | Segue para o ciclo                                                                                                 |
-| Foto (JPG, PNG ou WebP, até 5 MB)                        | Baixa do Evolution, confere os bytes e envia ao modelo com a legenda como pergunta. Sem legenda, descreve o que vê |
+| Foto (JPG, PNG ou WebP, até 5 MB, até 4 por vez)         | Baixa do Evolution, confere os bytes e envia ao modelo com a legenda como pergunta. Sem legenda, descreve o que vê |
 | Áudio (OGG/Opus, MP3, M4A ou WAV, até 12 MB e 5 minutos) | Baixa, confere, transcreve (§8) e segue para o ciclo com o texto                                                   |
 | Vídeo, documento, figurinha, localização                 | Resposta fixa: ainda não lê esse tipo                                                                              |
 
@@ -369,8 +371,10 @@ marca de que houve um anexo.
 - **Assunto.** O contexto enviado ao modelo é a conversa atual. Ela recomeça
   depois de 3 horas de silêncio ou quando o Pablo escreve "novo assunto". O
   histórico inteiro continua guardado no Tetteo.
-- **Fotos** entram só no turno em que chegam. Nos turnos seguintes fica a
-  resposta que o Duke deu sobre ela.
+- **Fotos** entram só no turno em que chegam. Nos turnos seguintes fica o
+  texto do turno — a marca `[foto]` e a legenda — e a resposta que o Duke
+  deu sobre ela. Um lote com foto nunca é lido como o pedido de "novo
+  assunto".
 - **Unidade.** O Pablo escolhe uma unidade padrão na tela. Pode pedir outra
   pelo nome: a ferramenta recebe a unidade como entrada e confere se ele a
   enxerga. O modelo não inventa unidade.
@@ -564,6 +568,8 @@ Toda consulta filtra por organização e confere o dono.
 | Limite de rodadas ou de tempo do ciclo                              | Para o ciclo                                         | Qual limite foi atingido                                               |
 | Gemini fora do ar ou no limite                                      | Não transcreve                                       | "Não consegui ouvir o áudio agora. Pode escrever?"                     |
 | Foto ou áudio fora do formato ou do tamanho                         | Não baixa de novo                                    | O que é aceito                                                         |
+| Mais de 4 fotos de uma vez                                          | Não baixa nenhuma                                    | "Leio até 4 fotos por vez", pedindo para mandar em partes              |
+| Recusa de capacidade num turno com foto                             | Não reenvia e não procura outro modelo               | "O modelo escolhido para o Duke não leu a foto"                        |
 | Evolution fora do ar ou número desconectado                         | Guarda a resposta como falha; a tela mostra          | Nada chega; a tela do Duke mostra a conexão caída                      |
 
 Em nenhum caso o sistema troca para outro motor ou para uma API paga.
