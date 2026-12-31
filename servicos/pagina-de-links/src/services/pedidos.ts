@@ -55,8 +55,10 @@ async function consultar(agora: Date): Promise<void> {
   const c = conexao();
   const e = estado();
   if (!c || agora.getTime() < e.esperarAte) return;
-  // Primeira leitura: a janela padrão da API (8 h). Depois, com folga de sobra.
-  const desde = e.lidoEm
+  // Primeira leitura, ou depois de muito tempo sem conseguir ler: a janela padrão
+  // da API (8 h), porque updated_since só aceita as últimas 24 h. Senão, com folga.
+  const recente = e.lidoEm > 0 && agora.getTime() - e.lidoEm < 20 * 3_600_000;
+  const desde = recente
     ? `?updated_since=${encodeURIComponent(new Date(e.lidoEm - 15 * 60_000).toISOString())}`
     : "";
   try {

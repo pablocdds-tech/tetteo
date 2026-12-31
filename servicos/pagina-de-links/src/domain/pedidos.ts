@@ -46,7 +46,9 @@ export function lerRespostaDePedidos(corpo: unknown): PedidoLido[] {
         id: String(o.id),
         situacao: o.status,
         tipo: TIPOS[String(o.order_type)] ?? "salao",
-        agendado: o.order_timing !== "immediate",
+        // A lista resumida pode não trazer order_timing: a falta dele não prova nada.
+        agendado:
+          o.order_timing === "scheduled" || o.status === "scheduled_confirmed",
         criadoEm,
         atualizadoEm,
       },
@@ -72,7 +74,8 @@ export function anotarEtapas(
       tipo: l.tipo,
       criadoEm: l.criadoEm,
     };
-    p.agendado = l.agendado;
+    // Uma vez agendado, continua: depois a situação muda e a pista some.
+    p.agendado ||= l.agendado;
     if (l.situacao === "confirmed") p.aceitoEm ??= l.atualizadoEm;
     if (l.situacao === "ready" || l.situacao === "waiting_to_catch")
       p.prontoEm ??= l.atualizadoEm;
@@ -94,7 +97,7 @@ export const BAIXA_EM_SEQUENCIA_S = 15;
 
 export function semBaixasEmSequencia(pedidos: PedidoEvento[]): PedidoEvento[] {
   const horas = pedidos
-    .filter((p) => p.entregueEm)
+    .filter((p) => p.entregueEm && !p.cancelado)
     .map((p) => ({ id: p.id, t: Date.parse(p.entregueEm!) }));
   return pedidos.map((p) => {
     if (!p.entregueEm) return p;

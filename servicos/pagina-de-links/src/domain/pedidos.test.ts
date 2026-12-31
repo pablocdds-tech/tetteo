@@ -118,6 +118,29 @@ describe("leitura dos pedidos do Cardápio Web", () => {
       },
     ]);
   });
+  it("lista sem order_timing: pedido comum conta; agendado é reconhecido pela situação e continua agendado", () => {
+    const sem = { order_timing: undefined };
+    let g = anotarEtapas(
+      [],
+      lerRespostaDePedidos([
+        cru(1, "released", ha(40), ha(20), sem),
+        cru(2, "scheduled_confirmed", ha(300), ha(299), sem),
+      ]),
+      AGORA,
+    );
+    g = anotarEtapas(
+      g,
+      lerRespostaDePedidos([cru(2, "closed", ha(300), ha(5), sem)]),
+      AGORA,
+    );
+    assert.deepEqual(
+      g.map((p) => [p.id, p.agendado]),
+      [
+        ["1", false],
+        ["2", true],
+      ],
+    );
+  });
   it("cancelado e agendado são marcados; pedido de mais de 36 h é esquecido", () => {
     const g = anotarEtapas(
       [ped("9", 37 * 60)],
@@ -167,6 +190,13 @@ describe("tempos medidos", () => {
       l.map((p) => !!p.entregueEm),
       [false, false, true],
     );
+  });
+  it("pedido cancelado não derruba a baixa válida que está perto dele", () => {
+    const l = semBaixasEmSequencia([
+      ped("a", 60, 40, 30, 10),
+      { ...ped("b", 50, 40, 30, 10, 5), cancelado: true },
+    ]);
+    assert.ok(l[0].entregueEm);
   });
   it("loja que só dá a baixa final: mostra só o tempo até a casa", () => {
     const m = medirLoja(

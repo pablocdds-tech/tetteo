@@ -20,6 +20,18 @@ test.beforeAll(async () => {
     res.end(JSON.stringify(resposta === 200 ? pedidos : { error: "x" }));
   });
   await new Promise<void>((ok) => servidor.listen(3191, "127.0.0.1", ok));
+  // Pedidos deixados por uma rodada interrompida saem da conta antes de começar.
+  const arquivo = `${PASTA}/pedidos.json`;
+  if (fs.existsSync(arquivo)) {
+    const sobras = JSON.parse(fs.readFileSync(arquivo, "utf8")) as {
+      id: string;
+    }[];
+    pedidos = sobras.map((p) => ({
+      ...novo("canceled", 1, 1),
+      id: Number(p.id),
+    }));
+    await new Promise((ok) => setTimeout(ok, 1800));
+  }
 });
 test.afterAll(async () => {
   servidor.closeAllConnections();
@@ -41,7 +53,6 @@ const novo = (status: string, criado: number, mudou: number): Pedido => ({
   id: ++serie,
   status,
   order_type: "delivery",
-  order_timing: "immediate",
   created_at: ha(criado),
   updated_at: ha(mudou),
   customer: { name: "Cliente Secreto", phone: "84999990000" },

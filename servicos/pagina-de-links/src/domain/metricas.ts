@@ -42,7 +42,7 @@ export type MetricasDaLoja = {
 export type OpcoesDeCalculo = {
   janelaMin?: number; // média móvel, padrão 60
   amostraMinima?: number; // padrão 3
-  atrasoMaximoMin?: number; // sem pedido pronto há tanto tempo: não mostra. Padrão 30
+  atrasoMaximoMin?: number; // sem pedido terminado há tanto tempo: não mostra. Padrão 30
   tempoMaximoMin?: number; // tempos acima disso são descartados como discrepantes. Padrão 180
   metaCozinhaMin?: number; // acima da meta: "a todo vapor"
 };
@@ -71,24 +71,40 @@ export function calcularMetricas(
   const valido = (d: number | null): d is number =>
     d != null && d >= 0 && d <= tempoMaximo;
 
-  // Só delivery pronto ou entregue; cancelados e agendados distorcem o tempo.
-  const marco = (p: PedidoEvento) =>
-    Date.parse(p.prontoEm ?? p.entregueEm ?? "");
-  const feitos = pedidos
-    .filter((p) => p.tipo === "delivery" && !p.cancelado && !p.agendado)
-    .filter((p) => marco(p) <= t)
-    .sort((a, b) => marco(b) - marco(a));
-  if (!feitos.length) return { mostrar: false, motivo: "sem_dados" };
-  if ((t - marco(feitos[0])) / MIN > atrasoMaximo)
+  // Cancelados e agendados distorcem o tempo.
+  const uteis = pedidos.filter(
+    (p) => p.tipo === "delivery" && !p.cancelado && !p.agendado,
+  );
+  // Cada tempo vale pela hora em que terminou: cozinha pelo "pronto", entrega e
+  // casa pela chegada. Um lado parado não esconde nem envelhece o outro.
+  const terminados = (fim: "prontoEm" | "entregueEm") => {
+    const hora = (p: PedidoEvento) => Date.parse(p[fim] ?? "");
+    const lista = uteis
+      .filter((p) => hora(p) <= t)
+      .sort((x, y) => hora(y) - hora(x));
+    const parado =
+      lista.length > 0 && (t - hora(lista[0])) / MIN > atrasoMaximo;
+    return {
+      algum: lista.length > 0,
+      parado,
+      lista: parado ? [] : lista.filter((p) => (t - hora(p)) / MIN <= janela),
+    };
+  };
+  const prontos = terminados("prontoEm");
+  const entregues = terminados("entregueEm");
+  if (!prontos.algum && !entregues.algum)
+    return { mostrar: false, motivo: "sem_dados" };
+  if (!prontos.lista.length && !entregues.lista.length)
     return { mostrar: false, motivo: "dados_atrasados" };
 
-  const naJanela = feitos.filter((p) => (t - marco(p)) / MIN <= janela);
-  const cozinha = naJanela
-    .map((p) => dif(p.aceitoEm ?? p.criadoEm, p.prontoEm))
-    .filter(valido);
-  const total = naJanela
-    .map((p) => dif(p.criadoEm, p.entregueEm))
-    .filter(valido);
+  const tempos = (
+    lista: PedidoEvento[],
+    f: (p: PedidoEvento) => number | null,
+  ) => lista.map(f).filter(valido);
+  const cozinha = tempos(prontos.lista, (p) =>
+    dif(p.aceitoEm ?? p.criadoEm, p.prontoEm),
+  );
+  const total = tempos(entregues.lista, (p) => dif(p.criadoEm, p.entregueEm));
   if (cozinha.length < amostraMinima && total.length < amostraMinima)
     return {
       mostrar: false,
@@ -96,16 +112,12 @@ export function calcularMetricas(
       amostra: Math.max(cozinha.length, total.length),
     };
 
-  const aceitacao = naJanela
-    .map((p) => dif(p.criadoEm, p.aceitoEm))
-    .filter(valido);
-  const espera = naJanela.map((p) => dif(p.prontoEm, p.saiuEm)).filter(valido);
-  const rota = naJanela.map((p) => dif(p.saiuEm, p.entregueEm)).filter(valido);
+  const aceitacao = tempos(prontos.lista, (p) => dif(p.criadoEm, p.aceitoEm));
+  const espera = tempos(prontos.lista, (p) => dif(p.prontoEm, p.saiuEm));
+  const rota = tempos(entregues.lista, (p) => dif(p.saiuEm, p.entregueEm));
   const cozinhaMin =
     cozinha.length >= amostraMinima ? arred(media(cozinha)) : undefined;
-  const ultimo = naJanela
-    .filter((p) => p.prontoEm)
-    .sort((a, b) => Date.parse(b.prontoEm!) - Date.parse(a.prontoEm!))[0];
+  const ultimo = prontos.lista[0];
   const ultimoMin = arred(
     dif(ultimo?.aceitoEm ?? ultimo?.criadoEm, ultimo?.prontoEm),
   );
