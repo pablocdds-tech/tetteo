@@ -1075,3 +1075,24 @@ body:has(.sug.aberta form) .barra {
     scroll-behavior: auto;
   }
 }
+
+/* prévia do rascunho (só para quem está logado no painel) */
+.previa-faixa {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 14px;
+  padding: 8px 12px;
+  background: #000;
+  color: #ffd166;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+}
+.previa-faixa a {
+  color: #fff;
+}

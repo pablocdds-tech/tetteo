@@ -32,6 +32,10 @@ export function FormularioDeVagas({ cfg }: { cfg: ConfiguracaoDoSite }) {
 
   const enviar = async (ev: FormEvent) => {
     ev.preventDefault();
+    if (/[?&]previa=/.test(location.search))
+      return setErro({
+        mensagem: "Esta é uma prévia: nenhuma candidatura é enviada.",
+      });
     const f = new FormData(form.current!);
     const falha = (campo: string, mensagem: string) => {
       setErro({ campo, mensagem });

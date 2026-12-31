@@ -6,9 +6,10 @@ import {
   Selecao,
   Texto,
 } from "@/components/painel/Campos";
+import { BarraDoRascunho } from "@/components/painel/BarraDoRascunho";
 import { FormularioDeConteudo } from "@/components/painel/FormularioDeConteudo";
 import { listarMidia } from "@/services/armazenamento";
-import { estadoDaConfiguracao, listarVersoes } from "@/services/configuracao";
+import { estadoDeTrabalho, listarVersoes } from "@/services/configuracao";
 import { exigir } from "@/services/sessao";
 
 const NOVAS = 2; // linhas em branco no fim de cada lista, para acrescentar
@@ -43,32 +44,24 @@ export default async function Conteudo({
 }) {
   await exigir("conteudo");
   const p = await searchParams;
-  const { cfg, revisao, em, por } = await estadoDaConfiguracao();
+  const { cfg, noAr, rascunho, ficha } = await estadoDeTrabalho();
   const [versoes, midia] = await Promise.all([listarVersoes(), listarMidia()]);
   const salvo = typeof p.salvo === "string" ? p.salvo : "";
   const lojas: [string, string][] = [
     ["", "Nenhuma"],
     ...cfg.lojas.map((l): [string, string] => [l.id, l.nome]),
   ];
-  const f = { revisao };
+  const f = { revisao: ficha };
 
   return (
     <>
       <h1>Conteúdo</h1>
-      <p className="apoio-texto" data-teste="estado">
-        {revisao === 0
-          ? "No ar: o conteúdo de partida, ainda sem edições pelo painel."
-          : `No ar: revisão ${revisao}, publicada por ${por} em ${quando(em)}.`}{" "}
-        Cada botão Publicar vale na hora.{" "}
-        <a href="/links" target="_blank" rel="noopener">
-          Ver o site
-        </a>
-      </p>
-      {salvo && (
-        <p className="painel-ok" role="status">
-          Publicado: {ROTULO_SECAO[salvo] ?? salvo}.
-        </p>
-      )}
+      <BarraDoRascunho
+        ficha={ficha}
+        noAr={noAr}
+        rascunho={rascunho}
+        salvo={salvo}
+      />
 
       <Secao titulo="Marca e cores" id="marca" aberta={salvo === "marca"}>
         <FormularioDeConteudo secao="marca" {...f}>
@@ -614,8 +607,8 @@ export default async function Conteudo({
         aberta={salvo === "restaurar"}
       >
         <p className="apoio-texto">
-          Ficam guardadas as últimas 20. Restaurar publica aquela versão de
-          novo, como uma revisão nova.
+          Ficam guardadas as últimas 20. Carregar põe aquela versão no rascunho,
+          para você conferir na prévia e publicar.
         </p>
         {versoes.length === 0 && <p>Nenhuma ainda.</p>}
         <ul className="painel-lista">
@@ -640,7 +633,7 @@ export default async function Conteudo({
               <FormularioDeConteudo
                 secao="restaurar"
                 {...f}
-                rotulo="Restaurar"
+                rotulo="Carregar no rascunho"
                 secundario
                 className="painel-em-linha"
               >

@@ -4,7 +4,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 
 type Props = {
   secao: string;
-  revisao: number;
+  /** Identifica o estado que a tela mostrou (revisão no ar e salvamento do rascunho). */
+  revisao: string;
   children: ReactNode;
   rotulo?: string;
   /** Para onde enviar. O padrão publica conteúdo; o de imagens usa outra rota. */
@@ -23,7 +24,7 @@ export function FormularioDeConteudo({
   secao,
   revisao,
   children,
-  rotulo = "Publicar",
+  rotulo = "Salvar no rascunho",
   destino = "/api/painel/conteudo",
   secundario,
   depois,

@@ -169,7 +169,7 @@ export function limparFalhas(chave: string): void {
 
 /** Um documento JSON inteiro (configuração publicada, versões). */
 export async function lerDocumento<T>(
-  nome: "configuracao" | "versoes",
+  nome: "configuracao" | "versoes" | "rascunho",
 ): Promise<T | null> {
   try {
     return JSON.parse(
@@ -181,7 +181,7 @@ export async function lerDocumento<T>(
 }
 
 export async function gravarDocumento<T>(
-  nome: "configuracao" | "versoes",
+  nome: "configuracao" | "versoes" | "rascunho",
   doc: T,
 ): Promise<void> {
   await fs.mkdir(pasta(), { recursive: true });
@@ -234,4 +234,8 @@ export async function listarMidia(): Promise<
 export async function removerMidia(nome: string): Promise<void> {
   if (!MIDIA.test(nome)) return;
   await fs.rm(path.join(pasta(), "midia", nome), { force: true });
+}
+
+export async function removerDocumento(nome: "rascunho"): Promise<void> {
+  await fs.rm(path.join(pasta(), `${nome}.json`), { force: true });
 }

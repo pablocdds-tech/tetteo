@@ -264,3 +264,22 @@
 form.painel-em-linha {
   display: flex;
 }
+
+/* rascunho e prévia */
+.painel-rascunho {
+  gap: 10px;
+}
+.painel-mudancas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+.painel-mudancas li {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--raio-pilula);
+  background: var(--vidro-08);
+  border: 1px solid var(--vidro-14);
+}

@@ -107,6 +107,10 @@ Outras propostas:
 | CT06 | Falas do mascote só com marcadores que existem; fala de seção exige a parte da página                                                                            |
 | CT07 | Vagas ativas exigem ao menos um cargo e o texto de autorização                                                                                                   |
 | CT08 | Remover loja exige confirmação e não apaga as reservas já feitas                                                                                                 |
-| CT09 | Cada publicação guarda a versão anterior (20 últimas); restaurar publica uma revisão nova, sem reescrever o histórico                                            |
+| CT09 | Cada publicação guarda a versão anterior (20 últimas); carregar uma versão antiga a põe no rascunho, para ser vista e publicada como revisão nova                |
 | CT10 | Imagens: JPG, PNG ou WebP até 2 MB, conferidas pelo conteúdo                                                                                                     |
 | CT11 | Toda publicação e todo envio ou remoção de imagem vão para a auditoria                                                                                           |
+| CT12 | Salvar grava no rascunho; nada vai ao ar até alguém publicar. O painel mostra o que muda, em lista                                                               |
+| CT13 | O rascunho só aparece em prévia, para quem tem sessão com o papel de conteúdo; o público vê sempre o publicado                                                   |
+| CT14 | Na prévia nada é enviado nem medido                                                                                                                              |
+| CT15 | Rascunho igual ao que está no ar não vira publicação; rascunho feito sobre uma revisão que já mudou é ignorado                                                   |

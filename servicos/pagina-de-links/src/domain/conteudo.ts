@@ -745,3 +745,53 @@ export function validarConfiguracao(cfg: ConfiguracaoDoSite): string[] {
   }
   return [...new Set(e)];
 }
+
+// ── Rascunho ───────────────────────────────────────────────────────────────
+
+const igual = (a: unknown, b: unknown) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
+/** O que mudou entre o que está no ar e o rascunho, em palavras de quem usa o painel. */
+export function resumoDasMudancas(
+  noAr: ConfiguracaoDoSite,
+  rascunho: ConfiguracaoDoSite,
+): string[] {
+  const m: string[] = [];
+  const mudou = (rotulo: string, ...pares: [unknown, unknown][]) => {
+    if (pares.some(([a, b]) => !igual(a, b))) m.push(rotulo);
+  };
+  mudou(
+    "Marca e cores",
+    [noAr.marca, rascunho.marca],
+    [noAr.tema, rascunho.tema],
+    [noAr.redes, rascunho.redes],
+    [noAr.barraFixa, rascunho.barraFixa],
+    [noAr.demonstracao, rascunho.demonstracao],
+  );
+  mudou(
+    "Banner e títulos",
+    [noAr.heroi, rascunho.heroi],
+    [noAr.textos, rascunho.textos],
+  );
+  const antes = new Map(noAr.lojas.map((l) => [l.id, l]));
+  const depois = new Map(rascunho.lojas.map((l) => [l.id, l]));
+  for (const l of rascunho.lojas) {
+    const a = antes.get(l.id);
+    if (!a) m.push(`Loja nova: ${l.nome}`);
+    else if (!igual(a, l)) m.push(`Loja ${l.nome}`);
+  }
+  for (const l of noAr.lojas)
+    if (!depois.has(l.id)) m.push(`Loja removida: ${l.nome}`);
+  const ordem = (c: ConfiguracaoDoSite, outro: Map<string, unknown>) =>
+    c.lojas.map((l) => l.id).filter((id) => outro.has(id));
+  if (!igual(ordem(noAr, depois), ordem(rascunho, antes)))
+    m.push("Ordem das lojas");
+  mudou("Links de apoio", [noAr.apoio, rascunho.apoio]);
+  mudou("Dias fechados", [noAr.diasFechados, rascunho.diasFechados]);
+  mudou("Avaliações", [noAr.avaliacoes, rascunho.avaliacoes]);
+  mudou("Instagram", [noAr.instagram, rascunho.instagram]);
+  mudou("Mascote", [noAr.mascote, rascunho.mascote]);
+  mudou("Vagas", [noAr.vagas, rascunho.vagas]);
+  mudou("Textos das reservas", [noAr.reservas, rascunho.reservas]);
+  return m;
+}

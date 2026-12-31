@@ -7,6 +7,7 @@ import {
   lerHora,
   lerIntervalos,
   linhas,
+  resumoDasMudancas,
   validarConfiguracao,
   type Campos,
 } from "./conteudo";
@@ -519,5 +520,37 @@ describe("listas e textos", () => {
     });
     aplicarSecao(antes, "lojaRemover", { id: "vila", confirmo: "sim" });
     assert.deepEqual(antes, copia);
+  });
+});
+
+describe("resumo do rascunho", () => {
+  it("sem mudança, lista vazia", () =>
+    assert.deepEqual(resumoDasMudancas(base(), base()), []));
+  it("aponta cada parte que mudou, pelo nome que aparece no painel", () => {
+    const r = base();
+    r.marca.nome = "Outro";
+    r.textos.chamada = "Peça já";
+    r.lojas[0].regiao = "Centro histórico";
+    r.lojas = [r.lojas[1], r.lojas[0], r.lojas[3]];
+    r.lojas.push({ ...structuredClone(r.lojas[0]), id: "nova", nome: "Praia" });
+    r.diasFechados = [];
+    r.mascote.nome = "Zé";
+    assert.deepEqual(resumoDasMudancas(base(), r), [
+      "Marca e cores",
+      "Banner e títulos",
+      "Loja Centro",
+      "Loja nova: Praia",
+      "Loja removida: Vila Nova",
+      "Ordem das lojas",
+      "Dias fechados",
+      "Mascote",
+    ]);
+  });
+  it("remover uma loja, sem mexer nas outras, não conta como mudança de ordem", () => {
+    const r = base();
+    r.lojas = r.lojas.filter((l) => l.id !== "jardim");
+    assert.deepEqual(resumoDasMudancas(base(), r), [
+      "Loja removida: Jardim das Flores",
+    ]);
   });
 });

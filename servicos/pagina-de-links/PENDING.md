@@ -12,7 +12,8 @@
 - **Aviso automático por WhatsApp** (Evolution API) na reserva: hoje é um link que o cliente toca.
 - **Fonte medida de indicadores** (Saipos/Tetteo).
 - **Banco de dados**: hoje é arquivo local.
-- **Prévia antes de publicar**: no painel de conteúdo, cada botão Publicar vale na hora. Há histórico das 20 últimas versões para voltar atrás, mas não há rascunho nem prévia.
+- **Prévia**: mostra as três páginas com o rascunho, mas os links internos da página (reserva, trabalhe) saem da prévia; use os atalhos da faixa do topo. As imagens enviadas valem na hora, sem passar pelo rascunho.
+- **Um rascunho só**: é compartilhado por todos os usuários com o papel de conteúdo; não há rascunho por pessoa.
 - **Imagens**: o painel aceita JPG, PNG e WebP até 2 MB e guarda como vieram; não redimensiona nem converte.
 - **Fonte dos indicadores** e janelas próprias de horário de reserva: ainda só no arquivo de partida.
 - **Usuários do painel** ficam em variável de ambiente; trocar senha exige gerar o hash de novo e reiniciar. Não há segundo fator.

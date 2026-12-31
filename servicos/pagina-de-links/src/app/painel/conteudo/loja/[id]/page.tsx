@@ -1,8 +1,9 @@
 import { notFound } from "next/navigation";
 import { Area, Caixa, Linha, Selecao, Texto } from "@/components/painel/Campos";
+import { BarraDoRascunho } from "@/components/painel/BarraDoRascunho";
 import { FormularioDeConteudo } from "@/components/painel/FormularioDeConteudo";
 import { DIAS_DA_SEMANA, escreverIntervalos } from "@/domain/conteudo";
-import { estadoDaConfiguracao } from "@/services/configuracao";
+import { estadoDeTrabalho } from "@/services/configuracao";
 import { exigir } from "@/services/sessao";
 
 const NOVAS = 3;
@@ -16,10 +17,12 @@ export default async function EditarLoja({
 }) {
   await exigir("conteudo");
   const { id } = await params;
-  const { cfg, revisao } = await estadoDaConfiguracao();
+  const { cfg, noAr, rascunho, ficha } = await estadoDeTrabalho();
+  const revisao = ficha;
   const l = cfg.lojas.find((x) => x.id === id);
   if (!l) notFound();
-  const salvo = (await searchParams).salvo === "loja";
+  const salvoBruto = (await searchParams).salvo;
+  const salvo = typeof salvoBruto === "string" ? salvoBruto : "";
   const r = l.reservas;
   const dia = (d: number) => l.horarios.find((h) => Number(h.dia) === d);
   // mostra a data da pausa no formato do campo (hora local de Fortaleza não é assumida: usa o texto gravado)
@@ -31,11 +34,12 @@ export default async function EditarLoja({
         <a href="/painel/conteudo#lojas">← Conteúdo</a>
       </p>
       <h1>{l.nome}</h1>
-      {salvo && (
-        <p className="painel-ok" role="status">
-          Publicado.
-        </p>
-      )}
+      <BarraDoRascunho
+        ficha={ficha}
+        noAr={noAr}
+        rascunho={rascunho}
+        salvo={salvo}
+      />
       <FormularioDeConteudo secao="loja" revisao={revisao}>
         <input type="hidden" name="id" value={l.id} />
 

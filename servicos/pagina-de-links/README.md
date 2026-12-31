@@ -66,4 +66,6 @@ Sem as duas variáveis, o painel fica desligado. Toda mudança e todo acesso a c
 
 Nomes de classe com parte variável usam `classes()` (`src/components/classes.ts`): o formatador do repositório remove espaços de classes escritas como texto com `${}`.
 
+No painel de conteúdo, cada formulário salva em um rascunho (`DATA_DIR/rascunho.json`). "Ver a prévia" abre o site com `?previa=1`, que só mostra o rascunho a quem está logado com o papel de conteúdo. "Publicar" põe o rascunho no ar.
+
 O que o painel publica fica em `DATA_DIR/configuracao.json`; o arquivo de partida (`SITE_CONFIG` ou o de demonstração) não é alterado e continua sendo o ponto de retorno. As imagens enviadas ficam em `DATA_DIR/midia` e são servidas em `/midia/...`. Faça cópia de segurança de `DATA_DIR`.

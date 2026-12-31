@@ -1,5 +1,7 @@
 import { PaginaDeLinks } from "@/components/PaginaDeLinks";
-import { carregarConfiguracao } from "@/services/configuracao";
+import { FaixaDePrevia } from "@/components/FaixaDePrevia";
+import { configuracaoDaPagina } from "@/services/configuracao";
+import { sessaoAtual } from "@/services/sessao";
 import { lerMetricas } from "@/services/metricas";
 
 export const dynamic = "force-dynamic";
@@ -9,8 +11,12 @@ export default async function Links({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const cfg = await carregarConfiguracao();
   const p = await searchParams;
+  // Prévia do rascunho: só com sessão do painel. Para os demais, o parâmetro não muda o conteúdo.
+  const { cfg, previa } = await configuracaoDaPagina(
+    p.previa !== undefined,
+    p.previa !== undefined ? await sessaoAtual() : null,
+  );
   // Relógio de teste: só vale quando o servidor foi iniciado com RELOGIO_DE_TESTE=1.
   const pedido =
     typeof p.agora === "string" && process.env.RELOGIO_DE_TESTE === "1"
@@ -19,10 +25,13 @@ export default async function Links({
   const agora = Number.isFinite(pedido) ? new Date(pedido) : new Date();
   const metricas = await lerMetricas(cfg).catch(() => ({}));
   return (
-    <PaginaDeLinks
-      cfg={cfg}
-      agoraInicial={agora.toISOString()}
-      metricasIniciais={metricas}
-    />
+    <>
+      {previa && <FaixaDePrevia tema={cfg.tema} />}
+      <PaginaDeLinks
+        cfg={cfg}
+        agoraInicial={agora.toISOString()}
+        metricasIniciais={metricas}
+      />
+    </>
   );
 }

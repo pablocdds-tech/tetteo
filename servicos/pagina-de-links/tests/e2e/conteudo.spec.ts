@@ -31,7 +31,12 @@ const publicada = () =>
 
 /** Cada teste parte do conteúdo de partida e devolve o site como encontrou. */
 function limpar() {
-  for (const f of ["configuracao.json", "versoes.json", "reservas.json"])
+  for (const f of [
+    "configuracao.json",
+    "versoes.json",
+    "rascunho.json",
+    "reservas.json",
+  ])
     fs.rmSync(`${PASTA}/${f}`, { force: true });
   fs.rmSync(`${PASTA}/midia`, { recursive: true, force: true });
 }
@@ -52,8 +57,27 @@ async function abrirSecao(page: Page, id: string) {
   await page.goto(`${BASE}/painel/conteudo`);
   await page.locator(`#${id} > summary`).click();
 }
-const publicar = (page: Page, nome: string) =>
-  secao(page, nome).getByRole("button", { name: "Publicar" }).click();
+/** Salva a seção no rascunho. Nada vai ao ar. */
+const salvar = (page: Page, nome: string) =>
+  secao(page, nome).getByRole("button", { name: "Salvar no rascunho" }).click();
+/** Põe o rascunho no ar. */
+async function publicarRascunho(page: Page) {
+  await page
+    .locator(".painel-rascunho")
+    .getByRole("button", { name: "Publicar" })
+    .click();
+  await expect(page.locator(".painel-ok")).toHaveText(
+    "Publicado. O site já mostra a versão nova.",
+  );
+}
+/** Salva a seção e publica em seguida. */
+async function publicar(page: Page, nome: string) {
+  await salvar(page, nome);
+  await expect(page.locator(".painel-ok")).toHaveText(
+    "Salvo no rascunho. Ainda não está no ar.",
+  );
+  await publicarRascunho(page);
+}
 async function site(page: Page, iso = HORA.aberto) {
   await page.clock.install({ time: new Date(iso) });
   await page.goto(`${BASE}/links?agora=${encodeURIComponent(iso)}`);
@@ -136,9 +160,7 @@ test.describe("marca, cores e versões", () => {
     await f.getByLabel("Nome", { exact: true }).fill("Vitaliano Teste");
     await f.getByLabel("Cor de destaque").fill("#00aa55");
     await publicar(page, "marca");
-    await expect(page.locator(".painel-ok")).toHaveText(
-      "Publicado: Marca e cores.",
-    );
+    await expect(page.locator(".painel-ok")).toContainText("Publicado.");
     await expect(page.getByTestId("estado")).toContainText(
       "revisão 1, publicada por gerente",
     );
@@ -161,10 +183,11 @@ test.describe("marca, cores e versões", () => {
     await page.locator("#versoes > summary").click();
     const partida = page.locator('[data-versao="0"]');
     await expect(partida).toContainText("Conteúdo de partida");
-    await partida.getByRole("button", { name: "Restaurar" }).click();
+    await partida.getByRole("button", { name: "Carregar no rascunho" }).click();
     await expect(page.locator(".painel-ok")).toHaveText(
-      "Publicado: Versão restaurada.",
+      "Versão carregada no rascunho. Confira a prévia e publique.",
     );
+    await publicarRascunho(page);
     await expect(page.getByTestId("estado")).toContainText("revisão 2");
     await expect(page.locator("[data-versao]")).toHaveCount(2);
     await site(page);
@@ -173,11 +196,13 @@ test.describe("marca, cores e versões", () => {
       .readFileSync(`${PASTA}/auditoria.jsonl`, "utf8")
       .trim()
       .split("\n")
-      .slice(-2)
-      .map((l) => JSON.parse(l));
+      .map((l) => JSON.parse(l))
+      .slice(-4);
     expect(trilha.map((a) => [a.usuario, a.acao, a.alvo])).toEqual([
-      ["gerente", "conteudo.publicar", "marca"],
-      ["gerente", "conteudo.publicar", "restaurar revisão 0"],
+      ["gerente", "conteudo.rascunho", "marca"],
+      ["gerente", "conteudo.publicar", "revisão 1"],
+      ["gerente", "conteudo.rascunho", "versão 0"],
+      ["gerente", "conteudo.publicar", "revisão 2"],
     ]);
   });
 
@@ -190,7 +215,7 @@ test.describe("marca, cores e versões", () => {
     await f.getByLabel("Nome", { exact: true }).fill("Nome Que Não Vai");
     await f.getByLabel("Logo").fill("javascript:alert(1)");
     await f.getByLabel("Perfil do Instagram").fill("/perfil-relativo");
-    await publicar(page, "marca");
+    await salvar(page, "marca");
     const erros = f.locator(".painel-erros li");
     await expect(erros).toHaveCount(2);
     await expect(erros.nth(0)).toContainText("Logo: o endereço precisa");
@@ -221,7 +246,7 @@ test.describe("marca, cores e versões", () => {
     await secao(outra, "marca")
       .getByLabel("Nome", { exact: true })
       .fill("Segunda Pessoa");
-    await publicar(outra, "marca");
+    await salvar(outra, "marca");
     await expect(secao(outra, "marca").locator(".painel-erros")).toContainText(
       "Outra pessoa alterou o conteúdo enquanto você editava",
     );
@@ -245,13 +270,13 @@ test.describe("lojas", () => {
     });
     await expect(terca.getByLabel("Salão")).toHaveValue("17:00-00:00");
     await terca.getByLabel("Salão").fill("à noite");
-    await publicar(page, "loja");
+    await salvar(page, "loja");
     await expect(secao(page, "loja").locator(".painel-erros")).toContainText(
       'Horário de salão de terça: não entendi "à noite"',
     );
     await terca.getByLabel("Salão").fill("11h às 14h e 18h às 23h");
     await publicar(page, "loja");
-    await expect(page.locator(".painel-ok")).toHaveText("Publicado.");
+    await expect(page.locator(".painel-ok")).toContainText("Publicado.");
     await expect(terca.getByLabel("Salão")).toHaveValue(
       "11:00-14:00, 18:00-23:00",
     );
@@ -348,7 +373,7 @@ test.describe("lojas", () => {
       .locator('[data-linha="mesas.4"]')
       .getByLabel("Junta com")
       .fill("V9");
-    await publicar(page, "loja");
+    await salvar(page, "loja");
     await expect(secao(page, "loja").locator(".painel-erros")).toContainText(
       'não existe a mesa "V9" para juntar',
     );
@@ -376,8 +401,9 @@ test.describe("lojas", () => {
     await secao(page, "lojaNova")
       .getByRole("button", { name: "Criar loja" })
       .click();
+    await expect(page).toHaveURL(/salvo=lojaNova$/);
     await expect(page.locator(".painel-ok")).toHaveText(
-      "Publicado: Nova loja.",
+      "Salvo no rascunho. Ainda não está no ar.",
     );
     const ids = () =>
       page
@@ -394,9 +420,13 @@ test.describe("lojas", () => {
       .locator('[data-loja="praia-nova"]')
       .getByRole("button", { name: "↑" })
       .click();
+    await expect(page).toHaveURL(/salvo=lojaOrdem$/);
     await expect(page.locator(".painel-ok")).toHaveText(
-      "Publicado: Ordem das lojas.",
+      "Salvo no rascunho. Ainda não está no ar.",
     );
+    await expect(page.locator(".painel-mudancas li")).toHaveText([
+      "Loja nova: Praia Nova",
+    ]);
     expect(await ids()).toEqual([
       "centro",
       "jardim",
@@ -404,6 +434,7 @@ test.describe("lojas", () => {
       "praia-nova",
       "casa",
     ]);
+    await publicarRascunho(page);
     await site(page);
     await expect(page.locator(".loja .nome b")).toHaveText([
       "Centro",
@@ -431,6 +462,10 @@ test.describe("lojas", () => {
       .getByRole("button", { name: "Remover loja" })
       .click();
     await expect(page).toHaveURL(/\/painel\/conteudo\?salvo=lojaRemover$/);
+    await expect(page.locator(".painel-mudancas li")).toHaveText([
+      "Loja removida: Praia Nova",
+    ]);
+    await publicarRascunho(page);
     expect(publicada()!.cfg.lojas.map((l) => l.id)).toEqual([
       "centro",
       "jardim",
@@ -459,9 +494,7 @@ test.describe("listas e imagens", () => {
       .getByLabel("Remover este item")
       .check();
     await publicar(page, "avaliacoes");
-    await expect(page.locator(".painel-ok")).toHaveText(
-      "Publicado: Avaliações.",
-    );
+    await expect(page.locator(".painel-ok")).toContainText("Publicado.");
     await site(page);
     await expect(page.locator(".falam")).toContainText(
       "Avaliação incluída pelo painel.",
@@ -486,7 +519,7 @@ test.describe("listas e imagens", () => {
     const fala = page.locator('[data-linha="mensagens.0"]');
     await fala.getByLabel("Fala").fill("Olá! Bem-vindo à {marca}.");
     await publicar(page, "mascote");
-    await expect(page.locator(".painel-ok")).toHaveText("Publicado: Mascote.");
+    await expect(page.locator(".painel-ok")).toContainText("Publicado.");
     await site(page);
     await expect(page.locator(".loja .status")).toHaveText([
       "Fechado hoje",
@@ -509,7 +542,7 @@ test.describe("listas e imagens", () => {
       .locator('[data-linha="mensagens.0"]')
       .getByLabel("Fala")
       .fill("Oi, {cliente}!");
-    await publicar(page, "mascote");
+    await salvar(page, "mascote");
     await expect(secao(page, "mascote").locator(".painel-erros")).toContainText(
       "não existe o marcador {cliente}",
     );
@@ -529,7 +562,7 @@ test.describe("listas e imagens", () => {
       buffer: PNG,
     });
     await envio.getByRole("button", { name: "Enviar imagem" }).click();
-    await expect(page.locator(".painel-ok")).toHaveText("Publicado: Imagens.");
+    await expect(page.locator(".painel-ok")).toHaveText("Imagens atualizadas.");
     await page.locator("#imagens > summary").click({ trial: true });
     const item = page.locator("[data-midia]");
     await expect(item).toHaveCount(1);
@@ -590,5 +623,278 @@ test.describe("listas e imagens", () => {
       .click();
     await expect(page.locator("[data-midia]")).toHaveCount(0);
     expect((await request.get(`${BASE}${caminho}`)).status()).toBe(404);
+  });
+});
+
+test.describe("rascunho e prévia", () => {
+  test("o rascunho não aparece para o público; a prévia só abre para quem está no painel", async ({
+    page,
+    browser,
+  }) => {
+    await entrar(page);
+    await abrirSecao(page, "marca");
+    await expect(page.getByTestId("rascunho")).toContainText(
+      "Sem mudanças pendentes",
+    );
+    const f = secao(page, "marca");
+    await f.getByLabel("Nome", { exact: true }).fill("Marca em Rascunho");
+    await f.getByLabel("Cor de fundo").fill("#003322");
+    await salvar(page, "marca");
+    await expect(page.locator(".painel-ok")).toHaveText(
+      "Salvo no rascunho. Ainda não está no ar.",
+    );
+    await expect(page.getByTestId("rascunho")).toContainText(
+      "Há um rascunho que ainda não está no ar. Salvo por gerente",
+    );
+    await expect(page.locator(".painel-mudancas li")).toHaveText([
+      "Marca e cores",
+    ]);
+    // o formulário já mostra o rascunho, para continuar editando
+    await page.locator("#marca > summary").click({ trial: true });
+    await expect(
+      secao(page, "marca").getByLabel("Nome", { exact: true }),
+    ).toHaveValue("Marca em Rascunho");
+    expect(publicada()).toBeNull();
+
+    // quem não está logado: com ou sem o parâmetro, vê o que está no ar
+    const visitante = await (await browser.newContext()).newPage();
+    for (const url of ["/links", "/links?previa=1", "/reservas?previa=1"]) {
+      await visitante.goto(`${BASE}${url}`);
+      await expect(visitante.locator(".marca")).toContainText(
+        "PIZZARIA EXEMPLO",
+      );
+      await expect(visitante.getByTestId("previa")).toHaveCount(0);
+    }
+    await visitante.context().close();
+
+    // quem está no painel: a prévia mostra o rascunho, com aviso e as cores novas
+    const [previa] = await Promise.all([
+      page.waitForEvent("popup"),
+      page.getByRole("link", { name: "Ver a prévia" }).click(),
+    ]);
+    await previa.waitForLoadState();
+    await expect(previa).toHaveURL(/\/links\?previa=1$/);
+    await expect(previa.getByTestId("previa")).toContainText(
+      "Prévia do rascunho. Ainda não está no ar.",
+    );
+    await expect(previa.locator(".marca")).toContainText("Marca em Rascunho");
+    expect(
+      await previa.evaluate(
+        () => getComputedStyle(document.body).backgroundColor,
+      ),
+    ).toBe("rgb(0, 51, 34)");
+    // sem o parâmetro, a mesma pessoa vê o site como o público vê
+    await previa.goto(`${BASE}/links`);
+    await expect(previa.locator(".marca")).toContainText("PIZZARIA EXEMPLO");
+    await expect(previa.getByTestId("previa")).toHaveCount(0);
+    await previa.close();
+
+    await publicarRascunho(page);
+    await expect(page.getByTestId("rascunho")).toContainText(
+      "Sem mudanças pendentes",
+    );
+    await site(page);
+    await expect(page.locator(".marca")).toContainText("Marca em Rascunho");
+  });
+
+  test("descartar o rascunho devolve o painel ao que está no ar", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await page.goto(`${BASE}/painel/conteudo/loja/centro`);
+    await page.getByLabel("Região ou bairro").fill("Bairro do Rascunho");
+    await salvar(page, "loja");
+    await expect(page.locator(".painel-mudancas li")).toHaveText([
+      "Loja Centro",
+    ]);
+    await page
+      .locator(".painel-rascunho")
+      .getByRole("button", { name: "Descartar rascunho" })
+      .click();
+    await expect(page).toHaveURL(/\/painel\/conteudo\?salvo=descartar$/);
+    await expect(page.locator(".painel-ok")).toHaveText(
+      "Rascunho descartado. O site continua como estava.",
+    );
+    await expect(page.getByTestId("rascunho")).toContainText(
+      "Sem mudanças pendentes",
+    );
+    await page.goto(`${BASE}/painel/conteudo/loja/centro`);
+    await expect(page.getByLabel("Região ou bairro")).toHaveValue("Zona Norte");
+    expect(publicada()).toBeNull();
+    expect(fs.existsSync(`${PASTA}/rascunho.json`)).toBe(false);
+  });
+
+  test("várias mudanças se acumulam no rascunho e entram no ar juntas", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirSecao(page, "marca");
+    await secao(page, "marca").getByLabel("Slogan").fill("Slogan do rascunho");
+    await salvar(page, "marca");
+    await expect(page.locator(".painel-ok")).toBeVisible();
+    await page.goto(`${BASE}/painel/conteudo/loja/vila`);
+    await page.getByLabel("Loja em pausa agora").check();
+    await salvar(page, "loja");
+    await expect(page.locator(".painel-mudancas li")).toHaveText([
+      "Marca e cores",
+      "Loja Vila Nova",
+    ]);
+    await site(page);
+    await expect(page.locator(".marca > small")).toHaveText(
+      "Marca fictícia para os testes",
+    );
+    await expect(page.locator('.loja[data-loja="vila"] .status')).toHaveText(
+      "Aberto agora",
+    );
+    await page.goto(`${BASE}/painel/conteudo`);
+    await publicarRascunho(page);
+    expect(publicada()!.revisao).toBe(1); // uma publicação só, com as duas mudanças
+    await site(page);
+    await expect(page.locator(".marca > small")).toHaveText(
+      "Slogan do rascunho",
+    );
+    await expect(page.locator('.loja[data-loja="vila"] .status')).toHaveText(
+      "Fechado agora",
+    );
+  });
+
+  test("na prévia nada é enviado: reserva e candidatura mostram o fluxo, mas param no envio", async ({
+    page,
+  }) => {
+    await entrar(page);
+    await abrirSecao(page, "vagas");
+    await secao(page, "vagas")
+      .getByLabel("Reservas: título")
+      .fill("Reserva em Prévia");
+    await salvar(page, "vagas");
+    await expect(page.locator(".painel-ok")).toBeVisible();
+    let envios = 0;
+    page.on("request", (r) => {
+      if (
+        r.method() === "POST" &&
+        /\/api\/(reservas|candidaturas|sugestoes|eventos)/.test(r.url())
+      )
+        envios++;
+    });
+    const agora = "2026-12-28T10:00:00-03:00";
+    await page.clock.install({ time: new Date(agora) });
+    await page.goto(
+      `${BASE}/reservas?previa=1&agora=${encodeURIComponent(agora)}`,
+    );
+    await expect(page.getByTestId("previa")).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Reserva em Prévia",
+    );
+    await page.getByRole("button", { name: /^Centro/ }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByRole("button", { name: "ter, 29/12", exact: true }).click();
+    await page.getByRole("button", { name: "19h00", exact: true }).click();
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByLabel("Nome completo").fill("Teste de Prévia");
+    await page.getByLabel("WhatsApp").fill("84999990000");
+    await page.getByRole("button", { name: "Continuar" }).click();
+    await page.getByLabel("Li e concordo com os combinados acima.").check();
+    await page.getByRole("button", { name: "Reservar" }).click();
+    await expect(page.locator(".aviso-erro")).toHaveText(
+      "Esta é uma prévia: nenhuma reserva é feita.",
+    );
+    expect(fs.existsSync(`${PASTA}/reservas.json`)).toBe(false);
+
+    const antes = fs.existsSync(`${PASTA}/candidaturas.jsonl`)
+      ? fs.readFileSync(`${PASTA}/candidaturas.jsonl`, "utf8").length
+      : 0;
+    await page.goto(`${BASE}/trabalhe?previa=1`);
+    await expect(page.getByTestId("previa")).toBeVisible();
+    await page.getByLabel("Nome completo").fill("Teste de Prévia");
+    await page.getByRole("button", { name: "Enviar candidatura" }).click();
+    await expect(page.locator(".aviso-erro")).toHaveText(
+      "Esta é uma prévia: nenhuma candidatura é enviada.",
+    );
+    const depois = fs.existsSync(`${PASTA}/candidaturas.jsonl`)
+      ? fs.readFileSync(`${PASTA}/candidaturas.jsonl`, "utf8").length
+      : 0;
+    expect(depois).toBe(antes);
+    expect(envios).toBe(0);
+  });
+
+  test("os horários da prévia seguem as mesas do rascunho; os do site, as publicadas", async ({
+    page,
+    request,
+  }) => {
+    await entrar(page);
+    await page.goto(`${BASE}/painel/conteudo/loja/centro`);
+    // tira a única mesa da varanda, só no rascunho
+    await page
+      .locator('[data-linha="mesas.3"]')
+      .getByLabel("Remover este item")
+      .check();
+    await salvar(page, "loja");
+    await expect(page.locator(".painel-ok")).toBeVisible();
+    const q = `loja=centro&data=2026-12-29&pessoas=4&ambiente=Varanda&agora=${encodeURIComponent("2026-12-28T10:00:00-03:00")}`;
+    const livres = async (r: Promise<import("@playwright/test").APIResponse>) =>
+      ((await (await r).json()).horarios as { disponivel: boolean }[]).filter(
+        (h) => h.disponivel,
+      ).length;
+    // público, com ou sem o parâmetro: a varanda continua disponível
+    expect(
+      await livres(request.get(`${BASE}/api/reservas/disponibilidade?${q}`)),
+    ).toBeGreaterThan(0);
+    expect(
+      await livres(
+        request.get(`${BASE}/api/reservas/disponibilidade?${q}&previa=1`),
+      ),
+    ).toBeGreaterThan(0);
+    // painel em prévia: sem mesa na varanda, nenhum horário
+    expect(
+      await livres(
+        page.request.get(`${BASE}/api/reservas/disponibilidade?${q}&previa=1`),
+      ),
+    ).toBe(0);
+  });
+
+  test("não dá para publicar sem rascunho, nem um rascunho feito sobre conteúdo que já mudou", async ({
+    page,
+  }) => {
+    await entrar(page);
+    const post = (campos: Record<string, string>) =>
+      page.request.post(`${BASE}/api/painel/conteudo`, {
+        multipart: campos,
+        headers: { origin: BASE },
+      });
+    const semRascunho = await post({ secao: "publicar", revisao: "0.0" });
+    expect(semRascunho.status()).toBe(422);
+    expect((await semRascunho.json()).erros[0]).toBe(
+      "Não há mudanças para publicar.",
+    );
+    expect((await post({ secao: "publicar", revisao: "zero" })).status()).toBe(
+      400,
+    );
+    // rascunho salvo; a tela que ainda mostra o estado anterior não consegue publicar
+    await abrirSecao(page, "marca");
+    await secao(page, "marca").getByLabel("Slogan").fill("Novo slogan");
+    await salvar(page, "marca");
+    await expect(page.locator(".painel-ok")).toBeVisible();
+    const velho = await post({ secao: "publicar", revisao: "0.0" });
+    expect(velho.status()).toBe(422);
+    expect((await velho.json()).erros[0]).toContain("Outra pessoa alterou");
+    expect(publicada()).toBeNull();
+    // rascunho igual ao que está no ar não vira publicação
+    await page.goto(`${BASE}/painel/conteudo`);
+    await page.locator("#marca > summary").click();
+    await secao(page, "marca")
+      .getByLabel("Slogan")
+      .fill("Marca fictícia para os testes");
+    await salvar(page, "marca");
+    await expect(page.locator(".painel-rascunho")).toContainText(
+      "O rascunho está igual ao que já está no ar.",
+    );
+    await page
+      .locator(".painel-rascunho")
+      .getByRole("button", { name: "Publicar" })
+      .click();
+    await expect(page.locator(".painel-rascunho .painel-erros")).toContainText(
+      "O rascunho está igual ao que já está no ar.",
+    );
+    expect(publicada()).toBeNull();
   });
 });

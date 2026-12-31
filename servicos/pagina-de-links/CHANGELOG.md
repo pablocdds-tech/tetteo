@@ -1,5 +1,10 @@
 # Registro de mudanças
 
+## 0.5.0 — 31/12/2026
+
+- Rascunho e prévia no painel de conteúdo: salvar não publica mais; o painel mostra o que muda, abre a prévia das páginas e tem botões de publicar e descartar.
+- Carregar uma versão antiga passa pelo rascunho.
+
 ## 0.4.0 — 31/12/2026
 
 - Edição de conteúdo pelo painel (`/painel/conteudo`): marca e cores, banner e títulos, lojas (dados, canais, horários, pausa manual, datas especiais, reservas e mesas), links de apoio, dias fechados, avaliações, Instagram, mascote, vagas e textos das reservas.

@@ -35,6 +35,8 @@ type Publica = {
   primeiroNome: string;
 };
 
+/** Página aberta em prévia pelo painel: mostra tudo, mas não envia nada. */
+const emPrevia = () => /[?&]previa=/.test(location.search);
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const ddmm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 const somar = (data: string, n: number) =>
@@ -156,6 +158,7 @@ export function FluxoDeReserva({
     });
     if (ambiente) q.set("ambiente", ambiente);
     if (relogio) q.set("agora", relogio);
+    if (emPrevia()) q.set("previa", "1");
     fetch(`/api/reservas/disponibilidade?${q}`)
       .then((r) => r.json())
       .then((j) => vivo && setHorarios(j.horarios ?? []))
@@ -186,6 +189,10 @@ export function FluxoDeReserva({
 
   const enviar = async (ev: FormEvent) => {
     ev.preventDefault();
+    if (emPrevia())
+      return setErro({
+        mensagem: "Esta é uma prévia: nenhuma reserva é feita.",
+      });
     if (!aceite)
       return setErro({
         campo: "aceite",
