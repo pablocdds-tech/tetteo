@@ -155,6 +155,37 @@ describe("desconectar o Duke do ChatGPT", () => {
     assert.equal((await linha()).situacao, "DESCONECTADA");
   });
 
+  test("entraram de novo durante a desconexão: a credencial nova não é apagada", async () => {
+    const nova = registroDeTeste();
+    const resultado = await desconectarConexao(conexaoId, {
+      // Enquanto a OpenAI revoga a sessão antiga, chega uma credencial nova.
+      revogar: async () => {
+        await gravarImportacao({
+          organizacaoId: c.org.id,
+          usuarioId: c.diretor.id,
+          registro: nova,
+          identidade: IDENTIDADE,
+        });
+        return true;
+      },
+    });
+
+    assert.deepEqual(resultado, { tipo: "mudou" });
+    const depois = await linha();
+    assert.equal(depois.situacao, "ATIVA");
+    assert.notEqual(depois.refreshTokenCifrado, "");
+    assert.notEqual(depois.accessTokenCifrado, "");
+    // Nada foi desconectado, então a auditoria não diz que foi.
+    const registros = await db.auditoria.findMany({
+      where: { entidade: "DukeConexaoChatgpt", entidadeId: conexaoId },
+    });
+    assert.ok(
+      !JSON.stringify(registros.map((r) => r.valoresDepois)).includes(
+        "DESCONECTADA",
+      ),
+    );
+  });
+
   test("conexão que não existe", async () => {
     assert.deepEqual(
       await desconectarConexao("00000000-0000-0000-0000-000000000000", {

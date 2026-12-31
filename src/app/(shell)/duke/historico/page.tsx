@@ -8,11 +8,12 @@ import { Etiqueta } from "@/design-system/etiqueta";
 import { Vazio } from "@/design-system/vazio";
 import {
   autorDaMensagem,
+  conversaEmAndamento,
   resumoDaConversa,
   situacaoDaConversa,
   type MensagemDoHistorico,
 } from "@/modules/duke/schemas/historico";
-import { canalDoDono } from "@/modules/duke/services/canal";
+import { canalDaConexao } from "@/modules/duke/services/canal";
 import { historicoDoCanal } from "@/modules/duke/services/historico";
 
 import { duracao, hora, inteiro, plural, quando } from "../formato";
@@ -38,10 +39,14 @@ export default async function HistoricoDoDuke({
   if (acesso.tipo === "de-outra-pessoa") return <DukeDeOutraPessoa />;
 
   const canal =
-    acesso.tipo === "dono" ? await canalDoDono(acesso.conexao.usuarioId) : null;
+    acesso.tipo === "dono" ? await canalDaConexao(acesso.conexao) : null;
+  const agora = new Date();
   const { antes } = await searchParams;
+  // O endereço é digitável: só vale uma data de verdade, numa faixa que o
+  // banco aceita.
   const corte = antes ? new Date(antes) : null;
-  const antesDe = corte && Number.isFinite(corte.getTime()) ? corte : null;
+  const ano = corte ? corte.getUTCFullYear() : Number.NaN;
+  const antesDe = corte && ano >= 2020 && ano <= 2100 ? corte : null;
   const { conversas, haMais } = canal
     ? await historicoDoCanal(canal.id, { antesDe })
     : { conversas: [], haMais: false };
@@ -98,15 +103,15 @@ export default async function HistoricoDoDuke({
                   .filter(Boolean)
                   .join(" · ")}
                 acao={
-                  conversa.encerradaEm ? undefined : (
+                  conversaEmAndamento(conversa, agora) ? (
                     <Etiqueta tom="ok">Em andamento</Etiqueta>
-                  )
+                  ) : undefined
                 }
               >
                 {quando(conversa.iniciadaEm)}
                 <span className="text-ink-3 font-normal">
                   {" · "}
-                  {situacaoDaConversa(conversa)}
+                  {situacaoDaConversa(conversa, agora)}
                 </span>
               </TituloDeSecao>
               <details>

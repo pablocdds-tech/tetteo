@@ -1,4 +1,5 @@
 import { AVISOS } from "../avisos";
+import { assuntoVenceu } from "./assunto";
 
 /**
  * O HISTÓRICO DO DUKE, EM NÚMEROS — o que a tela mostra de cada conversa sem
@@ -84,12 +85,30 @@ const MOTIVOS: Record<string, string> = {
   TAMANHO: "encerrada por ter ficado comprida demais",
 };
 
-export function situacaoDaConversa(conversa: {
+type Andamento = {
+  ultimaMensagemEm: Date;
   encerradaEm: Date | null;
   motivoDoEncerramento: string | null;
-}): string {
-  if (!conversa.encerradaEm) return "em andamento";
-  return MOTIVOS[conversa.motivoDoEncerramento ?? ""] ?? "encerrada";
+};
+
+/**
+ * A conversa ainda recebe a próxima mensagem? O encerramento por silêncio só
+ * é GRAVADO quando chega a mensagem seguinte: uma conversa sem fim gravado e
+ * parada há mais de 3 horas já acabou, só não foi marcada.
+ */
+export function conversaEmAndamento(conversa: Andamento, agora: Date): boolean {
+  return (
+    !conversa.encerradaEm && !assuntoVenceu(conversa.ultimaMensagemEm, agora)
+  );
+}
+
+export function situacaoDaConversa(conversa: Andamento, agora: Date): string {
+  if (conversa.encerradaEm) {
+    return MOTIVOS[conversa.motivoDoEncerramento ?? ""] ?? "encerrada";
+  }
+  return conversaEmAndamento(conversa, agora)
+    ? "em andamento"
+    : "parada há mais de 3 horas";
 }
 
 const ROTULOS: Record<string, string> = {

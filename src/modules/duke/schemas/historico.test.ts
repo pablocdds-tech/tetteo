@@ -4,6 +4,7 @@ import { describe, it } from "node:test";
 import { AVISOS } from "../avisos";
 import {
   autorDaMensagem,
+  conversaEmAndamento,
   planoNoLimite,
   resumoDaConversa,
   situacaoDaConversa,
@@ -110,27 +111,48 @@ describe("o plano está no limite?", () => {
 });
 
 describe("como a conversa e as linhas aparecem", () => {
+  const AGORA = new Date("2026-12-31T15:00:00.000Z");
+  const haMinutos = (minutos: number) =>
+    new Date(AGORA.getTime() - minutos * 60_000);
+
   it("diz se a conversa está em andamento ou por que foi encerrada", () => {
-    const fim = new Date("2026-12-31T15:00:00.000Z");
-    assert.equal(
-      situacaoDaConversa({ encerradaEm: null, motivoDoEncerramento: null }),
-      "em andamento",
-    );
+    const aberta = {
+      ultimaMensagemEm: haMinutos(10),
+      encerradaEm: null,
+      motivoDoEncerramento: null,
+    };
+    assert.equal(situacaoDaConversa(aberta, AGORA), "em andamento");
+    assert.equal(conversaEmAndamento(aberta, AGORA), true);
+
+    const encerrada = (motivoDoEncerramento: string) => ({
+      ultimaMensagemEm: haMinutos(30),
+      encerradaEm: haMinutos(20),
+      motivoDoEncerramento,
+    });
     assert.match(
-      situacaoDaConversa({ encerradaEm: fim, motivoDoEncerramento: "PEDIDO" }),
+      situacaoDaConversa(encerrada("PEDIDO"), AGORA),
       /novo assunto/,
     );
-    assert.match(
-      situacaoDaConversa({
-        encerradaEm: fim,
-        motivoDoEncerramento: "SILENCIO",
-      }),
-      /3 horas/,
-    );
+    assert.match(situacaoDaConversa(encerrada("SILENCIO"), AGORA), /3 horas/);
+    assert.equal(situacaoDaConversa(encerrada("OUTRO"), AGORA), "encerrada");
+    assert.equal(conversaEmAndamento(encerrada("PEDIDO"), AGORA), false);
+  });
+
+  it("conversa sem fim gravado e parada há mais de 3 horas não está em andamento", () => {
+    // O fim por silêncio só é gravado quando chega a mensagem seguinte.
+    const parada = {
+      ultimaMensagemEm: haMinutos(3 * 60 + 1),
+      encerradaEm: null,
+      motivoDoEncerramento: null,
+    };
+    assert.equal(conversaEmAndamento(parada, AGORA), false);
     assert.equal(
-      situacaoDaConversa({ encerradaEm: fim, motivoDoEncerramento: "OUTRO" }),
-      "encerrada",
+      situacaoDaConversa(parada, AGORA),
+      "parada há mais de 3 horas",
     );
+
+    const noLimite = { ...parada, ultimaMensagemEm: haMinutos(3 * 60) };
+    assert.equal(conversaEmAndamento(noLimite, AGORA), true);
   });
 
   it("nomeia quem falou", () => {

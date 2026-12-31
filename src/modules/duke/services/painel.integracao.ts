@@ -3,7 +3,10 @@ import { after, beforeEach, describe, test } from "node:test";
 
 import { contextoDeFundo } from "@/core/sessao/nucleo";
 import { db } from "@/server/db";
-import { conexaoDoDono } from "@/server/ia/chatgpt-plano/conexao";
+import {
+  conexaoDaOrganizacao,
+  conexaoDoDono,
+} from "@/server/ia/chatgpt-plano/conexao";
 import {
   criarCenario,
   limparBanco,
@@ -15,7 +18,7 @@ import {
 
 import { AVISOS } from "../avisos";
 import { planoNoLimite } from "../schemas/historico";
-import { ligarCanal } from "./canal";
+import { canalDaConexao, ligarCanal } from "./canal";
 import { conversaParaResponder, gravarTurno } from "./conversa";
 import { historicoDoCanal, ultimaSaidaDoCanal } from "./historico";
 import { importarCredencial } from "./importacao";
@@ -151,6 +154,61 @@ describe("quem abre o painel do Duke", () => {
     assert.deepEqual(await acessoAoDuke(await sessaoDe(outra.diretor.id)), {
       tipo: "sem-duke",
     });
+  });
+});
+
+describe("o canal que a tela mostra", () => {
+  test("é o da organização da conexão, mesmo para quem é dono de dois Dukes", async () => {
+    // A mesma pessoa, diretora em duas organizações, com um Duke em cada.
+    const outra = await criarCenario();
+    const papel = await db.papel.create({
+      data: {
+        organizacaoId: outra.org.id,
+        nome: "Diretor visitante",
+        permissoes: { create: [{ chave: "*" }] },
+      },
+    });
+    await db.acesso.create({
+      data: {
+        usuarioId: c.diretor.id,
+        organizacaoId: outra.org.id,
+        unidadeId: null,
+        papelId: papel.id,
+      },
+    });
+    for (const organizacaoId of [c.org.id, outra.org.id]) {
+      const importada = await importarCredencial(
+        {
+          usuarioEmail: c.diretor.email,
+          organizacaoId,
+          registro: registroDeTeste(),
+        },
+        { jwks: async () => jwksDeTeste },
+      );
+      assert.equal(importada.ok, true);
+    }
+    const daqui = await conexaoDaOrganizacao(c.org.id);
+    const deLa = await conexaoDaOrganizacao(outra.org.id);
+    assert.ok(daqui && deLa);
+    const canalDaqui = await ligarCanal({
+      conexao: daqui,
+      instancia: "sv-canal-daqui",
+      env: {},
+    });
+    const canalDeLa = await ligarCanal({
+      conexao: deLa,
+      instancia: "sv-canal-de-la",
+      env: {},
+    });
+    assert.ok(canalDaqui.ok && canalDeLa.ok);
+
+    assert.equal((await canalDaConexao(daqui))?.instancia, "sv-canal-daqui");
+    assert.equal((await canalDaConexao(deLa))?.instancia, "sv-canal-de-la");
+  });
+
+  test("conexão sem número ligado não tem canal", async () => {
+    const conexao = await conectar(c, c.diretor);
+    assert.equal(await canalDaConexao(conexao), null);
   });
 });
 

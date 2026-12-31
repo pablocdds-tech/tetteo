@@ -15,7 +15,7 @@ import {
   resumoDaConversa,
   situacaoDaConversa,
 } from "@/modules/duke/schemas/historico";
-import { canalDoDono } from "@/modules/duke/services/canal";
+import { canalDaConexao } from "@/modules/duke/services/canal";
 import {
   historicoDoCanal,
   ultimaSaidaDoCanal,
@@ -83,7 +83,8 @@ export default async function PainelDoDuke({
   const { conexao } = acesso;
   const { modelos } = await searchParams;
   const ativa = conexao.situacao === "ATIVA";
-  const canal = await canalDoDono(conexao.usuarioId);
+  const canal = await canalDaConexao(conexao);
+  const agora = new Date();
 
   const [numero, avisoVistoEm, ultimaSaida, recentes, lista] =
     await Promise.all([
@@ -113,11 +114,14 @@ export default async function PainelDoDuke({
         titulo="Duke"
         contexto="Seu trainee no WhatsApp. Só você abre este painel."
         acao={
-          canal && !canal.pausado ? (
+          // Um controle só, que fica no lugar: pausar e retomar não tiram o
+          // foco de quem usa o teclado, e a frase da ação tem onde aparecer.
+          canal ? (
             <AcaoDoDuke
               acao={pausarAcao}
-              campos={{ pausar: "1" }}
-              rotulo="Pausar o Duke"
+              campos={{ pausar: canal.pausado ? "0" : "1" }}
+              rotulo={canal.pausado ? "Retomar o Duke" : "Pausar o Duke"}
+              peso={canal.pausado ? "primario" : "secundario"}
               tamanho="medio"
             />
           ) : undefined
@@ -125,19 +129,7 @@ export default async function PainelDoDuke({
       />
 
       {canal?.pausado && (
-        <Faixa
-          tom="aviso"
-          titulo="O Duke está pausado"
-          acao={
-            <AcaoDoDuke
-              acao={pausarAcao}
-              campos={{ pausar: "0" }}
-              rotulo="Retomar o Duke"
-              peso="primario"
-              tamanho="medio"
-            />
-          }
-        >
+        <Faixa tom="aviso" titulo="O Duke está pausado">
           Ele não lê nem responde no WhatsApp até você retomar.
         </Faixa>
       )}
@@ -474,7 +466,7 @@ export default async function PainelDoDuke({
                     </span>
                     <span className="text-ink-3">
                       {" · "}
-                      {situacaoDaConversa(conversa)}
+                      {situacaoDaConversa(conversa, agora)}
                     </span>
                   </p>
                   <p className="text-ink-2 mt-0.5 text-sm">

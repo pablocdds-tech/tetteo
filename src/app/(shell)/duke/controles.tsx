@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, type ReactNode } from "react";
+import { useActionState, useTransition, type ReactNode } from "react";
 
 import { Botao } from "@/design-system/botao";
 
@@ -38,11 +38,18 @@ export function AcaoDoDuke({
   emLinha?: boolean;
 }) {
   const [retorno, enviar, pendente] = useActionState(acao, null);
+  const [, iniciar] = useTransition();
   return (
     <form
       action={enviar}
       onSubmit={(evento) => {
-        if (confirmar && !window.confirm(confirmar)) evento.preventDefault();
+        // O envio é feito daqui, e não pela ação do formulário: o React zera
+        // os campos quando uma ação de formulário termina, e a lista voltaria
+        // a mostrar o valor antigo logo depois de salvar o novo.
+        evento.preventDefault();
+        if (confirmar && !window.confirm(confirmar)) return;
+        const dados = new FormData(evento.currentTarget);
+        iniciar(() => enviar(dados));
       }}
       className="flex min-w-0 flex-col items-start gap-2"
     >
@@ -121,7 +128,8 @@ export function GerarCodigo({
                   { hour: "2-digit", minute: "2-digit" },
                 )}, `
               : "Vale por 10 minutos, "}
-            uma vez só. Cinco tentativas erradas invalidam o código.
+            uma vez só. Cinco tentativas erradas invalidam o código. Quando ele
+            chegar, o Duke responde no WhatsApp que o aparelho foi pareado.
             {temAparelho &&
               " O aparelho atual continua valendo até o novo ser pareado."}
           </p>

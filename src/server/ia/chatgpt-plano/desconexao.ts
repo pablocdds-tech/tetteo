@@ -18,37 +18,49 @@ import { revogarSessao } from "./tokens";
  *
  * Usa a mesma trava da renovação: as duas nunca correm juntas, então uma
  * renovação não grava um token novo por cima de uma conexão desconectada.
+ *
+ * A importação de uma credencial nova usa outra trava. Por isso o apagar é
+ * condicional: só apaga se a credencial ainda é a que foi revogada. Se alguém
+ * entrou de novo no meio do caminho, a credencial nova fica, e quem chamou
+ * fica sabendo (`mudou`).
  */
 
 export type Desconexao =
   | { tipo: "desconectada"; revogada: boolean }
   | { tipo: "ja-desconectada" }
-  | { tipo: "sem-conexao" };
+  | { tipo: "sem-conexao" }
+  /** Entraram de novo durante a desconexão: nada foi apagado. */
+  | { tipo: "mudou" };
+
+type Revogar = (d: {
+  clientId: string;
+  refreshToken: string;
+}) => Promise<boolean>;
 
 export type DependenciasDaDesconexao = {
   /** `true` só quando a OpenAI confirmou a revogação. */
-  revogar?: (d: { clientId: string; refreshToken: string }) => Promise<boolean>;
+  revogar?: Revogar;
 };
 
-/** O endereço de revogação vem da descoberta da OpenAI, nunca do código. */
-async function revogarNaOpenAi(d: {
-  clientId: string;
-  refreshToken: string;
-}): Promise<boolean> {
+/**
+ * O endereço de revogação vem da descoberta da OpenAI, nunca do código. É
+ * lido ANTES da trava, para a espera dele não contar no tempo da transação.
+ */
+async function revogadorDaOpenAi(): Promise<Revogar> {
+  let endereco: string | null = null;
   try {
-    const { enderecoDeRevogacao } = await buscarDescoberta();
-    if (!enderecoDeRevogacao) return false;
-    return await revogarSessao({ ...d, endereco: enderecoDeRevogacao });
+    endereco = (await buscarDescoberta()).enderecoDeRevogacao;
   } catch {
-    return false;
+    endereco = null;
   }
+  return async (d) => (endereco ? revogarSessao({ ...d, endereco }) : false);
 }
 
 export async function desconectarConexao(
   conexaoId: string,
   deps: DependenciasDaDesconexao = {},
 ): Promise<Desconexao> {
-  const revogar = deps.revogar ?? revogarNaOpenAi;
+  const revogar = deps.revogar ?? (await revogadorDaOpenAi());
 
   return db.$transaction(
     async (tx): Promise<Desconexao> => {
@@ -79,8 +91,12 @@ export async function desconectarConexao(
         ? await revogar({ clientId: linha.clientId, refreshToken })
         : false;
 
-      await tx.dukeConexaoChatgpt.update({
-        where: { id: linha.id },
+      const apagada = await tx.dukeConexaoChatgpt.updateMany({
+        // Só a credencial que foi lida (e revogada) é apagada.
+        where: {
+          id: linha.id,
+          refreshTokenCifrado: linha.refreshTokenCifrado,
+        },
         data: {
           accessTokenCifrado: "",
           refreshTokenCifrado: "",
@@ -90,6 +106,8 @@ export async function desconectarConexao(
           ultimoErro: revogada ? null : "revogacao_nao_confirmada",
         },
       });
+      if (apagada.count === 0) return { tipo: "mudou" };
+
       await tx.auditoria.create({
         data: {
           organizacaoId: linha.organizacaoId,
@@ -104,7 +122,8 @@ export async function desconectarConexao(
       });
       return { tipo: "desconectada", revogada };
     },
-    // A descoberta tem teto de 10 s e a revogação, de 15 s.
-    { timeout: 30_000, maxWait: 30_000 },
+    // Dentro da transação cabem a espera por uma renovação em curso (até
+    // 15 s) e a revogação (até 15 s). O teto deixa folga para as duas.
+    { timeout: 45_000, maxWait: 30_000 },
   );
 }

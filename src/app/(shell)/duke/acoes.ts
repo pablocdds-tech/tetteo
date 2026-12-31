@@ -7,7 +7,7 @@ import { ligarNumero } from "@/app/api/duke/_costura/numero";
 import { provedorDoAmbiente } from "@/app/api/duke/_costura/provedor";
 import { contextoDeFundo, obterContexto } from "@/core/sessao/contexto";
 import {
-  canalDoDono,
+  canalDaConexao,
   contasParticularesDoDono,
   definirUnidadePadrao,
   pausarCanal,
@@ -108,6 +108,11 @@ export async function desconectarAcao(): Promise<Retorno> {
       })`,
     );
   }
+  if (resultado.tipo === "mudou") {
+    return falhou(
+      "A conexão mudou enquanto eu desconectava. Confira a situação e, se ainda quiser, desconecte de novo.",
+    );
+  }
   // O que ficou (e o que fazer se a OpenAI não confirmou) a tela mostra.
   return feito();
 }
@@ -118,13 +123,17 @@ export async function pausarAcao(
 ): Promise<Retorno> {
   const conexao = await conexaoDoDono();
   if (!conexao) return SO_O_DONO;
-  const canal = await canalDoDono(conexao.usuarioId);
+  const canal = await canalDaConexao(conexao);
   if (!canal) return SEM_NUMERO;
   const pausado = dados.get("pausar") === "1";
   await pausarCanal(canal, pausado);
   console.info(`[duke] ${pausado ? "pausado" : "retomado"}`);
   revalidatePath(CAMINHO);
-  return feito();
+  return feito(
+    pausado
+      ? "Pausado: o Duke não lê nem responde."
+      : "Retomado: o Duke voltou a ler e responder.",
+  );
 }
 
 export async function unidadeAcao(
@@ -133,7 +142,7 @@ export async function unidadeAcao(
 ): Promise<Retorno> {
   const conexao = await conexaoDoDono();
   if (!conexao) return SO_O_DONO;
-  const canal = await canalDoDono(conexao.usuarioId);
+  const canal = await canalDaConexao(conexao);
   if (!canal) return SEM_NUMERO;
 
   const pedido = String(dados.get("unidade") ?? "").trim();
@@ -156,7 +165,7 @@ export async function unidadeAcao(
 export async function gerarCodigoAcao(): Promise<Retorno> {
   const conexao = await conexaoDoDono();
   if (!conexao) return SO_O_DONO;
-  const canal = await canalDoDono(conexao.usuarioId);
+  const canal = await canalDaConexao(conexao);
   if (!canal) return SEM_NUMERO;
   const { codigo, validoAte } = await gerarCodigoDePareamento(canal.id);
   console.info("[duke] código de pareamento gerado");
@@ -166,7 +175,7 @@ export async function gerarCodigoAcao(): Promise<Retorno> {
 export async function desparearAcao(): Promise<Retorno> {
   const conexao = await conexaoDoDono();
   if (!conexao) return SO_O_DONO;
-  const canal = await canalDoDono(conexao.usuarioId);
+  const canal = await canalDaConexao(conexao);
   if (!canal) return SEM_NUMERO;
   const revogados = await revogarPareamento(canal.id);
   if (revogados > 0) console.info("[duke] aparelho despareado");

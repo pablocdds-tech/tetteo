@@ -60,6 +60,23 @@ export async function canalDoDono(
   });
 }
 
+/**
+ * O canal DESTA conexão: o da organização dela, e só se for do mesmo dono. É
+ * o que a tela usa, porque ela sabe em qual organização a sessão está.
+ */
+export async function canalDaConexao(conexao: {
+  organizacaoId: string;
+  usuarioId: string;
+}): Promise<CanalDoDuke | null> {
+  return db.dukeCanalWhatsapp.findFirst({
+    where: {
+      organizacaoId: conexao.organizacaoId,
+      usuarioId: conexao.usuarioId,
+    },
+    select: CAMPOS,
+  });
+}
+
 export async function canalPorId(id: string): Promise<CanalDoDuke | null> {
   return db.dukeCanalWhatsapp.findUnique({ where: { id }, select: CAMPOS });
 }
