@@ -1,5 +1,7 @@
 import { LIMITES_DO_CICLO, type DesfechoDoCiclo } from "@/server/agente/ciclo";
 
+import { LIMITE_DE_FOTOS } from "./schemas/entrada";
+
 /**
  * OS AVISOS FIXOS DO DUKE — o que ele diz quando NÃO é o modelo que responde.
  *
@@ -31,13 +33,19 @@ export const AVISOS = {
   novoAssunto: "Assunto novo. Pode perguntar.",
   teto: "Chegamos ao limite de mensagens desta hora. Volto a responder quando a hora virar.",
   tipoNaoLido:
-    "Ainda não leio esse tipo de mensagem. Pode escrever ou mandar um áudio?",
+    "Ainda não leio esse tipo de mensagem. Pode escrever, mandar um áudio ou uma foto?",
   audioFalhou: "Não consegui ouvir o áudio agora. Pode escrever?",
   audioVazio: "Não entendi o que foi dito no áudio. Pode repetir ou escrever?",
   audioLongo:
     "Esse áudio é comprido demais para mim: ouço até 5 minutos. Pode mandar em partes ou escrever?",
   audioNaoAceito:
     "Não consegui abrir esse áudio. Ouço nota de voz, MP3, M4A ou WAV de até 12 MB.",
+  fotoFalhou: "Não consegui abrir a foto agora. Pode mandar de novo?",
+  fotoNaoAceita:
+    "Não consegui abrir essa foto. Leio JPG, PNG ou WebP de até 5 MB.",
+  fotosDemais: `Leio até ${LIMITE_DE_FOTOS} fotos por vez. Pode mandar de novo, em partes?`,
+  fotoNaoLida:
+    "O modelo escolhido para o Duke não leu a foto. Pode descrever por escrito?",
   mensagemGrande: "Essa mensagem é grande demais para mim. Pode resumir?",
   falhaAoResponder:
     "Tive um problema e não consegui responder. Pergunte de novo.",

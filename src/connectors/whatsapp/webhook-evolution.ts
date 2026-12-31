@@ -94,6 +94,17 @@ export type EventoDaEvolution =
         segundos: number | null;
         encaminhado: boolean;
       };
+      /**
+       * Foto de verdade: `imageMessage` em JPG, PNG ou WebP. Documento, PDF e
+       * foto de visualização única não entram aqui. `encaminhada` diz que a
+       * foto e a legenda podem ser de outra pessoa.
+       */
+      foto?: { idMensagem: string; encaminhada: boolean };
+      /**
+       * A mensagem que só anuncia um álbum (várias fotos de uma vez). Não tem
+       * conteúdo próprio: as fotos chegam em mensagens separadas.
+       */
+      album?: true;
     };
 
 export type Interpretacao =
@@ -151,6 +162,19 @@ const dadosDeEntrada = z.object({
   messageTimestamp: z.unknown().optional(),
 });
 
+/** O WhatsApp marca o que foi encaminhado: o conteúdo pode ser de outra pessoa. */
+function foiEncaminhado(mensagem: Record<string, unknown> | null): boolean {
+  const contexto = (mensagem?.contextInfo ?? null) as {
+    isForwarded?: unknown;
+    forwardingScore?: unknown;
+  } | null;
+  return (
+    contexto?.isForwarded === true ||
+    (typeof contexto?.forwardingScore === "number" &&
+      contexto.forwardingScore > 0)
+  );
+}
+
 function conteudoDeEntrada(message: Record<string, unknown> | undefined) {
   let atual = message ?? {};
   for (let nivel = 0; nivel < 3; nivel++) {
@@ -185,10 +209,25 @@ function conteudoDeEntrada(message: Record<string, unknown> | undefined) {
     !Array.isArray(atual.audioMessage)
       ? (atual.audioMessage as Record<string, unknown>)
       : null;
-  const contextoDaVoz = (voz?.contextInfo ?? null) as {
-    isForwarded?: unknown;
-    forwardingScore?: unknown;
-  } | null;
+  // A foto que o Duke lê: só a imagem enviada como foto, nunca o documento.
+  const retrato =
+    atual.imageMessage &&
+    typeof atual.imageMessage === "object" &&
+    !Array.isArray(atual.imageMessage)
+      ? (atual.imageMessage as Record<string, unknown>)
+      : null;
+  // A foto de visualização única fica de fora mesmo quando chega sem o
+  // invólucro: quem mandou pediu que ela fosse vista uma vez só.
+  const ehFoto =
+    !!retrato &&
+    retrato.viewOnce !== true &&
+    ["image/jpeg", "image/png", "image/webp"].includes(
+      String(retrato.mimetype),
+    );
+  const ehAlbum =
+    !!atual.albumMessage &&
+    typeof atual.albumMessage === "object" &&
+    !Array.isArray(atual.albumMessage);
   const estendido = atual.extendedTextMessage as { text?: unknown } | undefined;
   const texto =
     atual.conversation ??
@@ -210,12 +249,11 @@ function conteudoDeEntrada(message: Record<string, unknown> | undefined) {
             voz.seconds >= 0
               ? Math.round(voz.seconds)
               : null,
-          encaminhado:
-            contextoDaVoz?.isForwarded === true ||
-            (typeof contextoDaVoz?.forwardingScore === "number" &&
-              contextoDaVoz.forwardingScore > 0),
+          encaminhado: foiEncaminhado(voz),
         }
       : null,
+    foto: ehFoto ? { encaminhada: foiEncaminhado(retrato) } : null,
+    album: ehAlbum,
   };
 }
 
@@ -351,6 +389,10 @@ export function interpretarWebhook(texto: string): Interpretacao {
           ...(entrada?.audio
             ? { audio: { idMensagem: d.data.key.id, ...entrada.audio } }
             : {}),
+          ...(entrada?.foto
+            ? { foto: { idMensagem: d.data.key.id, ...entrada.foto } }
+            : {}),
+          ...(entrada?.album ? { album: true as const } : {}),
         },
       };
     }

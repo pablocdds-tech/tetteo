@@ -39,16 +39,19 @@ import {
  *   422  evento que o Duke não assina
  *   403  evento de outra instância
  *   200  daqui em diante, sempre — o Evolution não deve repetir:
- *        · grupo, mensagem do próprio número ou contato sem telefone: descartado
+ *        · grupo, mensagem do próprio número, contato sem telefone ou o
+ *          anúncio de um álbum de fotos: descartado
  *        · remetente que NÃO é o aparelho pareado: descartado, sem gravar nada
  *          do conteúdo e sem resposta. A única exceção é a mensagem que é um
  *          código de pareamento válido
  *        · Duke pausado: descartado, sem gravar
  *        · mensagem com mais de 15 minutos: registrada como ignorada, sem texto
  *        · identificador repetido: não gera segundo evento
- *        · foto, vídeo, documento, texto ou áudio grandes demais: aviso fixo
- *        · texto e áudio: gravados na fila; a escuta do áudio e o modelo
- *          rodam depois, no trabalhador. O arquivo de áudio nunca é gravado
+ *        · vídeo, documento, figurinha, texto ou áudio grandes demais: aviso
+ *          fixo
+ *        · texto, áudio e foto: gravados na fila; a escuta do áudio, o
+ *          download da foto e o modelo rodam depois, no trabalhador. A foto
+ *          entra com a legenda; nem o áudio nem a foto são gravados
  *
  * Fica fora do login (`proxy.ts`): quem chama é o Evolution, não uma pessoa.
  * O log nunca leva telefone nem conteúdo.
@@ -119,8 +122,10 @@ export async function receberDoWhatsapp(
       : descartado(triagem.motivo);
   }
 
-  // 5. O aparelho pareado — ou um código de pareamento válido.
-  const codigo = codigoNaMensagem(triagem.texto);
+  // 5. O aparelho pareado — ou um código de pareamento válido. Só o texto
+  // puro pode ser um código: a legenda de uma foto nunca é.
+  const codigo =
+    triagem.conteudo === "TEXTO" ? codigoNaMensagem(triagem.texto) : null;
   if (codigo && (await haCodigoPendente(canal.id, agora))) {
     const tentativa = await tentarParear({
       canalId: canal.id,
@@ -187,6 +192,7 @@ export async function receberDoWhatsapp(
 
   // 8. Identificador novo: repetição não gera segundo evento. O áudio entra
   // sem texto: quem ouve é o trabalhador, e só a transcrição fica guardada.
+  // A foto entra só com a legenda: o arquivo é baixado na hora de responder.
   const { duplicado } = await registrarEvento({
     canalId: canal.id,
     idExterno: triagem.idExterno,
