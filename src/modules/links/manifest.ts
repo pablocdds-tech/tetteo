@@ -18,6 +18,7 @@ export const manifestoLinks: ManifestoDoApp = {
   rota: "/pagina-de-links",
   navegacao: [
     { rota: "/pagina-de-links", nome: "Conteúdo" },
+    { rota: "/pagina-de-links/numeros", nome: "Números" },
     {
       rota: "/pagina-de-links/entrega",
       nome: "Tempo de entrega",

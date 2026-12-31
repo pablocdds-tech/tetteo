@@ -57,6 +57,25 @@ Rápida, Prazo mais longo ou Entrega pausada, e a página do cliente muda sozinh
 - Fica em `links_pagina.entrega`. Uma ligação futura com o Cardápio Web deve
   escrever ali, por `services/entrega.ts`, para a tela e a página não mudarem.
 
+## Vitrine e botões
+
+- **Vitrine de destaques**: até 12 itens com foto, preço, dias da semana e data
+  final. Sem link próprio, o toque leva ao pedido da primeira loja.
+- **Botões livres**: até 20. Com mais de uma opção, o toque mostra a lista. Um
+  telefone no lugar do endereço vira link de WhatsApp.
+
+Os dois passam por rascunho, prévia e publicação, como o resto do conteúdo.
+
+## Números
+
+**Página de links → Números** mostra visitas, toques para pedir e no WhatsApp, de
+onde as visitas vêm e os itens mais tocados, com comparação ao período anterior.
+
+- São somas por dia, sem nada que identifique quem visitou. São toques, não vendas.
+- A origem vem de `?o=`, `utm_source` ou do site anterior, e só entra em um
+  conjunto fechado: um texto desconhecido vira "Outros".
+- Cada **parceiro** tem um link `/?o=<código>`. Encerrar guarda os números já feitos.
+
 ## Reservas
 
 O cliente escolhe pessoas, dia e horário, recebe um código e, com ele e os quatro últimos

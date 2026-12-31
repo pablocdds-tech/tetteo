@@ -23,6 +23,7 @@ import {
   paginaNoAr,
   receberSugestao,
 } from "./publico";
+import { consultarNumeros, criarParceiro, encerrarParceiro } from "./numeros";
 import {
   configurarEntrega,
   consultarEntrega,
@@ -226,7 +227,68 @@ test("sugestões e toques vão para a unidade que está no ar", async () => {
     pedidos: 1,
     whatsapp: 0,
     mapa: 0,
+    vitrine: 0,
+    botoes: 0,
   });
+});
+
+test("números: origem, item e parceiro, sem guardar o que o navegador inventa", async () => {
+  const a = await cenario();
+  const b = await cenario();
+  await salvarSecao(a.ctx, "marca", marca("Casa"), "0.0");
+  await salvarSecao(
+    a.ctx,
+    "botoes",
+    {
+      "botoes.0.titulo": "Cardápio",
+      "botoes.0.icone": "cardapio",
+      "botoes.0.opcoes": "https://example.com",
+    },
+    await ficha(a.ctx),
+  );
+  await publicar(a.ctx, await ficha(a.ctx));
+  await criarParceiro(a.ctx, "@Maria Fictícia");
+  await assert.rejects(criarParceiro(a.ctx, "maria ficticia"), /Já existe/);
+  await assert.rejects(criarParceiro(a.ctx, "Instagram"), /específico/);
+
+  const botao = (await consultarConteudo(a.ctx)).cfg.botoes![0].id;
+  const tocar = (evento: string, origem: string, item?: string) =>
+    contarToque(evento, new Date(), { origem, item });
+  await Promise.all([
+    tocar("page_view", "ig"),
+    tocar("page_view", "maria-ficticia"),
+    tocar("page_view", "maria-ficticia"),
+    tocar("order_click", "maria-ficticia"),
+    tocar("link_click", "xyz", botao),
+    tocar("link_click", "xyz", "item-inventado"),
+  ]);
+  const { atual, parceiros } = await consultarNumeros(a.ctx, {});
+  assert.deepEqual([atual.visitas, atual.pedir], [3, 1]);
+  assert.deepEqual(atual.origens.map((o) => o.nome).sort(), [
+    "@Maria Fictícia",
+    "Instagram",
+    "Outros",
+  ]);
+  assert.deepEqual(
+    atual.itens.map((i) => [i.nome, i.total]),
+    [["Cardápio", 1]],
+  );
+  assert.equal((await consultarNumeros(b.ctx, {})).atual.visitas, 0);
+
+  // Tirado só no rascunho, o cliente ainda vê: o nome continua conhecido.
+  await salvarSecao(a.ctx, "botoes", {}, await ficha(a.ctx));
+  assert.equal(
+    (await consultarNumeros(a.ctx, {})).atual.itens[0].nome,
+    "Cardápio",
+  );
+
+  await assert.rejects(encerrarParceiro(b.ctx, parceiros[0].id), /não existe/);
+  await encerrarParceiro(a.ctx, parceiros[0].id);
+  const depois = await consultarNumeros(a.ctx, {});
+  assert.equal(depois.parceiros.length, 0);
+  assert.ok(depois.atual.origens.some((o) => o.nome === "@Maria Fictícia"));
+  await criarParceiro(a.ctx, "Maria Fictícia");
+  assert.equal((await consultarNumeros(a.ctx, {})).parceiros.length, 1);
 });
 
 test("tempos: valem a primeira hora de cada etapa e só as entregas", async () => {

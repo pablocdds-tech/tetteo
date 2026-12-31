@@ -49,6 +49,8 @@ export const EVENTOS = [
   "order_click",
   "whatsapp_click",
   "maps_click",
+  "highlight_click",
+  "link_click",
   "instagram_click",
   "reservation_start",
   "reservation_complete",

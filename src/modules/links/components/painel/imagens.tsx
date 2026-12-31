@@ -8,7 +8,7 @@ import { enviarImagemAcao } from "../../acoes";
 const LADO = 1400;
 
 /** Reduz no aparelho: foto de celular passa do limite de envio. */
-async function reduzir(arquivo: File): Promise<Blob | null> {
+export async function reduzir(arquivo: File): Promise<Blob | null> {
   const imagem = await createImageBitmap(arquivo).catch(() => null);
   if (!imagem) return null;
   const escala = Math.min(1, LADO / Math.max(imagem.width, imagem.height));

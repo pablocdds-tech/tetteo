@@ -30,12 +30,15 @@ export function Chamada({
 export function Heroi({
   cfg,
   destino,
+  aberta,
   whatsapp,
   aoClicar,
   aoConversar,
 }: {
   cfg: ConfiguracaoDoSite;
   destino: string;
+  /** Alguma loja funcionando agora. */
+  aberta: boolean;
   /** Vazio = sem botão. */
   whatsapp: string;
   aoClicar: () => void;
@@ -64,6 +67,12 @@ export function Heroi({
       {foto && <img src={foto} alt="" fetchPriority="high" />}
       <div className="veu" />
       <div className="txt">
+        {aberta && (
+          <span className="heroi-estado">
+            <span className="vivo-ponto" />
+            Aberto agora
+          </span>
+        )}
         {(h?.titulo || h?.destaque) && (
           <h1>
             {h.titulo} <em>{h.destaque}</em>

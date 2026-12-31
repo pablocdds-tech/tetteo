@@ -12,6 +12,7 @@ import {
 } from "./services/conteudo";
 import type { Nivel } from "./pagina/entrega";
 import { configurarEntrega, escolherEntrega } from "./services/entrega";
+import { criarParceiro, encerrarParceiro } from "./services/numeros";
 import { ErroLinks } from "./services/escopo";
 import { arquivarSugestao } from "./services/sugestoes";
 
@@ -77,12 +78,22 @@ export async function configurarEntregaAcao(formulario: FormData) {
   });
 }
 
+export async function criarParceiroAcao(formulario: FormData) {
+  return executarAcao(async (ctx) => {
+    await criarParceiro(ctx, texto(formulario, "nome"));
+    return "Link criado.";
+  });
+}
+export async function encerrarParceiroAcao(formulario: FormData) {
+  return executarAcao((ctx) => encerrarParceiro(ctx, texto(formulario, "id")));
+}
+
 export async function enviarImagemAcao(formulario: FormData) {
   return executarAcao(async (ctx) => {
     const imagem = formulario.get("imagem");
     if (!(imagem instanceof File) || !imagem.size)
       throw new ErroLinks("Escolha uma imagem.");
-    await enviarImagem(ctx, new Uint8Array(await imagem.arrayBuffer()));
+    return enviarImagem(ctx, new Uint8Array(await imagem.arrayBuffer()));
   });
 }
 
