@@ -59,6 +59,10 @@ Nesta ligação, situação, agendamento, entrega, cobrança, cancelamento e imp
 
 O conector grava a projeção operacional e publica `pedido_externo.conferido` na mesma transação. O evento contém somente a referência do pedido recebido; o consumidor do PDV cria/atualiza o cartão, histórico e auditoria e confirma a entrega atomicamente. Falhas preservam a entrega pendente. O consumidor roda a cada 15 segundos e também ao consultar o quadro, com escopo e unidade ativa conferidos no servidor.
 
+### Pedidos do cardápio online próprio
+
+O cliente pede em `cardapio.vitalianopizzaria.com.br` e o pedido espera em **Pedidos online** até alguém com `pdv.vender` aceitar ou recusar. Antes do aceite ele não é venda, não ocupa número, não vai à cozinha e não mexe no estoque. Aceito, exige caixa aberto e vira `PdvVenda` com pagamento pendente e cartão **Na cozinha**, pelo mesmo caminho do balcão. O total cobrado é o que o cliente viu; se o preço mudou no meio, o aceite é recusado com explicação. Uso, ativação e limites em [cardápio online](cardapio-online.md).
+
 ## Pedido com pagamento pendente
 
 O estado financeiro **Aguardando pagamento** é uma indicação no cartão, sem coluna exclusiva para cobrança. O pedido pode avançar até entregue antes da cobrança. Criá-lo exige caixa aberto para definir o local da baixa, e consome o atendimento salvo na mesma transação. Não reserva estoque para baixar depois: o consumo original fica congelado junto dos preços, desconto, taxa e frete.
@@ -158,4 +162,4 @@ O histórico de caixas ainda consulta os 30 últimos fechamentos. A busca de cli
 
 `pdv.ver`, `pdv.vender`, `pdv.operar`, `pdv.entrega`, `pdv.caixa`, `pdv.desconto`, `pdv.cancelar`, `pdv.configurar`. O diretor já tem `*`; nenhum outro perfil recebe permissões automaticamente. Autorizações são aplicadas no servidor em cada ação. Permissão de avançar pedidos não concede permissão de cancelar vendas ou consultar endereços.
 
-Schema em `prisma/schema/pdv.prisma`, migração aditiva em `prisma/schema/migrations`. Produção usa somente `prisma migrate deploy`. Nunca use banco de produção em testes. Antes de publicar: `npm run check`, `npm run build` e integração PDV em PostgreSQL local exclusivo com `_test` no nome.
+Schema em `prisma/schema/pdv.prisma`, migração aditiva em `prisma/schema/migrations`. Produção usa somente `prisma migrate deploy`. Nunca use banco de produção em testes. Antes de publicar: `npm run check`, `npm run build` e integração PDV em PostgreSQL descartável com `_test` no nome, no [ambiente de teste isolado da VPS](cardapio-online.md#como-testar).

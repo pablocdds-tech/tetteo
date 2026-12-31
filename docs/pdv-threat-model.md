@@ -28,6 +28,24 @@ dados fictícios; nenhum registro financeiro de produção foi alterado. Revisã
 cobriu as três entradas, fronteiras de sessão/escopo/banco e publicação. As
 limitações residuais acima não são novas garantias do backend financeiro.
 
+## Cardápio online aberto ao cliente — 31/12/2026
+
+Primeira superfície do Tetteo que recebe dado de alguém sem conta. O atacante
+considerado envia HTTP arbitrário ao endereço público, sem sessão. Ele não controla
+o DNS, o Dokploy, o banco nem uma conta da equipe.
+
+| Caminho de abuso                                            | Prioridade residual | Controle e limite                                                                                                                                                                                                 |
+| ----------------------------------------------------------- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chegar ao login, ao PDV ou a uma API pelo endereço público  | Baixa               | Lista fechada de caminhos em `destinoNoCardapio`; todo o resto é 404. Nos outros endereços, `/pedir` também é 404. Não há cookie nem sessão no cardápio.                                                          |
+| Enviar preço, taxa ou item inventado                        | Baixa               | O servidor recalcula tudo pelo catálogo, pelas áreas e pelos horários; o navegador só manda escolhas e o total que mostrou. O aceite confere o total de novo, na mesma transação da venda.                        |
+| Encher a fila de pedidos falsos                             | Média               | Limite por endereço de rede, três pedidos esperando por telefone, cem por unidade e corpo de até 32 KB. O telefone não é confirmado: a equipe decide antes de ir à cozinha e pode pausar.                         |
+| Descobrir o pedido ou o endereço de outra pessoa            | Baixa               | Código de 256 bits criado no aparelho; o banco guarda só o SHA-256. A página mostra primeiro nome, itens e etapa, nunca telefone ou endereço. Sem cache e fora dos buscadores. Quem recebe o link vê esses dados. |
+| Repetir o envio e duplicar o pedido                         | Baixa               | O código identifica a tentativa: mesmo conteúdo devolve o mesmo pedido, conteúdo diferente é recusado. Aceitar trava a linha e repetir o clique devolve a mesma venda.                                            |
+| Usar a importação de fotos para alcançar a rede do servidor | Baixa               | Só baixa do endereço de arquivos do Cardápio Web, sem seguir redirecionamento, com limite de tempo e tamanho, e a imagem é refeita antes de guardar. Exige `pdv.configurar`.                                      |
+
+Nome, telefone e endereço ficam no pedido e, com `crm.editar`, no cadastro. No PDV,
+aparecem só em Pedidos online. O texto da sacola diz ao cliente para que servem.
+
 ## Domínio operacional separado — 27/10/2026
 
 Contexto confirmado na conversa: PDV online para a própria pizzaria, integrado

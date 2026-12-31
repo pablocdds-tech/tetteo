@@ -63,6 +63,9 @@ cifrado e os cookies de PKCE/state continuam na origem que iniciou o login.
 Sem as credenciais do Google, o provedor permanece indisponível. A ativação
 real de OAuth deve ser validada com uma conta autorizada quando for habilitada.
 
+O cardápio do cliente usa um terceiro endereço, `cardapio.`, com regras próprias e
+sem login: veja [cardápio online](cardapio-online.md).
+
 ## Limites e validação
 
 O domínio é uma separação de interface e sessão, não uma nova fronteira de

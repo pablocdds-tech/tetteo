@@ -501,6 +501,6 @@ Antes de receber conteúdo real, o responsável deve definir prazos de retençã
 
 ## Verificação e publicação
 
-`npm run check` e `npm run build` são obrigatórios antes de commit/push. Integrações usam somente PostgreSQL local `_test` e `DATABASE_URL_TESTE`; nunca o banco da VPS. Evidências: [matriz de aceite](atendimento-virtual-aceite.md), [modelo de ameaças](atendimento-virtual-threat-model.md).
+`npm run check` e `npm run build` são obrigatórios antes de commit/push. Integrações usam somente PostgreSQL descartável `_test` e `DATABASE_URL_TESTE`, no [ambiente de teste isolado da VPS](cardapio-online.md#como-testar); nunca o banco da loja. Evidências: [matriz de aceite](atendimento-virtual-aceite.md), [modelo de ameaças](atendimento-virtual-threat-model.md).
 
 A publicação segue `main` e `prisma migrate deploy` na inicialização do contêiner. Não usar `db push`, `migrate reset`, force-push ou merge forçado. Confirme o deploy no Dokploy antes de afirmar que o domínio atualizou. Publicação de uma solução na biblioteca Kairu é separada da publicação do sistema: depende de prévia e autorização próprias, usando a identidade autenticada do MCP, sem pedir dados privados no texto.

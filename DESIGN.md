@@ -1,5 +1,22 @@
 # Design do Tetteo
 
+## Cardápio online — 31/12/2026
+
+A página do cliente é a única do Tetteo que não segue os tokens daqui: é a cara da
+pizzaria, não a do sistema. As cores ficam em um lugar só, no bloco `.pagina` de
+`cardapio-online.module.css`, sem tema escuro. A memória da página é a **pizza que se
+monta** enquanto o cliente escolhe: metade de cada sabor, a borda em volta e o preço
+mudando junto. O resto fica quieto, com a letra do próprio aparelho, alvos de 44 px e
+360 px de largura mínima.
+
+Preço, prazo e taxa aparecem antes do botão de enviar. Botão preso diz por quê ("Faltam
+R$ 8,00 para o pedido mínimo"), sabor em falta fica à vista com "Acabou por hoje", e o
+erro aparece no campo. A sacola não se perde se a loja pausar ou a internet cair.
+
+No PDV, pedido novo é uma faixa no alto de qualquer tela, com a contagem e **Ver**. Ela
+não mostra nome nem endereço, porque o balcão é visto pelo salão. **Aceitar** é o botão
+principal e **Recusar** sempre pede o motivo, que o cliente lê.
+
 ## Importar o cardápio no PDV — 30/12/2026
 
 A tela responde em ordem: de onde vem, o que vai mudar e o que fica de fora. Nada
