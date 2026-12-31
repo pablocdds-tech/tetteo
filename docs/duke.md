@@ -619,3 +619,36 @@ O que a prova mostrou sobre a operação:
   ar naquele instante.** Uma mensagem de tipo ainda não lido chegou 36 s
   antes de o contêiner novo subir e recebeu o aviso antigo. Confirme que a
   versão nova subiu antes de pedir a prova.
+
+## O que a prova da foto mostrou
+
+Registrado em 31/12/2026, depois da publicação da foto (marco 4). Até aqui só
+a prova pelo comando foi feita; a foto de verdade, pelo WhatsApp do dono,
+ainda falta.
+
+- **Publicação:** sem migração e sem variável nova. O contêiner novo subiu
+  cerca de três minutos depois da integração. O canal ficou como estava:
+  número conectado, aparelho pareado, sem pausa.
+- **Imagem de teste, pelo comando:** um PNG de 480 × 160, com um texto curto
+  em fundo branco, gerado na hora e fora do repositório. O modelo escolhido
+  leu o texto inteiro, em uma chamada de 3,5 s, sem nenhuma consulta. Fica
+  confirmado que a rota do plano aceita imagem com esse modelo.
+- **Pergunta seguinte:** feita sem a imagem, pediu só o número que estava
+  nela e recebeu o número certo, em uma chamada de 1,4 s. A conversa continua
+  depois de uma foto com o turno do dono guardado só como texto e os itens do
+  modelo guardados como vieram.
+- **Consumo:** a pergunta com a imagem gastou 1.741 tokens de entrada; a
+  mesma pergunta sem a imagem, 1.647. A diferença, 94 tokens, é a imagem mais
+  a marca `[foto]`. A imagem de teste é pequena: quanto custa uma foto de
+  celular ainda não foi medido.
+- **Sem a imagem:** à mesma pergunta, feita sem foto, o Duke respondeu que
+  não tinha recebido imagem e pediu para mandar de novo. Não inventou.
+- **Registros:** três linhas `[duke] prova`, com o desfecho, o número de
+  consultas e o tempo. Nenhuma pergunta, resposta ou imagem, e nenhum erro.
+
+Ainda não exercitado com o aparelho, só pelos testes automáticos: foto de
+verdade com legenda, pergunta seguinte por texto, foto sem legenda, o aviso
+para PDF e figurinha, foto encaminhada, foto de visualização única e várias
+fotos de uma vez. Não se sabe em que formato o WhatsApp entrega as fotos
+escolhidas juntas na galeria, nem quanto leva o download de uma foto real. O
+pedido no limite (quatro fotos de 5 MB) também não foi medido.
