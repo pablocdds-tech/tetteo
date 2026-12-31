@@ -1,28 +1,29 @@
 # Duke — modelo de ameaças
 
-Cobre o que os marcos 1 a 4 puseram no ar: o login da assinatura do ChatGPT,
+Cobre o que os marcos 1 a 5 puseram no ar: o login da assinatura do ChatGPT,
 a credencial no servidor, a renovação, o ciclo do agente, as cinco consultas,
-o comando de prova e a conversa por texto, áudio e foto no WhatsApp. A tela
-entra aqui quando for construída.
+o comando de prova, a conversa por texto, áudio e foto no WhatsApp e a tela
+do Duke no Tetteo, com o botão de desconectar.
 
 ## O que precisa ser protegido
 
-| Ativo                             | Por quê                                                                          |
-| --------------------------------- | -------------------------------------------------------------------------------- |
-| Token de renovação do ChatGPT     | Dá acesso contínuo ao plano do dono. Rotativo: usado duas vezes, mata a sessão   |
-| Token de acesso                   | Uma hora de uso do plano                                                         |
-| ID token                          | Identifica a conta do dono na OpenAI                                             |
-| A chave do cofre                  | Abre os três acima                                                               |
-| O vínculo "quem é o dono do Duke" | Decide quem fala com o Duke e quem vê as conversas dele                          |
-| Os números do negócio             | Vendas, pedidos e caixa só saem para o dono e, com `store: false`, para a OpenAI |
-| Dado pessoal de cliente e equipe  | Nome, telefone, endereço e documento não podem sair do Tetteo                    |
-| O plano do ChatGPT do dono        | Cada chamada ao modelo gasta do limite dele                                      |
-| O pareamento                      | Decide qual aparelho fala com o Duke e recebe as respostas                       |
-| O segredo do webhook              | Quem o tem entrega "mensagens" ao Duke como se fosse o Evolution                 |
-| As conversas gravadas             | Perguntas do dono e resultados das consultas; só ele pode vê-las                 |
-| A voz do dono                     | O áudio sai do servidor para o Google, para ser transcrito                       |
-| A cota do Gemini                  | É a mesma chave que a Severina usa; áudio demais atrasa os avisos dela           |
-| O que aparece nas fotos do dono   | A imagem inteira sai do servidor para a OpenAI, com tudo o que estiver nela      |
+| Ativo                             | Por quê                                                                            |
+| --------------------------------- | ---------------------------------------------------------------------------------- |
+| Token de renovação do ChatGPT     | Dá acesso contínuo ao plano do dono. Rotativo: usado duas vezes, mata a sessão     |
+| Token de acesso                   | Uma hora de uso do plano                                                           |
+| ID token                          | Identifica a conta do dono na OpenAI                                               |
+| A chave do cofre                  | Abre os três acima                                                                 |
+| O vínculo "quem é o dono do Duke" | Decide quem fala com o Duke e quem vê as conversas dele                            |
+| Os números do negócio             | Vendas, pedidos e caixa só saem para o dono e, com `store: false`, para a OpenAI   |
+| Dado pessoal de cliente e equipe  | Nome, telefone, endereço e documento não podem sair do Tetteo                      |
+| O plano do ChatGPT do dono        | Cada chamada ao modelo gasta do limite dele                                        |
+| O pareamento                      | Decide qual aparelho fala com o Duke e recebe as respostas                         |
+| O segredo do webhook              | Quem o tem entrega "mensagens" ao Duke como se fosse o Evolution                   |
+| As conversas gravadas             | Perguntas do dono e resultados das consultas; só ele pode vê-las                   |
+| A voz do dono                     | O áudio sai do servidor para o Google, para ser transcrito                         |
+| A cota do Gemini                  | É a mesma chave que a Severina usa; áudio demais atrasa os avisos dela             |
+| O que aparece nas fotos do dono   | A imagem inteira sai do servidor para a OpenAI, com tudo o que estiver nela        |
+| A sessão do dono no Tetteo        | Quem a tem abre o painel: lê o histórico, pausa, pareia outro aparelho, desconecta |
 
 ## Fronteiras de confiança
 
@@ -44,6 +45,10 @@ entra aqui quando for construída.
 9. **Evolution ↔ aplicação.** O webhook chega pela internet, assinado com o
    segredo do canal. A assinatura prova quem chamou, não o corpo: o transporte
    precisa ser https.
+10. **Navegador do dono ↔ aplicação.** A tela e as ações do Duke ficam atrás
+    do login do Tetteo. Nada do que o navegador manda é aceito de graça: a
+    sessão, a permissão e o dono são conferidos de novo no servidor, a cada
+    pedido.
 
 ## Abusos considerados
 
@@ -89,7 +94,7 @@ entra aqui quando for construída.
 | Alguém escreve "sou o dono" ou imita o jeito dele                | A identidade vem do telefone que o WhatsApp atestou, nunca do texto                                                                       | —                                                                              |
 | Alguém tenta adivinhar o código de pareamento                    | 6 dígitos, 10 minutos, uso único e 5 tentativas; só existe código quando o dono pediu um                                                  | Quem vê o código na tela do dono naquela janela pode parear o próprio aparelho |
 | Cópia do banco revela o código de pareamento                     | Fica só a assinatura, feita com a chave do cofre, que não está no banco                                                                   | Banco **e** ambiente vazados juntos                                            |
-| Celular do dono perdido ou roubado                               | `canal --pausar` e `canal --desparear`. Nesta fase o dano é leitura de números                                                            | Até o dono pausar, quem está com o WhatsApp dele fala com o Duke               |
+| Celular do dono perdido ou roubado                               | **Pausar o Duke** e **Revogar o aparelho**, na tela, ou `canal --pausar` e `canal --desparear`. Nesta fase o dano é leitura de números    | Até o dono pausar, quem está com o WhatsApp dele fala com o Duke               |
 | Alguém na internet chama o webhook fingindo ser o Evolution      | Assinatura HS256 com o segredo do canal, conferida antes de ler o corpo; algoritmo fixo; validade curta; limite de chamadas               | Quem tem o segredo (root na VPS ou no Evolution) consegue                      |
 | Webhook de uma instância é entregue em outro canal               | O canal vem do endereço; a instância do evento precisa ser a do canal (403)                                                               | —                                                                              |
 | Corpo gigante ou malformado derruba a entrada                    | Limite de 256 KB contado na leitura; envelope estrito; erro vira resposta, não exceção                                                    | —                                                                              |
@@ -102,7 +107,7 @@ entra aqui quando for construída.
 | O número do Duke continua atendendo clientes                     | A ligação recusa instância com IA ou respostas da equipe ligadas em Atendimentos, e instância de outra pessoa ou de outra parte do Tetteo | Alguém religar essa instância em Atendimentos tira o webhook do Duke           |
 | A troca de webhook derruba outro sistema sem querer              | Instância que já entrega a outro endereço só é trocada com a confirmação explícita                                                        | —                                                                              |
 | O log guarda telefone, pergunta ou resposta                      | O log registra acontecimentos e códigos curtos                                                                                            | —                                                                              |
-| Outro diretor lê as conversas do Duke                            | Não existe tela nem rota que as mostre; as tabelas não têm ligação com o Kernel                                                           | Quem tem acesso ao banco lê                                                    |
+| Outro diretor lê as conversas do Duke                            | A tela e as ações só respondem ao dono (ver "A tela"); as tabelas não têm ligação com o Kernel                                            | Quem tem acesso ao banco lê                                                    |
 
 ### O áudio (marco 4)
 
@@ -140,6 +145,30 @@ entra aqui quando for construída.
 | O modelo escolhido não aceita imagem e o Duke busca outro caminho  | Não existe outro caminho: a recusa de capacidade vira um aviso fixo. Nenhum outro modelo, serviço ou chave é usado para ler a foto      | —                                                                                               |
 | A prova com foto vira um jeito de mandar imagem pelo plano         | Mesmas travas do comando de prova: dentro do contêiner, com o segredo da subida, só para o dono; a imagem tem até 1 MB e nada é gravado | Quem tem root na VPS consegue. Já alcançava o banco e os tokens                                 |
 
+### A tela (marco 5)
+
+| Abuso                                                                     | Defesa                                                                                                                                                  | Resíduo                                                                                          |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Outro diretor abre `/duke` para ver a conexão, o número ou as conversas   | Toda página confere que o usuário da sessão é o dono da conexão da organização; quem não é recebe uma tela sem dado nenhum do Duke                      | Quem tem acesso ao banco lê                                                                      |
+| Outro diretor chama uma ação da tela direto (pausar, parear, desconectar) | Cada ação roda no servidor e refaz a mesma conferência antes de tudo; o Next só aceita a ação vinda do próprio endereço do Tetteo                       | —                                                                                                |
+| Quem não tem `duke.usar` descobre se o Duke existe                        | Sem a permissão o ícone não aparece e o endereço responde como página inexistente, com ou sem Duke                                                      | —                                                                                                |
+| Diretor de outra organização enxerga este Duke                            | A conexão é buscada pela organização da sessão, nunca por um identificador vindo do navegador                                                           | —                                                                                                |
+| Token, segredo do webhook ou telefone inteiro chega ao navegador          | A leitura da conexão não seleciona os campos cifrados; a tela nunca lê o segredo do webhook; o telefone sai só com os últimos dígitos                   | Disciplina em código novo                                                                        |
+| Alguém com a sessão do dono aberta pareia o próprio aparelho              | O código exige um clique, vale 10 minutos e uma vez; pausar e revogar estão na mesma tela                                                               | Quem tem a sessão do dono tem o Duke: lê o histórico, pareia e desconecta. A defesa é a do login |
+| O código de pareamento vaza por endereço, histórico do navegador ou log   | Volta só na resposta da ação, aparece uma vez e não entra em endereço; o log registra que foi gerado, nunca o código                                    | Quem vê a tela do dono naquela janela pode usar o código                                         |
+| Um campo do navegador escolhe unidade, modelo ou instância alheios        | Unidade conferida contra as que o dono enxerga; modelo conferido contra a lista da conta naquela hora; instância só de conta particular do dono         | —                                                                                                |
+| O histórico mostra dado pessoal de cliente ou de funcionário              | A tela recebe o que o dono escreveu, a transcrição, a marca da foto, a resposta e o nome e os argumentos de cada consulta; o resultado bruto não é lido | O que o dono escreveu ou ditou aparece como ele escreveu                                         |
+| Texto de uma conversa executa código no navegador do dono                 | Todo texto é escapado pelo React; a tela não monta HTML com conteúdo de conversa                                                                        | —                                                                                                |
+| Desconectar deixa a sessão viva na OpenAI                                 | Revogação no endereço publicado pela OpenAI; sem a confirmação, os tokens são apagados do mesmo jeito e a tela aponta as configurações do ChatGPT       | A OpenAI não oferece revogação por máquina para sessão transferida                               |
+| Desconectar e uma renovação correm juntas, e um token novo sobrevive      | As duas usam a mesma trava do banco, por conexão                                                                                                        | —                                                                                                |
+| Uma credencial nova chega durante a desconexão e é apagada junto          | O apagar só vale para a credencial que foi lida e revogada; se ela mudou, nada é apagado e a tela pede para conferir                                    | —                                                                                                |
+| Quem é dono de dois Dukes vê, numa organização, o número da outra         | O canal da tela é buscado pela organização da conexão, e não só pela pessoa                                                                             | O comando `canal` ainda busca só pela pessoa                                                     |
+| Desconectar por engano                                                    | Pergunta de confirmação; o dono e o modelo ficam, e entrar de novo reativa a mesma conexão                                                              | É preciso refazer o login no computador                                                          |
+| A tela vira um caminho novo até o motor do plano                          | Nenhuma ação da tela faz inferência: listar os modelos e revogar a sessão não gastam o plano                                                            | —                                                                                                |
+| Abrir o painel muitas vezes gasta chamadas à OpenAI                       | A lista de modelos só é pedida quando o dono clica em trocar                                                                                            | Cada abertura do painel faz duas consultas ao Evolution, de até 4 segundos                       |
+| O Evolution fora do ar derruba o painel                                   | A consulta do número tem limite de tempo e falha sozinha: o bloco avisa e o resto abre                                                                  | —                                                                                                |
+| O limite do plano acaba e o sistema procura outro caminho                 | Não existe outro caminho: a tela mostra "Limite de uso atingido" e o Duke para                                                                          | A faixa depende de a última fala gravada ter sido a do limite; o Duke não sabe quando ele volta  |
+
 ## O terceiro caminho até o motor
 
 O desenho previa dois caminhos até o motor do plano: a mensagem do aparelho
@@ -162,9 +191,13 @@ WhatsApp, e nada da prova é gravado.
 
 ## O que ainda não existe
 
-- Não há tela nem botão de desconectar: a revogação é feita nas configurações
-  do ChatGPT. O número, o pareamento, a pausa e a unidade são cuidados pelo
-  comando `canal`.
+- O login não é feito pela tela: continua no computador do dono, e a
+  credencial chega ao servidor por SSH.
+- A tela não apaga conversas nem mostra o resultado bruto das consultas.
+- Não há segundo fator próprio do Duke: quem tem a sessão do dono no Tetteo
+  abre o painel.
+- O painel não avisa antes de o limite do plano acabar. Ele mostra que acabou
+  depois que o Duke recebeu a recusa da OpenAI.
 - O Duke não responde em áudio e não lê vídeo, documento, PDF, figurinha nem
   foto de visualização única.
 - O Duke não apaga nem borra nada de uma foto antes de enviá-la à OpenAI.

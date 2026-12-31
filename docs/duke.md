@@ -4,7 +4,7 @@ O Duke é o agente de IA do dono, movido pela assinatura do ChatGPT dele. O
 desenho está em `docs/superpowers/specs/2026-12-30-duke-fase-1-design.md`.
 Este guia cobre o que já está no ar.
 
-## O que existe hoje (marcos 1 a 4)
+## O que existe hoje (marcos 1 a 5)
 
 - O login oficial da OpenAI, feito no computador do dono.
 - A credencial cifrada no banco do Tetteo, uma por organização, com um dono.
@@ -17,8 +17,11 @@ Este guia cobre o que já está no ar.
   pergunta.
 - Os comandos no computador do dono: escolher o modelo, fazer uma pergunta ao
   Duke no servidor e cuidar do número de WhatsApp.
+- A tela do Duke no Tetteo, em `/duke`, só para o dono: a conexão, o número,
+  o aparelho, a pausa, a unidade padrão, o histórico e o botão de desconectar.
 
-A tela chega no marco 5.
+O login continua sendo feito no computador do dono: a tela mostra o passo a
+passo, mas nenhum token passa pelo navegador.
 
 Não existe chave de API da OpenAI em lugar nenhum. Se o limite do plano
 acabar ou o acesso cair, o Duke para e avisa; nunca troca para uma API paga.
@@ -377,6 +380,9 @@ npx tsx scripts/chatgpt-plano/duke.ts canal --email <login do dono no Tetteo> --
 
 Pausado, o Duke não lê nem responde. É o que o dono usa se perder o celular.
 
+Ligar o número, parear, revogar o aparelho, pausar e escolher a unidade
+também são feitos pela tela (`/duke`).
+
 ### O que fica gravado
 
 | Tabela                | Guarda                                                                                       |
@@ -393,6 +399,104 @@ confirmados, `[duke] áudio não ouvido (motivo)` e
 `[duke] foto não lida (motivo)`. Nunca o telefone, a pergunta, a
 transcrição, a foto ou a resposta.
 
+## A tela
+
+O Duke tem um App no Tetteo, em `/duke`, com duas páginas: **Painel** e
+**Histórico**. Não há conversa pela tela: ela acontece no WhatsApp.
+
+### Quem abre
+
+Só o dono do Duke. A permissão `duke.usar` faz o ícone aparecer, mas não
+abre o painel: toda página e toda ação conferem, pela sessão, que a pessoa é
+a dona da conexão da organização.
+
+- Outro diretor, mesmo com todas as permissões, encontra uma tela que diz que
+  o Duke é pessoal e não mostra nenhum dado dele.
+- Quem não tem a permissão não vê o ícone, e o endereço responde como página
+  inexistente.
+- Enquanto a organização não tem Duke, quem tem a permissão vê só o passo a
+  passo de conectar.
+
+### O painel
+
+| Bloco                 | O que mostra                                                                                                               | O que faz                                                                               |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Conexão com o ChatGPT | Situação, conta, modelo, validade do acesso e última renovação                                                             | **Gerenciar uso**, **Trocar** o modelo, o passo a passo de entrar e **Desconectar**     |
+| Número do Duke        | Conta de origem, se o número está no WhatsApp, se as mensagens chegam ao Duke, o aparelho pareado e a última mensagem lida | Gerar o código de pareamento, **Revogar o aparelho** e ligar ou trocar o número         |
+| Preferências          | A unidade padrão                                                                                                           | Escolher ou limpar. Quem enxerga uma unidade só não precisa escolher: ela já é a padrão |
+| Últimas conversas     | As cinco mais recentes, com as consultas, o modelo e o consumo                                                             | Abre o histórico                                                                        |
+
+No alto fica **Pausar o Duke**. Pausado, ele não lê nem responde, e o painel
+mostra uma faixa com **Retomar o Duke**. É o que o dono usa se perder o
+celular, junto de **Revogar o aparelho**.
+
+- **O login não é feito pela tela.** O bloco da conexão traz o passo a passo
+  "Continuar com ChatGPT", com os comandos do computador do dono. Nenhum
+  token passa pelo navegador.
+- No primeiro uso aparece, uma vez, o aviso "Você está usando o seu plano do
+  ChatGPT", com **Entendi**.
+- **Gerenciar uso** abre `https://chatgpt.com/settings/usage`.
+- A lista de modelos é pedida à OpenAI só quando o dono clica em **Trocar**.
+  Só é gravado um modelo que está nessa lista.
+- O código de pareamento aparece uma vez, na própria tela, e não entra em
+  endereço nenhum. O aparelho aparece só pelos últimos dígitos.
+- Pela tela, o número só pode vir de uma conta particular do dono em
+  Atendimentos. As outras regras são as do comando `canal`.
+- A situação do número consulta o Evolution a cada abertura do painel. Se ele
+  não responder, o bloco diz isso e o resto do painel continua.
+- Quando alguma resposta dos últimos 7 dias não teve a entrega confirmada, o
+  bloco do número diz quantas saíram sem confirmação e quantas não saíram. O
+  histórico marca a conversa. O texto da resposta não aparece nessa contagem.
+
+### Limite atingido e acesso caído
+
+- **Limite de uso atingido.** Quando a última coisa que o Duke disse foi o
+  aviso do limite do plano, o painel mostra a faixa "Limite de uso atingido",
+  com **Gerenciar uso** como ação principal. A faixa some na primeira
+  resposta de verdade depois disso. O Duke não presume quando o limite volta:
+  a OpenAI não informa o horário.
+- **A conexão caiu.** A faixa diz que é preciso entrar de novo, e o passo a
+  passo já aparece aberto.
+
+Nos dois casos o Duke para e avisa, na tela e no WhatsApp. Não troca de motor
+nem usa API paga.
+
+### Desconectar
+
+**Desconectar** encerra a sessão na OpenAI, no endereço de revogação que a
+própria OpenAI publica, e apaga os três tokens do banco. A linha da conexão
+fica, com o dono e o modelo: entrar de novo não muda de quem é o Duke.
+
+- Os tokens são apagados mesmo quando a OpenAI não confirma a revogação.
+  Nesse caso o painel avisa e manda desconectar o aplicativo "Tetteo" nas
+  configurações do ChatGPT.
+- Desconectar e renovar usam a mesma trava do banco: uma renovação não grava
+  um token novo por cima de uma conexão desconectada.
+- Se uma credencial nova chegar (`enviar`) enquanto a desconexão espera a
+  OpenAI, ela não é apagada: a tela pede para conferir a situação.
+- Depois de desconectar, o Duke responde no WhatsApp, uma vez, que a conexão
+  caiu.
+- Para voltar: `entrar` e `enviar`, como na primeira vez.
+
+### O histórico
+
+`/duke/historico` mostra as conversas, vinte por página, da mais recente
+para a mais antiga. De cada uma: quando começou, se está em andamento, parada
+há mais de 3 horas ou por que terminou, quantas perguntas, quais consultas, o
+modelo e os tokens.
+Abrindo a conversa aparecem as linhas: o que o dono escreveu (ou a
+transcrição do áudio, ou a marca da foto), cada consulta com o que foi pedido
+e a duração, e a resposta.
+
+O resultado bruto das consultas fica no banco e não vai para a tela. Fotos e
+áudios não aparecem porque nunca foram guardados.
+
+O log mostra `[duke] modelo escolhido pela tela`,
+`[duke] desconectado pela tela (…)`, `[duke] pausado`, `[duke] retomado`,
+`[duke] código de pareamento gerado`, `[duke] aparelho despareado` e
+`[duke] canal ligado`. Nunca o código, o telefone ou o conteúdo de uma
+conversa.
+
 ## Quando algo dá errado
 
 | Sintoma                                            | O que fazer                                                                                                       |
@@ -403,6 +507,10 @@ transcrição, a foto ou a resposta.
 | `enviar` devolve 409                               | O Duke da organização já tem outro dono                                                                           |
 | `enviar` devolve 403                               | O usuário não tem `duke.usar` na rede inteira                                                                     |
 | Limite do plano atingido                           | Ver `https://chatgpt.com/settings/usage`. O Duke não usa outro caminho                                            |
+| A tela mostra "Limite de uso atingido"             | O mesmo. A faixa some quando o Duke voltar a responder                                                            |
+| A tela diz "O Duke é pessoal"                      | A pessoa não é a dona do Duke. Só o dono abre o painel                                                            |
+| O bloco do número diz "Sem resposta do Evolution"  | O Evolution não respondeu em 4 segundos. Atualizar a página; se continuar, conferir o serviço                     |
+| Depois de desconectar, a tela pede outro passo     | A OpenAI não confirmou a revogação: desconectar o aplicativo "Tetteo" nas configurações do ChatGPT                |
 | `perguntar` diz que não há modelo escolhido        | Rodar `modelo --modelo <slug>`                                                                                    |
 | `modelo` diz que o modelo não está na lista        | Escolher um `slug` da lista que o próprio comando mostrou                                                         |
 | `perguntar` ou `modelo` devolve 404                | O e-mail não é o do dono do Duke                                                                                  |
@@ -412,7 +520,7 @@ transcrição, a foto ou a resposta.
 | `canal --ligar` diz que já entrega a outro sistema | Repetir com `--substituir`, se a troca é mesmo a intenção                                                         |
 | O Duke não responde no WhatsApp                    | Rodar `canal`: conferir número conectado, mensagens chegando, aparelho e pausa                                    |
 | O código de pareamento não funcionou               | Gerar outro com `canal --parear`; ele vale 10 minutos e 5 tentativas                                              |
-| Celular perdido ou roubado                         | `canal --pausar` e `canal --desparear`                                                                            |
+| Celular perdido ou roubado                         | Na tela: **Pausar o Duke** e **Revogar o aparelho**. Ou `canal --pausar` e `canal --desparear`                    |
 | O Duke responde que não conseguiu ouvir o áudio    | Ver no log o motivo de `[duke] áudio não ouvido`, na tabela abaixo                                                |
 | O Duke responde que não conseguiu abrir o áudio    | O arquivo não é nota de voz, MP3, M4A ou WAV, ou passa de 12 MB                                                   |
 | O Duke ouviu errado um número ou um nome           | A linha `Ouvi:` mostra o que foi entendido. Repetir ou escrever                                                   |
@@ -454,9 +562,13 @@ Quando é o modelo que recusa a imagem, o log mostra
 ## Consumo, limite e desconexão
 
 - **Ver o consumo e limitar este aplicativo:** `https://chatgpt.com/settings/usage`.
-- **Cortar o acesso de vez:** desconectar o aplicativo "Tetteo" nas
-  configurações do ChatGPT. A OpenAI ainda não oferece revogação por máquina
-  para sessão transferida ao servidor.
+  O painel do Duke tem o atalho **Gerenciar uso**, e o histórico mostra os
+  tokens de cada conversa.
+- **Desconectar:** o botão **Desconectar** do painel encerra a sessão na
+  OpenAI e apaga os tokens do Tetteo.
+- **Cortar o acesso de vez, por fora do Tetteo:** desconectar o aplicativo
+  "Tetteo" nas configurações do ChatGPT. A OpenAI ainda não oferece revogação
+  por máquina para sessão transferida ao servidor.
 
 ## O que a prova mostrou
 
