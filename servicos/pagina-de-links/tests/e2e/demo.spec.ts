@@ -28,6 +28,21 @@ test.describe("configuração de demonstração", () => {
     await expect(page.locator(".redes a")).toHaveCount(0);
   });
 
+  test("com uma loja só, a chamada do banner e a da barra vão direto para o cardápio", async ({
+    page,
+  }) => {
+    await abrir(page, HORA.aberto, "", DEMO);
+    for (const alvo of [".heroi .chamada", ".barra a"]) {
+      const link = page.locator(alvo);
+      await expect(link).toHaveAttribute(
+        "href",
+        "https://www.vitalianopizzaria.com.br/",
+      );
+      await expect(link).toHaveAttribute("target", "_blank");
+      await expect(link).toHaveAttribute("rel", "noopener");
+    }
+  });
+
   test("reserva e trabalhe apontam para as páginas próprias", async ({
     page,
   }) => {

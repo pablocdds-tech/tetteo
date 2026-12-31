@@ -7,7 +7,7 @@ import {
   milharBr,
   dataBr,
 } from "./avaliacoes";
-import { servicosExclusivos, listar } from "./lojas";
+import { destinoDoPedido, listar, servicosExclusivos } from "./lojas";
 import {
   apresentarMetricas,
   calcularMetricas,
@@ -389,5 +389,21 @@ describe("sugestão e links", () => {
       "https://wa.me/5584999990000?text=Ol%C3%A1%2C%20tudo%20bem%3F",
     );
     assert.equal(linkWhatsapp("123"), "");
+  });
+});
+
+describe("destino do Pedir agora", () => {
+  const com = (url?: string) =>
+    ({ canais: { pedido: url ? { tipo: "outro", url } : undefined } }) as Loja;
+  it("uma loja: direto para o pedido", () => {
+    assert.equal(
+      destinoDoPedido([com("https://example.com/cardapio")]),
+      "https://example.com/cardapio",
+    );
+  });
+  it("várias lojas, ou sem link válido: para a lista de lojas", () => {
+    const l = com("https://example.com/");
+    for (const lojas of [[l, l], [com()], [com("javascript:alert(1)")], []])
+      assert.equal(destinoDoPedido(lojas), "#lojas");
   });
 });

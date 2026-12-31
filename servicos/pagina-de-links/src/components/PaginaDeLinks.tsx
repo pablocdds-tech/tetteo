@@ -8,7 +8,12 @@ import {
   ordenarAvaliacoes,
 } from "@/domain/avaliacoes";
 import { estadoDaLoja, type EstadoDaLoja } from "@/domain/horarios";
-import { listar, lojaInicial, servicosExclusivos } from "@/domain/lojas";
+import {
+  destinoDoPedido,
+  listar,
+  lojaInicial,
+  servicosExclusivos,
+} from "@/domain/lojas";
 import { apresentarMetricas, type MetricasDaLoja } from "@/domain/metricas";
 import {
   origemDoTrafego,
@@ -20,8 +25,7 @@ import { Apoio } from "./Apoio";
 import { Avaliacoes } from "./Avaliacoes";
 import { Cabecalho } from "./Cabecalho";
 import { CartaoDaLoja } from "./CartaoDaLoja";
-import { Heroi } from "./Heroi";
-import { IconeSacola } from "./icones";
+import { Chamada, Heroi } from "./Heroi";
 import { Instagram } from "./Instagram";
 import { Mascote } from "./Mascote";
 import { Sugestao } from "./Sugestao";
@@ -182,6 +186,8 @@ export function PaginaDeLinks({ cfg, agoraInicial, metricasIniciais }: Props) {
     [lojas, registrar],
   );
 
+  const destino = destinoDoPedido(lojas);
+  const direto = destino !== "#lojas";
   const comBarra = lojas.length > 0 && cfg.barraFixa;
   const sug = cfg.apoio.sugestoes;
 
@@ -205,8 +211,12 @@ export function PaginaDeLinks({ cfg, agoraInicial, metricasIniciais }: Props) {
         />
         <Heroi
           cfg={cfg}
+          destino={destino}
           aoClicar={() =>
-            registrar("banner_click", { secao: "heroi", botao: "chamada" })
+            registrar(direto ? "order_click" : "banner_click", {
+              secao: "heroi",
+              botao: "chamada",
+            })
           }
         />
         <h2
@@ -294,15 +304,16 @@ export function PaginaDeLinks({ cfg, agoraInicial, metricasIniciais }: Props) {
       />
       {comBarra && (
         <div className="barra">
-          <a
-            href="#lojas"
-            onClick={() =>
-              registrar("banner_click", { secao: "barra", botao: "chamada" })
+          <Chamada
+            destino={destino}
+            texto={cfg.textos.chamada}
+            aoClicar={() =>
+              registrar(direto ? "order_click" : "banner_click", {
+                secao: "barra",
+                botao: "chamada",
+              })
             }
-          >
-            <IconeSacola />
-            {cfg.textos.chamada}
-          </a>
+          />
         </div>
       )}
     </>

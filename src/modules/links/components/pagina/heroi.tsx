@@ -1,12 +1,39 @@
 import type { ConfiguracaoDoSite } from "../../pagina/types";
-import { urlSegura } from "../../pagina/url";
+import { ehExterna, urlSegura } from "../../pagina/url";
 import { IconeSacola } from "./icones";
+
+/** A chamada principal: no banner e na barra fixa, com o mesmo destino. */
+export function Chamada({
+  destino,
+  texto,
+  className,
+  aoClicar,
+}: {
+  destino: string;
+  texto: string;
+  className?: string;
+  aoClicar: () => void;
+}) {
+  return (
+    <a
+      className={className}
+      href={destino}
+      onClick={aoClicar}
+      {...(ehExterna(destino) && { target: "_blank", rel: "noopener" })}
+    >
+      <IconeSacola />
+      {texto}
+    </a>
+  );
+}
 
 export function Heroi({
   cfg,
+  destino,
   aoClicar,
 }: {
   cfg: ConfiguracaoDoSite;
+  destino: string;
   aoClicar: () => void;
 }) {
   const h = cfg.heroi;
@@ -24,10 +51,12 @@ export function Heroi({
           </h1>
         )}
         {h?.frase && <p>{h.frase}</p>}
-        <a className="chamada" href="#lojas" onClick={aoClicar}>
-          <IconeSacola />
-          {cfg.textos.chamada}
-        </a>
+        <Chamada
+          className="chamada"
+          destino={destino}
+          texto={cfg.textos.chamada}
+          aoClicar={aoClicar}
+        />
       </div>
     </section>
   );
