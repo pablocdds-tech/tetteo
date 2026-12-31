@@ -1,6 +1,6 @@
 import type { ConfiguracaoDoSite } from "@/domain/types";
 import { ehExterna, urlSegura } from "@/domain/url";
-import { IconeSacola } from "./icones";
+import { IconeConversa, IconeSacola } from "./icones";
 
 /** A chamada principal: no banner e na barra fixa, com o mesmo destino. */
 export function Chamada({
@@ -30,15 +30,34 @@ export function Chamada({
 export function Heroi({
   cfg,
   destino,
+  whatsapp,
   aoClicar,
+  aoConversar,
 }: {
   cfg: ConfiguracaoDoSite;
   destino: string;
+  /** Vazio = sem botão. */
+  whatsapp: string;
   aoClicar: () => void;
+  aoConversar: () => void;
 }) {
   const h = cfg.heroi;
   const foto = urlSegura(h?.foto, true);
-  if (!foto && !h?.titulo) return null;
+  const conversar = whatsapp && (
+    <a
+      className="chamada conversar"
+      href={whatsapp}
+      target="_blank"
+      rel="noopener"
+      onClick={aoConversar}
+    >
+      <IconeConversa />
+      Falar no WhatsApp
+    </a>
+  );
+  // Sem banner, o botão continua existindo, acima das lojas.
+  if (!foto && !h?.titulo)
+    return conversar ? <p className="chamadas">{conversar}</p> : null;
   return (
     <section className="heroi">
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -51,12 +70,15 @@ export function Heroi({
           </h1>
         )}
         {h?.frase && <p>{h.frase}</p>}
-        <Chamada
-          className="chamada"
-          destino={destino}
-          texto={cfg.textos.chamada}
-          aoClicar={aoClicar}
-        />
+        <div className="chamadas">
+          <Chamada
+            className="chamada"
+            destino={destino}
+            texto={cfg.textos.chamada}
+            aoClicar={aoClicar}
+          />
+          {conversar}
+        </div>
       </div>
     </section>
   );

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 import { abrir, DEMO, HORA } from "./apoio";
 
-/** Configuração de demonstração do Vitaliano: uma loja, sem contatos nem avaliações cadastrados. */
+/** Configuração de demonstração do Vitaliano: uma loja, sem avaliações cadastradas. */
 test.describe("configuração de demonstração", () => {
   test("avisa que é demonstração e não é indexável", async ({ page }) => {
     await abrir(page, HORA.aberto, "", DEMO);
@@ -23,7 +23,6 @@ test.describe("configuração de demonstração", () => {
     await expect(page.locator(".galeria")).toHaveCount(0);
     await expect(page.locator(".geral")).toHaveCount(0);
     await expect(page.locator(".nota")).toHaveCount(0);
-    await expect(page.locator("#mascote")).toHaveCount(0); // sem WhatsApp nem SAC, o mascote não teria para onde levar
     await expect(page.locator(".vivo-faixa, .vivo-quadro")).toHaveCount(0);
     await expect(page.locator(".redes a")).toHaveCount(0);
   });
@@ -32,7 +31,7 @@ test.describe("configuração de demonstração", () => {
     page,
   }) => {
     await abrir(page, HORA.aberto, "", DEMO);
-    for (const alvo of [".heroi .chamada", ".barra a"]) {
+    for (const alvo of [".heroi .chamada:not(.conversar)", ".barra a"]) {
       const link = page.locator(alvo);
       await expect(link).toHaveAttribute(
         "href",
@@ -41,6 +40,16 @@ test.describe("configuração de demonstração", () => {
       await expect(link).toHaveAttribute("target", "_blank");
       await expect(link).toHaveAttribute("rel", "noopener");
     }
+  });
+
+  test("Falar no WhatsApp aparece no banner e abre a conversa com a loja", async ({
+    page,
+  }) => {
+    await abrir(page, HORA.aberto, "", DEMO);
+    const zap = page.getByRole("link", { name: "Falar no WhatsApp" });
+    await expect(zap).toBeInViewport();
+    await expect(zap).toHaveAttribute("href", "https://wa.me/5584981747166");
+    await expect(zap).toHaveAttribute("rel", "noopener");
   });
 
   test("reserva e trabalhe apontam para as páginas próprias", async ({
@@ -73,7 +82,7 @@ test.describe("configuração de demonstração", () => {
 
   test("a loja só mostra as ações que têm destino", async ({ page }) => {
     await abrir(page, HORA.aberto, "", DEMO);
-    await expect(page.locator(".acao")).toHaveText(["Pedir"]);
+    await expect(page.locator(".acao")).toHaveText(["Pedir", "WhatsApp"]);
     await expect(page.locator(".horas")).toHaveText("Hoje das 18h00 às 23h00");
   });
 

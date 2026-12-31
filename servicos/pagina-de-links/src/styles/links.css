@@ -198,6 +198,20 @@ button:focus-visible {
   text-decoration: none;
   box-shadow: 0 10px 26px rgba(240, 144, 47, 0.4);
 }
+.chamadas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 14px;
+}
+.chamadas .chamada {
+  margin-top: 0;
+}
+.chamada.conversar {
+  background: #128044; /* o verde claro do WhatsApp não dá leitura com letra branca */
+  color: #fff;
+  box-shadow: none;
+}
 .chamada svg {
   width: 20px;
   height: 20px;

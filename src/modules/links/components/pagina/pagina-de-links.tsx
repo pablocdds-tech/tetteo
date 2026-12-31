@@ -13,6 +13,7 @@ import {
   listar,
   lojaInicial,
   servicosExclusivos,
+  whatsappDaPagina,
 } from "../../pagina/lojas";
 import { apresentarMetricas, type MetricasDaLoja } from "../../pagina/metricas";
 import type { NomeDoEvento } from "../../pagina/origem";
@@ -176,6 +177,8 @@ export function PaginaDeLinks({
         <Heroi
           cfg={cfg}
           destino={destino}
+          whatsapp={whatsappDaPagina(lojas)}
+          aoConversar={() => registrar("whatsapp_click")}
           aoClicar={() => registrar(direto ? "order_click" : "banner_click")}
         />
         <h2

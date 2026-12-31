@@ -7,7 +7,12 @@ import {
   milharBr,
   dataBr,
 } from "./avaliacoes";
-import { destinoDoPedido, listar, servicosExclusivos } from "./lojas";
+import {
+  destinoDoPedido,
+  listar,
+  servicosExclusivos,
+  whatsappDaPagina,
+} from "./lojas";
 import {
   apresentarMetricas,
   calcularMetricas,
@@ -405,5 +410,21 @@ describe("destino do Pedir agora", () => {
     const l = com("https://example.com/");
     for (const lojas of [[l, l], [com()], [com("javascript:alert(1)")], []])
       assert.equal(destinoDoPedido(lojas), "#lojas");
+  });
+});
+
+describe("Falar no WhatsApp", () => {
+  const com = (numero?: string) =>
+    ({ canais: { whatsapp: numero ? { numero } : undefined } }) as Loja;
+  it("uma loja com número: abre a conversa", () => {
+    assert.equal(
+      whatsappDaPagina([com("(84) 99000-0000")]),
+      "https://wa.me/5584990000000",
+    );
+  });
+  it("sem número ou com várias lojas: sem botão no alto", () => {
+    const l = com("84990000000");
+    for (const lojas of [[com()], [l, l], []])
+      assert.equal(whatsappDaPagina(lojas), "");
   });
 });

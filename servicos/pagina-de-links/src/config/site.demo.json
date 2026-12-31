@@ -119,6 +119,9 @@
         "pedido": {
           "tipo": "cardapioweb",
           "url": "https://www.vitalianopizzaria.com.br"
+        },
+        "whatsapp": {
+          "numero": "84981747166"
         }
       },
       "reservas": {

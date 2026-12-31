@@ -1,5 +1,5 @@
 import type { Loja } from "./types";
-import { urlSegura } from "./url";
+import { linkWhatsapp, urlSegura } from "./url";
 
 /** Serviços que só esta loja tem, comparando com as outras. */
 export function servicosExclusivos(lojas: Loja[], loja: Loja): string[] {
@@ -30,4 +30,10 @@ export function lojaInicial<T extends { aberto: boolean }>(
 export function destinoDoPedido(lojas: Loja[]): string {
   const direto = lojas.length === 1 && urlSegura(lojas[0].canais.pedido?.url);
   return direto || "#lojas";
+}
+
+/** Com uma loja só, o WhatsApp dela fica à vista; com várias, cada cartão tem o seu. */
+export function whatsappDaPagina(lojas: Loja[]): string {
+  const zap = lojas.length === 1 ? lojas[0].canais.whatsapp : undefined;
+  return linkWhatsapp(zap?.numero, zap?.mensagem);
 }
