@@ -3,7 +3,9 @@ import { horasDosPedidos } from "@/server/tempos-de-entrega";
 import { entregaPublica, type Entrega } from "../pagina/entrega";
 import { relogioLocal } from "../pagina/horarios";
 import type { MetricasDaLoja } from "../pagina/metricas";
+import { classificarOrigem } from "../pagina/numeros";
 import { EVENTOS, type NomeDoEvento } from "../pagina/origem";
+import { codigosDosParceiros } from "./numeros";
 import { validarSugestao } from "../pagina/sugestao";
 import { medirLoja } from "../pagina/tempos";
 import type { ConfiguracaoDoSite } from "../pagina/types";
@@ -21,6 +23,11 @@ export type PaginaNoAr = EscopoLinks & {
 export const paraOCliente = (cfg: ConfiguracaoDoSite): ConfiguracaoDoSite => ({
   ...cfg,
   avisos: undefined,
+  // Promoção guardada para depois não pode vazar no código da página.
+  vitrine: cfg.vitrine && {
+    ...cfg.vitrine,
+    itens: cfg.vitrine.itens.filter((d) => !d.oculto),
+  },
 });
 
 export async function paginaNoAr(): Promise<PaginaNoAr | null> {
@@ -139,7 +146,11 @@ export async function receberSugestao(entrada: {
 }
 
 /** Soma um ao dia. Não guarda quem foi, de onde veio nem com que aparelho. */
-export async function contarToque(evento: unknown, agora = new Date()) {
+export async function contarToque(
+  evento: unknown,
+  agora = new Date(),
+  { origem, item }: { origem?: unknown; item?: unknown } = {},
+) {
   if (!EVENTOS.includes(evento as NomeDoEvento)) return false;
   const pagina = await paginaNoAr();
   if (!pagina) return false;
@@ -148,9 +159,26 @@ export async function contarToque(evento: unknown, agora = new Date()) {
     agora,
     cfg.lojas[0]?.fusoHorario ?? "America/Fortaleza",
   );
-  const chave = { organizacaoId, unidadeId, dia, evento: evento as string };
+  // Só entra o que existe na página: o navegador pode mandar qualquer coisa.
+  const itens =
+    evento === "highlight_click"
+      ? (cfg.vitrine?.itens ?? [])
+      : evento === "link_click"
+        ? (cfg.botoes ?? [])
+        : [];
+  const chave = {
+    organizacaoId,
+    unidadeId,
+    dia,
+    evento: evento as string,
+    origem: classificarOrigem(
+      origem,
+      await codigosDosParceiros({ organizacaoId, unidadeId }),
+    ),
+    item: itens.find((i) => i.id === item)?.id ?? "",
+  };
   await db.linksContagem.upsert({
-    where: { organizacaoId_unidadeId_dia_evento: chave },
+    where: { organizacaoId_unidadeId_dia_evento_origem_item: chave },
     create: { ...chave, total: 1 },
     update: { total: { increment: 1 } },
   });

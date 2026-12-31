@@ -60,9 +60,26 @@ model LinksContagem {
   /// Dia da loja, AAAA-MM-DD.
   dia String
   evento String
+  /// De onde a visita veio: um grupo conhecido ou "p:<código do parceiro>".
+  origem String @default("")
+  /// Item da vitrine ou botão tocado.
+  item String @default("")
   total Int @default(0)
-  @@unique([organizacaoId, unidadeId, dia, evento])
+  @@unique([organizacaoId, unidadeId, dia, evento, origem, item], map: "links_contagem_chave")
   @@map("links_contagem")
+}
+
+/// Quem divulga a página com um link próprio: influenciador, loja parceira, campanha.
+model LinksParceiro {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  codigo String
+  nome String
+  criadoEm DateTime @default(now())
+  arquivadoEm DateTime?
+  @@unique([organizacaoId, unidadeId, codigo])
+  @@map("links_parceiro")
 }
 
 /// Reserva de mesa feita pelo cliente na página.

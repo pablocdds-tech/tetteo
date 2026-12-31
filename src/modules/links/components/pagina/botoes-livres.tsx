@@ -26,7 +26,7 @@ export function BotoesLivres({
   aoClicar,
 }: {
   botoes: BotaoLivre[];
-  aoClicar: () => void;
+  aoClicar: (id: string) => void;
 }) {
   if (!botoes.length) return null;
   return (
@@ -48,7 +48,7 @@ export function BotoesLivres({
         );
         const abrir = (link: string) => ({
           href: link,
-          onClick: aoClicar,
+          onClick: () => aoClicar(b.id),
           ...(ehExterna(link) && { target: "_blank", rel: "noopener" }),
         });
         if (!opcoes.length) return null;

@@ -10,7 +10,7 @@ export function Vitrine({
 }: {
   titulo: string;
   itens: ReturnType<typeof destaquesDeHoje>;
-  aoClicar: () => void;
+  aoClicar: (id: string) => void;
 }) {
   if (!itens.length) return null;
   return (
@@ -52,7 +52,7 @@ export function Vitrine({
                     target: "_blank",
                     rel: "noopener",
                   })}
-                  onClick={aoClicar}
+                  onClick={() => aoClicar(d.id)}
                 >
                   {miolo}
                 </a>

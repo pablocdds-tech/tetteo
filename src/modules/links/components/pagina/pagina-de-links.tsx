@@ -71,8 +71,8 @@ export function PaginaDeLinks({
   }, []);
 
   const registrar = useCallback(
-    (evento: NomeDoEvento) => {
-      if (!previa) registrarToque(evento);
+    (evento: NomeDoEvento, item?: string) => {
+      if (!previa) registrarToque(evento, item);
     },
     [previa],
   );
@@ -200,7 +200,7 @@ export function PaginaDeLinks({
         <Vitrine
           titulo={cfg.vitrine?.titulo ?? ""}
           itens={destaquesDeHoje(cfg, agora)}
-          aoClicar={() => registrar("highlight_click")}
+          aoClicar={(id) => registrar("highlight_click", id)}
         />
         <h2
           className="secao-titulo lojas-titulo"
@@ -238,7 +238,7 @@ export function PaginaDeLinks({
         </section>
         <BotoesLivres
           botoes={cfg.botoes ?? []}
-          aoClicar={() => registrar("link_click")}
+          aoClicar={(id) => registrar("link_click", id)}
         />
         <Apoio
           cfg={cfg}
