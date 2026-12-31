@@ -22,7 +22,7 @@ import {
   TELEFONE_DO_DONO,
   type Fala,
 } from "./integracao/duke-pronto";
-import type { AudioBaixado } from "./provedor";
+import type { MidiaBaixada } from "./provedor";
 import { rodadaDoDuke, TEMPO_DA_ESCUTA_MS } from "./trabalhador";
 
 let pronto: Awaited<ReturnType<typeof canalPronto>>;
@@ -80,11 +80,46 @@ async function chegouAudio(
   await db.dukeEvento.update({ where: { id }, data: { criadoEm: quando } });
 }
 
-const NOTA_DE_VOZ: AudioBaixado = {
+const NOTA_DE_VOZ: MidiaBaixada = {
   tipo: "ok",
   bytes: new Uint8Array([79, 103, 103, 83]),
   arquivo: "audio/ogg",
 };
+
+/** Uma foto do dono que já passou pela entrada: só a legenda, se houver. */
+async function chegouFoto(
+  idExterno: string,
+  d: { haMs?: number; legenda?: string; encaminhada?: boolean } = {},
+) {
+  const quando = new Date(relogio.getTime() - (d.haMs ?? 10_000));
+  const { id } = await registrarEvento({
+    canalId: pronto.canal.id,
+    idExterno,
+    tipo: d.encaminhada ? "FOTO_ENCAMINHADA" : "FOTO",
+    texto: d.legenda ?? null,
+    recebidoEm: quando,
+  });
+  assert.ok(id);
+  await db.dukeEvento.update({ where: { id }, data: { criadoEm: quando } });
+}
+
+/** Os primeiros bytes de um JPG e de um PNG. Não são imagens de verdade. */
+const BYTES_DO_JPG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+const BYTES_DO_PNG = new Uint8Array([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7,
+]);
+const FOTO: MidiaBaixada = {
+  tipo: "ok",
+  bytes: BYTES_DO_JPG,
+  arquivo: "image/jpeg",
+};
+const OUTRA_FOTO: MidiaBaixada = {
+  tipo: "ok",
+  bytes: BYTES_DO_PNG,
+  arquivo: "image/png",
+};
+const JPG_EM_BASE64 = Buffer.from(BYTES_DO_JPG).toString("base64");
+const PNG_EM_BASE64 = Buffer.from(BYTES_DO_PNG).toString("base64");
 const ouviu = (texto: string): Transcricao => ({
   tipo: "ok",
   texto,
@@ -93,20 +128,21 @@ const ouviu = (texto: string): Transcricao => ({
 });
 
 /**
- * A bancada com ouvido: um Evolution que entrega o áudio pedido e um ouvido
- * que segue o roteiro. Nenhum teste fala com o Evolution nem com o Google.
+ * A bancada com ouvido: um Evolution que entrega o áudio ou a foto pedidos e
+ * um ouvido que segue o roteiro. Nenhum teste fala com o Evolution nem com o
+ * Google.
  */
 function bancadaComOuvido(
   falas: Fala[],
   d: {
     transcricoes?: Transcricao[];
-    baixados?: AudioBaixado[];
+    baixados?: MidiaBaixada[];
     cronometro?: () => number;
   } = {},
 ) {
   const { motor, pedidos } = motorDeRoteiro(falas);
   const evolution = evolutionDeMentira();
-  const baixou: { instancia: string; idMensagem: string }[] = [];
+  const baixou: { instancia: string; idMensagem: string; tipo: string }[] = [];
   const ouvidos: { tipo: string; bytes: number }[] = [];
   const transcricoes = [...(d.transcricoes ?? [])];
   const baixados = [...(d.baixados ?? [])];
@@ -119,7 +155,9 @@ function bancadaComOuvido(
       cronometro: d.cronometro,
       midia: async (canal, pedido) => {
         baixou.push({ instancia: canal.instancia, ...pedido });
-        return baixados.shift() ?? NOTA_DE_VOZ;
+        return (
+          baixados.shift() ?? (pedido.tipo === "IMAGEM" ? FOTO : NOTA_DE_VOZ)
+        );
       },
       ouvido: {
         transcrever: async (audio) => {
@@ -554,7 +592,7 @@ describe("o trabalhador: o áudio", () => {
 
     // O arquivo é pedido pelo identificador da mensagem, na instância do Duke.
     assert.deepEqual(baixou, [
-      { instancia: "sv-instancia-de-teste", idMensagem: "a1" },
+      { instancia: "sv-instancia-de-teste", idMensagem: "a1", tipo: "AUDIO" },
     ]);
     assert.deepEqual(ouvidos, [{ tipo: "audio/ogg", bytes: 4 }]);
     // O modelo recebe a transcrição com a marca de áudio.
@@ -796,5 +834,389 @@ describe("o trabalhador: o áudio", () => {
       [AVISOS.audioFalhou],
     );
     assert.deepEqual(await situacoes(), ["a1:RESPONDIDO", "a2:RESPONDIDO"]);
+  });
+});
+
+describe("o trabalhador: a foto", () => {
+  const partesDoDono = (item: ItemDeEntrada | undefined) =>
+    item?.tipo === "usuario"
+      ? item.partes.map((p) => (p.tipo === "texto" ? p.texto : p.mime))
+      : null;
+  const tudoGuardado = async () =>
+    JSON.stringify([
+      await db.dukeEvento.findMany(),
+      await db.dukeConversa.findMany(),
+      await db.dukeMensagem.findMany(),
+      await db.dukeSaida.findMany(),
+    ]);
+
+  test("a foto vai ao modelo junto da legenda, só neste turno, e não fica guardada", async () => {
+    const { pedidos, evolution, rodar, baixou } = bancadaComOuvido([
+      responde("É uma nota de R$ 120,00."),
+      responde("Como eu disse, R$ 120,00."),
+    ]);
+    await chegouFoto("f1", { legenda: "quanto deu essa nota?" });
+
+    assert.deepEqual(await rodar(), { respondeu: true, entregues: 1 });
+
+    // A imagem é pedida pelo identificador da mensagem, na instância do Duke.
+    assert.deepEqual(baixou, [
+      { instancia: "sv-instancia-de-teste", idMensagem: "f1", tipo: "IMAGEM" },
+    ]);
+    // O modelo recebe a legenda com a marca e, depois dela, a imagem.
+    assert.deepEqual(pedidos[0].entrada.at(-1), {
+      tipo: "usuario",
+      partes: [
+        { tipo: "texto", texto: "[foto] quanto deu essa nota?" },
+        { tipo: "imagem", mime: "image/jpeg", base64: JPG_EM_BASE64 },
+      ],
+    });
+    // A resposta sai sem a linha "Ouvi:": não há o que repetir de uma foto.
+    assert.deepEqual(evolution.enviadas, [
+      { para: TELEFONE_DO_DONO, texto: "É uma nota de R$ 120,00." },
+    ]);
+    assert.deepEqual(await situacoes(), ["f1:RESPONDIDO"]);
+
+    // A foto não é guardada em tabela nenhuma: fica a marca e a legenda.
+    assert.equal((await tudoGuardado()).includes(JPG_EM_BASE64), false);
+    const registro = await db.dukeMensagem.findMany({
+      orderBy: { ordem: "asc" },
+    });
+    assert.deepEqual(
+      registro.map((m) => [m.direcao, m.tipo, m.texto]),
+      [
+        ["ENTRADA", "FOTO", "[foto] quanto deu essa nota?"],
+        ["SAIDA", "TEXTO", "É uma nota de R$ 120,00."],
+      ],
+    );
+
+    // Na pergunta seguinte, a conversa leva a marca e a resposta — não a
+    // imagem, que também não é baixada de novo.
+    avancar(60_000);
+    await chegou("m2", "e o total?");
+    await rodar();
+    const seguinte = pedidos[1].entrada;
+    assert.deepEqual(seguinte[0], {
+      tipo: "usuario",
+      partes: [{ tipo: "texto", texto: "[foto] quanto deu essa nota?" }],
+    });
+    assert.equal(JSON.stringify(seguinte).includes(JPG_EM_BASE64), false);
+    assert.equal(textoDoDono(seguinte.at(-1)), "e o total?");
+    assert.equal(baixou.length, 1);
+  });
+
+  test("texto e fotos seguidos viram uma pergunta só, com as imagens na ordem em que chegaram", async () => {
+    const { pedidos, rodar } = bancadaComOuvido([responde("Vi as duas.")], {
+      baixados: [FOTO, OUTRA_FOTO],
+    });
+    await chegou("m1", "olha essas duas", 12_000);
+    await chegouFoto("m2", { haMs: 9_000 });
+    await chegouFoto("m3", { haMs: 6_000, legenda: "essa é a de ontem" });
+
+    await rodar();
+    assert.deepEqual(partesDoDono(pedidos[0].entrada.at(-1)), [
+      "olha essas duas\n[foto]\n[foto] essa é a de ontem",
+      "image/jpeg",
+      "image/png",
+    ]);
+    assert.deepEqual(await situacoes(), [
+      "m1:RESPONDIDO",
+      "m2:RESPONDIDO",
+      "m3:RESPONDIDO",
+    ]);
+  });
+
+  test("foto encaminhada vai marcada, e legenda 'novo assunto' não recomeça a conversa", async () => {
+    const { pedidos, evolution, rodar } = bancadaComOuvido([
+      responde("É um cardápio."),
+      responde("É uma foto de um balcão."),
+    ]);
+    await chegouFoto("f1", { legenda: "olha isso", encaminhada: true });
+    await rodar();
+    assert.deepEqual(partesDoDono(pedidos[0].entrada.at(-1)), [
+      "[foto encaminhada] olha isso",
+      "image/jpeg",
+    ]);
+
+    // Lote com foto não é só o pedido de recomeçar: a foto pede resposta.
+    avancar(60_000);
+    await chegouFoto("f2", { legenda: "novo assunto" });
+    await rodar();
+    assert.equal(pedidos.length, 2);
+    assert.deepEqual(partesDoDono(pedidos[1].entrada.at(-1)), [
+      "[foto] novo assunto",
+      "image/jpeg",
+    ]);
+    assert.equal(evolution.enviadas[1].texto, "É uma foto de um balcão.");
+    assert.equal(await db.dukeConversa.count(), 1);
+  });
+
+  test("áudio e foto no mesmo lote: o áudio é ouvido, a foto é vista, e a resposta começa com o que foi ouvido", async () => {
+    const { pedidos, evolution, rodar, baixou } = bancadaComOuvido(
+      [responde("São R$ 120,00.")],
+      { transcricoes: [ouviu("quanto deu essa nota?")] },
+    );
+    await chegouFoto("m1", { haMs: 10_000 });
+    await chegouAudio("m2", { haMs: 6_000 });
+
+    await rodar();
+    assert.deepEqual(
+      baixou.map((b) => [b.idMensagem, b.tipo]),
+      [
+        ["m2", "AUDIO"],
+        ["m1", "IMAGEM"],
+      ],
+    );
+    assert.deepEqual(partesDoDono(pedidos[0].entrada.at(-1)), [
+      "[foto]\n[áudio] quanto deu essa nota?",
+      "image/jpeg",
+    ]);
+    assert.equal(
+      evolution.enviadas[0].texto,
+      "Ouvi: “quanto deu essa nota?”\n\nSão R$ 120,00.",
+    );
+    const [entrada] = await db.dukeMensagem.findMany({
+      orderBy: { ordem: "asc" },
+    });
+    assert.equal(entrada.tipo, "FOTO");
+  });
+
+  test("áudio que não dá para ouvir encerra o lote antes de qualquer foto ser pedida", async () => {
+    const { pedidos, evolution, rodar, baixou } = bancadaComOuvido([], {
+      transcricoes: [{ tipo: "falha", motivo: "limite" }],
+    });
+    await chegouFoto("m1", { haMs: 10_000 });
+    await chegouAudio("m2", { haMs: 6_000 });
+
+    await rodar();
+    assert.equal(pedidos.length, 0);
+    assert.deepEqual(
+      baixou.map((b) => b.tipo),
+      ["AUDIO"],
+    );
+    assert.equal(evolution.enviadas[0].texto, AVISOS.audioFalhou);
+  });
+
+  test("foto que não abre vira aviso fixo, sem chamar o modelo", async () => {
+    const casos: [MidiaBaixada, string][] = [
+      [{ tipo: "falha", motivo: "indisponivel" }, AVISOS.fotoFalhou],
+      [{ tipo: "falha", motivo: "formato" }, AVISOS.fotoNaoAceita],
+      [{ tipo: "falha", motivo: "grande-demais" }, AVISOS.fotoNaoAceita],
+      // Bytes que não são a imagem declarada não seguem para o modelo.
+      [
+        { tipo: "ok", bytes: BYTES_DO_PNG, arquivo: "image/jpeg" },
+        AVISOS.fotoNaoAceita,
+      ],
+    ];
+    for (const [baixado, aviso] of casos) {
+      pronto = await canalPronto();
+      const { pedidos, evolution, rodar } = bancadaComOuvido([], {
+        baixados: [baixado],
+      });
+      await chegouFoto("f1", { legenda: "confere" });
+
+      await rodar();
+      assert.equal(pedidos.length, 0);
+      assert.deepEqual(
+        evolution.enviadas.map((e) => e.texto),
+        [aviso],
+      );
+      assert.deepEqual(await situacoes(), ["f1:RESPONDIDO"]);
+      const registro = await db.dukeMensagem.findMany({
+        orderBy: { ordem: "asc" },
+      });
+      assert.deepEqual(
+        registro.map((m) => [m.direcao, m.tipo, m.texto]),
+        [
+          ["ENTRADA", "FOTO", "[foto] confere"],
+          ["SAIDA", "AVISO", aviso],
+        ],
+      );
+      // Um turno que não foi respondido não entra na conversa do modelo.
+      assert.deepEqual((await conversaAberta())?.itens, []);
+    }
+  });
+
+  test("mais fotos do que o Duke lê de uma vez: aviso, sem baixar nenhuma", async () => {
+    const { pedidos, evolution, rodar, baixou } = bancadaComOuvido([]);
+    for (let i = 1; i <= 5; i++) {
+      await chegouFoto(`f${i}`, { haMs: 20_000 - i * 1_000 });
+    }
+
+    await rodar();
+    assert.equal(baixou.length, 0);
+    assert.equal(pedidos.length, 0);
+    assert.deepEqual(
+      evolution.enviadas.map((e) => e.texto),
+      [AVISOS.fotosDemais],
+    );
+    assert.equal(
+      (await situacoes()).every((s) => s.endsWith(":RESPONDIDO")),
+      true,
+    );
+  });
+
+  test("no limite de fotos, todas vão ao modelo", async () => {
+    const { pedidos, rodar, baixou } = bancadaComOuvido([responde("Vi.")]);
+    for (let i = 1; i <= 4; i++) {
+      await chegouFoto(`f${i}`, { haMs: 20_000 - i * 1_000 });
+    }
+
+    await rodar();
+    assert.equal(baixou.length, 4);
+    assert.deepEqual(partesDoDono(pedidos[0].entrada.at(-1)), [
+      "[foto]\n[foto]\n[foto]\n[foto]",
+      "image/jpeg",
+      "image/jpeg",
+      "image/jpeg",
+      "image/jpeg",
+    ]);
+  });
+
+  test("sem o download configurado, a foto recebe o aviso e o texto continua funcionando", async () => {
+    const { pedidos, evolution, rodar } = bancada([responde("Vendeu bem.")]);
+    await chegouFoto("f1");
+    await rodar();
+    assert.equal(evolution.enviadas[0].texto, AVISOS.fotoFalhou);
+
+    avancar(60_000);
+    await chegou("m2", "Quanto vendi ontem?");
+    await rodar();
+    assert.equal(pedidos.length, 1);
+    assert.equal(evolution.enviadas[1].texto, "Vendeu bem.");
+  });
+
+  test("modelo que não aceita imagem: aviso próprio na foto, e o de sempre no texto", async () => {
+    const recusa = () =>
+      new FalhaDoMotor(
+        "capacidade-nao-suportada",
+        "subscription_sharing_unsupported_capability",
+      );
+    const { evolution, rodar } = bancadaComOuvido([recusa(), recusa()]);
+    await chegouFoto("f1", { legenda: "o que é isso?" });
+    await rodar();
+    assert.equal(evolution.enviadas[0].texto, AVISOS.fotoNaoLida);
+    // O turno que falhou não entra na conversa do modelo, nem a imagem.
+    assert.deepEqual((await conversaAberta())?.itens, []);
+    assert.equal((await tudoGuardado()).includes(JPG_EM_BASE64), false);
+    const registro = await db.dukeMensagem.findMany({
+      orderBy: { ordem: "asc" },
+    });
+    assert.deepEqual(
+      registro.map((m) => [m.direcao, m.tipo, m.texto]),
+      [
+        ["ENTRADA", "FOTO", "[foto] o que é isso?"],
+        ["SAIDA", "AVISO", AVISOS.fotoNaoLida],
+      ],
+    );
+
+    avancar(60_000);
+    await chegou("m2", "Quanto vendi ontem?");
+    await rodar();
+    assert.equal(evolution.enviadas[1].texto, AVISOS.problemaInterno);
+  });
+
+  test("mensagem nova no meio da resposta: a foto é baixada de novo, porque não fica guardada", async () => {
+    const { pedidos, evolution, rodar, baixou } = bancadaComOuvido(
+      [
+        async () => {
+          await chegou("m2", "a de cima é a certa", 0);
+          return responde("Resposta para a pergunta antiga.");
+        },
+        responde("Resposta para as duas."),
+      ],
+      { baixados: [FOTO, OUTRA_FOTO] },
+    );
+    await chegouFoto("m1", { legenda: "confere essa nota" });
+
+    await rodar();
+    assert.equal(evolution.enviadas.length, 0);
+    assert.deepEqual(await situacoes(), ["m1:RECEBIDO", "m2:RECEBIDO"]);
+
+    avancar(5_000);
+    await rodar();
+    assert.equal(baixou.length, 2);
+    assert.deepEqual(partesDoDono(pedidos[1].entrada.at(-1)), [
+      "[foto] confere essa nota\na de cima é a certa",
+      "image/png",
+    ]);
+    assert.equal(evolution.enviadas[0].texto, "Resposta para as duas.");
+    const guardado = await tudoGuardado();
+    assert.equal(guardado.includes(JPG_EM_BASE64), false);
+    assert.equal(guardado.includes(PNG_EM_BASE64), false);
+  });
+
+  test("as fotos dividem o prazo com a escuta: passou dele, o lote termina com o aviso", async () => {
+    // A primeira foto é baixada dentro do prazo; na vez da segunda, já passou.
+    const leituras = [0, 0];
+    const { pedidos, evolution, rodar, baixou } = bancadaComOuvido([], {
+      cronometro: () => leituras.shift() ?? TEMPO_DA_ESCUTA_MS + 1,
+    });
+    await chegouFoto("f1", { haMs: 12_000 });
+    await chegouFoto("f2", { haMs: 8_000 });
+
+    await rodar();
+    assert.equal(baixou.length, 1);
+    assert.equal(pedidos.length, 0);
+    assert.deepEqual(
+      evolution.enviadas.map((e) => e.texto),
+      [AVISOS.fotoFalhou],
+    );
+    assert.deepEqual(await situacoes(), ["f1:RESPONDIDO", "f2:RESPONDIDO"]);
+  });
+
+  test("áudio que gasta o prazo deixa a foto sem baixar: o dono lê o que foi ouvido e o aviso", async () => {
+    // Leituras do relógio: o começo, a vez do áudio (no prazo) e a da foto.
+    const leituras = [0, 0];
+    const { pedidos, evolution, rodar, baixou } = bancadaComOuvido([], {
+      transcricoes: [ouviu("confere essa nota")],
+      cronometro: () => leituras.shift() ?? TEMPO_DA_ESCUTA_MS + 1,
+    });
+    await chegouAudio("m1", { haMs: 10_000 });
+    await chegouFoto("m2", { haMs: 6_000 });
+
+    await rodar();
+    assert.deepEqual(
+      baixou.map((b) => b.tipo),
+      ["AUDIO"],
+    );
+    assert.equal(pedidos.length, 0);
+    assert.equal(
+      evolution.enviadas[0].texto,
+      `Ouvi: “confere essa nota”\n\n${AVISOS.fotoFalhou}`,
+    );
+  });
+
+  test("o log de um turno com foto não leva legenda, imagem, resposta nem telefone", async (contexto) => {
+    const linhas: string[] = [];
+    for (const nivel of ["log", "info", "warn", "error"] as const) {
+      contexto.mock.method(console, nivel, (...partes: unknown[]) => {
+        linhas.push(partes.map(String).join(" "));
+      });
+    }
+    // Três turnos: um respondido, um em que a foto não abre e um em que o
+    // modelo recusa a imagem.
+    const { rodar } = bancadaComOuvido(
+      [
+        responde("É uma nota de R$ 120,00."),
+        new FalhaDoMotor(
+          "capacidade-nao-suportada",
+          "subscription_sharing_unsupported_capability",
+        ),
+      ],
+      { baixados: [FOTO, { tipo: "falha", motivo: "formato" }, FOTO] },
+    );
+    for (const id of ["f1", "f2", "f3"]) {
+      await chegouFoto(id, { legenda: "legenda que não pode vazar" });
+      await rodar();
+      avancar(60_000);
+    }
+
+    const tudo = linhas.join("\n");
+    assert.match(tudo, /\[duke\] foto não lida \(download-formato\)/);
+    assert.match(tudo, /capacidade-nao-suportada/);
+    assert.doesNotMatch(tudo, /legenda que não pode vazar|R\$ 120,00/);
+    assert.equal(tudo.includes(JPG_EM_BASE64), false);
+    assert.equal(tudo.includes(TELEFONE_DO_DONO), false);
   });
 });
