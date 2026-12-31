@@ -1,5 +1,11 @@
 # Conectar a Cardápio Web ao Tetteo
 
+> A documentação técnica completa da integração (arquitetura, modos de
+> operação, envio de pedidos, status, histórico, de-para e testes) está em
+> `docs/integrations/cardapio-web/`. Conexões novas nascem no modo Observação:
+> para ver os pedidos em **PDV → Gestão de pedidos**, mude para Gestão em
+> **Configurações → Cardápio Web → Configurações**.
+
 ## Conta que já possui token de API
 
 1. No Tetteo, selecione a unidade e abra **Configurações → Cardápio Web**.
