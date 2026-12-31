@@ -14,9 +14,12 @@ export class ErroLinks extends Error {
   }
 }
 
+export type PermissaoLinks =
+  "links.ver" | "links.editar" | "links.reservas" | "links.candidaturas";
+
 export async function exigirEscopo(
   ctx: ContextoSessao,
-  permissao: "links.ver" | "links.editar" = "links.ver",
+  permissao: PermissaoLinks = "links.ver",
 ): Promise<EscopoLinks> {
   if (!pode(ctx, "links.ver") || !pode(ctx, permissao))
     throw new SemPermissao("acessar a página de links");

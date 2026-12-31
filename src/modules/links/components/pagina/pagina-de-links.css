@@ -1130,6 +1130,315 @@
   .previa-faixa a {
     color: #fff;
   }
+
+  /* reservas e candidaturas */
+  /* Páginas internas: reservas e trabalhe conosco. Usam os mesmos tokens da página de links. */
+  .voltar {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--vidro-12);
+    display: grid;
+    place-items: center;
+    color: #fff;
+    text-decoration: none;
+    flex-shrink: 0;
+  }
+  .voltar svg {
+    width: 20px;
+    height: 20px;
+  }
+  .logo.pequeno {
+    width: 44px;
+    height: 44px;
+  }
+  .logo.pequeno span {
+    font-size: 10px;
+  }
+  .fluxo {
+    padding: 18px 0 8px;
+    display: grid;
+    gap: 18px;
+  }
+  .fluxo h1 {
+    font-family: var(--fonte-titulo), sans-serif;
+    font-weight: 700;
+    font-size: 30px;
+    line-height: 1.05;
+  }
+  .fluxo h2 {
+    font-family: var(--fonte-titulo), sans-serif;
+    font-weight: 600;
+    font-size: 20px;
+    line-height: 1.15;
+  }
+  .fluxo p.apoio-texto {
+    font-size: 14px;
+    color: var(--cor-texto-suave);
+    line-height: 1.5;
+  }
+  .progresso {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--cor-destaque);
+  }
+  .cartao {
+    background: var(--cor-cartao);
+    border: 1px solid var(--cor-cartao-borda);
+    border-radius: var(--raio-cartao);
+    padding: 16px;
+    display: grid;
+    gap: 14px;
+  }
+  .opcoes {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  }
+  .opcoes.largas {
+    grid-template-columns: 1fr;
+  }
+  .opcao {
+    min-height: 48px;
+    padding: 10px 12px;
+    border-radius: var(--raio-acao);
+    border: 1px solid var(--vidro-14);
+    background: var(--vidro-08);
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .opcoes.largas .opcao {
+    text-align: left;
+  }
+  .opcao small {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--cor-texto-suave);
+    margin-top: 2px;
+  }
+  .opcao[aria-pressed="true"],
+  .opcao:has(input:checked) {
+    background: var(--cor-destaque);
+    border-color: transparent;
+    color: var(--cor-sobre-destaque);
+  }
+  .opcao[aria-pressed="true"] small {
+    color: var(--cor-sobre-destaque);
+  }
+  .opcao:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    text-decoration: line-through;
+  }
+  label.opcao {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  label.opcao input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+  }
+  label.opcao:has(input:focus-visible) {
+    outline: 3px solid var(--cor-destaque);
+    outline-offset: 2px;
+  }
+  .contador {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+  .contador button {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    border: 1px solid var(--vidro-25);
+    background: var(--vidro-12);
+    color: #fff;
+    font-size: 26px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .contador button:disabled {
+    opacity: 0.35;
+  }
+  .contador output {
+    font-family: var(--fonte-titulo), sans-serif;
+    font-weight: 600;
+    font-size: 44px;
+    min-width: 2ch;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .campo {
+    display: grid;
+    gap: 6px;
+  }
+  .campo label,
+  .campo legend {
+    font-size: 13.5px;
+    font-weight: 700;
+  }
+  .campo input:not([type="checkbox"], [type="radio"], [type="file"]),
+  .campo textarea,
+  .campo select {
+    width: 100%;
+    border-radius: var(--raio-campo);
+    border: 1px solid var(--vidro-28);
+    background: var(--vidro-08);
+    color: #fff;
+    font: inherit;
+    font-size: 16px;
+    padding: 12px 14px;
+  }
+  .campo select option {
+    color: #111;
+  }
+  .campo textarea {
+    min-height: 96px;
+    resize: vertical;
+    line-height: 1.45;
+    display: block;
+  }
+  .campo input::placeholder,
+  .campo textarea::placeholder {
+    color: rgba(255, 255, 255, 0.5);
+  }
+  .campo :is(input, textarea, select):focus-visible {
+    outline: 3px solid var(--cor-destaque);
+    outline-offset: 1px;
+  }
+  .campo .erro,
+  .campo[data-erro="true"] :is(input, textarea, select) {
+    border-color: var(--cor-erro);
+  }
+  .campo small {
+    font-size: 12.5px;
+    color: var(--cor-texto-suave);
+  }
+  fieldset.campo {
+    border: 0;
+    min-width: 0;
+  }
+  .marcar {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    font-size: 14px;
+    line-height: 1.45;
+    cursor: pointer;
+  }
+  .marcar input {
+    width: 22px;
+    height: 22px;
+    flex-shrink: 0;
+    margin-top: 1px;
+    accent-color: var(--cor-destaque);
+  }
+  .aviso-erro {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--cor-erro-texto);
+  }
+  .aviso-erro:empty {
+    display: none;
+  }
+  .botoes {
+    display: grid;
+    gap: 10px;
+  }
+  .botao {
+    min-height: 52px;
+    border: 0;
+    border-radius: var(--raio-pilula);
+    background: var(--cor-destaque);
+    color: var(--cor-sobre-destaque);
+    font: inherit;
+    font-weight: 800;
+    font-size: 16px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    text-decoration: none;
+    padding: 0 20px;
+  }
+  .botao.secundario {
+    background: var(--vidro-12);
+    color: #fff;
+    border: 1px solid var(--vidro-25);
+  }
+  .botao.texto {
+    background: none;
+    color: var(--cor-texto-suave);
+    min-height: 44px;
+    font-weight: 700;
+    font-size: 14px;
+  }
+  .botao:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .resumo {
+    display: grid;
+    gap: 8px;
+    font-size: 14.5px;
+  }
+  .resumo div {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    border-bottom: 1px solid var(--vidro-08);
+    padding-bottom: 8px;
+  }
+  .resumo div:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+  .resumo dt {
+    color: var(--cor-texto-suave);
+  }
+  .resumo dd {
+    font-weight: 700;
+    text-align: right;
+  }
+  .codigo {
+    font-family: var(--fonte-titulo), sans-serif;
+    font-weight: 700;
+    font-size: 34px;
+    letter-spacing: 0.08em;
+    text-align: center;
+    color: var(--cor-destaque);
+  }
+  .combinados {
+    display: grid;
+    gap: 8px;
+    padding-left: 18px;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .pote {
+    position: absolute;
+    left: -9999px;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .carregando {
+    font-size: 14px;
+    color: var(--cor-texto-suave);
+  }
 }
 @keyframes selo-brilho {
   0%,

@@ -1,6 +1,6 @@
 # Página de links
 
-> Em mudança para dentro do Tetteo (`docs/pagina-de-links.md`). Esta aplicação continua no ar até as reservas e as candidaturas também mudarem.
+> Em mudança para dentro do Tetteo (`docs/pagina-de-links.md`). Esta aplicação continua no ar até o endereço passar para o Tetteo.
 
 Aplicação independente (Next.js). Não depende do Tetteo.
 

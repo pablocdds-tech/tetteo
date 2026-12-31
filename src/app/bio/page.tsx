@@ -2,7 +2,12 @@ import type { Metadata, Viewport } from "next";
 import { cache } from "react";
 import { Moldura } from "@/modules/links/components/pagina/moldura";
 import { PaginaDeLinks } from "@/modules/links/components/pagina/pagina-de-links";
-import { paginaNoAr, temposDaPagina } from "@/modules/links/services/publico";
+import {
+  paginaNoAr,
+  paraOCliente,
+  temposDaPagina,
+} from "@/modules/links/services/publico";
+import { ForaDoAr } from "./pagina-interna";
 
 /**
  * A PÁGINA DO LINK DA BIO — aberta, sem login.
@@ -47,18 +52,11 @@ export async function generateViewport(): Promise<Viewport> {
 
 export default async function Bio() {
   const pagina = await carregar();
-  if (!pagina)
-    return (
-      <Moldura>
-        <main className="tela sem-barra">
-          <p className="vazio">Esta página está fora do ar no momento.</p>
-        </main>
-      </Moldura>
-    );
+  if (!pagina) return <ForaDoAr />;
   return (
     <Moldura tema={pagina.cfg.tema}>
       <PaginaDeLinks
-        cfg={pagina.cfg}
+        cfg={paraOCliente(pagina.cfg)}
         agoraInicial={new Date().toISOString()}
         metricasIniciais={await temposDaPagina(pagina, pagina.cfg)}
       />

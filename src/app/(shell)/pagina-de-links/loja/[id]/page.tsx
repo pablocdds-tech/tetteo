@@ -33,6 +33,7 @@ export default async function EditarLoja({
   const l = cfg.lojas.find((x) => x.id === id);
   if (!l) notFound();
   const dia = (d: number) => l.horarios.find((h) => Number(h.dia) === d);
+  const r = l.reservas;
   const pausaAte = l.pausa?.ate ?? "";
 
   return (
@@ -240,6 +241,101 @@ export default async function EditarLoja({
               </Linha>
             ),
           )}
+          <h2 className="mt-2 text-[15px] font-semibold">Reservas</h2>
+          <Caixa
+            nome="reservas.ativa"
+            rotulo="Aceitar reservas pelo site nesta loja"
+            marcada={r?.ativa}
+          />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Texto
+              nome="reservas.duracaoMin"
+              rotulo="Tempo de mesa (minutos)"
+              valor={r?.duracaoMin ?? 90}
+              tipo="number"
+            />
+            <Texto
+              nome="reservas.intervaloMin"
+              rotulo="Folga entre reservas (minutos)"
+              valor={r?.intervaloMin ?? 15}
+              tipo="number"
+            />
+            <Texto
+              nome="reservas.passoMin"
+              rotulo="Horários de quantos em quantos minutos"
+              valor={r?.passoMin ?? 30}
+              tipo="number"
+            />
+            <Texto
+              nome="reservas.toleranciaMin"
+              rotulo="Tolerância de atraso (minutos)"
+              valor={r?.toleranciaMin ?? 15}
+              tipo="number"
+            />
+            <Texto
+              nome="reservas.antecedenciaMinMin"
+              rotulo="Antecedência mínima (minutos)"
+              valor={r?.antecedenciaMinMin ?? 60}
+              tipo="number"
+            />
+            <Texto
+              nome="reservas.antecedenciaMaxDias"
+              rotulo="Até quantos dias à frente"
+              valor={r?.antecedenciaMaxDias ?? 30}
+              tipo="number"
+            />
+            <Texto
+              nome="reservas.grupoMaximo"
+              rotulo="Maior grupo aceito pelo site"
+              valor={r?.grupoMaximo ?? 12}
+              tipo="number"
+            />
+            <Texto
+              nome="reservas.limiteSimultaneo"
+              rotulo="Limite de pessoas ao mesmo tempo (opcional)"
+              valor={r?.limiteSimultaneo}
+              tipo="number"
+            />
+          </div>
+          <h2 className="mt-2 text-[15px] font-semibold">
+            Mesas ({r?.mesas.length ?? 0})
+          </h2>
+          <p className="text-ink-3 text-sm">
+            Em Junta com, escreva os nomes das mesas vizinhas que podem ser
+            unidas, separados por vírgula.
+          </p>
+          <div className="grid gap-4 lg:grid-cols-2">
+            {[...(r?.mesas ?? []), ...Array(NOVAS).fill(null)].map((m, i) => (
+              <Linha key={i} prefixo="mesas" i={i} nova={!m}>
+                <Texto
+                  nome={`mesas.${i}.id`}
+                  rotulo="Nome"
+                  valor={m?.id}
+                  max={12}
+                  exemplo="M01"
+                />
+                <Texto
+                  nome={`mesas.${i}.lugares`}
+                  rotulo="Lugares"
+                  valor={m?.lugares}
+                  tipo="number"
+                />
+                <Texto
+                  nome={`mesas.${i}.ambiente`}
+                  rotulo="Ambiente"
+                  valor={m?.ambiente}
+                  max={30}
+                  exemplo="Salão"
+                />
+                <Texto
+                  nome={`mesas.${i}.juntaCom`}
+                  rotulo="Junta com"
+                  valor={m?.juntaCom?.join(", ")}
+                  exemplo="M02"
+                />
+              </Linha>
+            ))}
+          </div>
         </Formulario>
       </Cartao>
 

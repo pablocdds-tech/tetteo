@@ -10,7 +10,16 @@ import { imagensDoConteudo } from "./conteudo";
 import { ErroLinks, type EscopoLinks } from "./escopo";
 
 /** O que o cliente alcança, sem conta: sempre a única página que está no ar. */
-export type PaginaNoAr = EscopoLinks & { cfg: ConfiguracaoDoSite };
+export type PaginaNoAr = EscopoLinks & {
+  cfg: ConfiguracaoDoSite;
+  canalAvisosId: string | null;
+};
+
+/** O que vai para o navegador: os textos dos avisos são assunto da equipe. */
+export const paraOCliente = (cfg: ConfiguracaoDoSite): ConfiguracaoDoSite => ({
+  ...cfg,
+  avisos: undefined,
+});
 
 export async function paginaNoAr(): Promise<PaginaNoAr | null> {
   const p = await db.linksPagina.findFirst({ where: { publicada: true } });
@@ -29,6 +38,7 @@ export async function paginaNoAr(): Promise<PaginaNoAr | null> {
     organizacaoId: p.organizacaoId,
     unidadeId: p.unidadeId,
     cfg: p.conteudo as unknown as ConfiguracaoDoSite,
+    canalAvisosId: p.canalAvisosId,
   };
 }
 

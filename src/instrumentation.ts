@@ -26,6 +26,12 @@ export async function register() {
     const { startVirtualHistoryWorker } =
       await import("./modules/crm/services/virtual-history-worker");
     startVirtualHistoryWorker(managementFor);
+    const [{ iniciarRelogioDosLembretes }, { enviarPeloAtendimento }] =
+      await Promise.all([
+        import("./modules/links/services/avisos"),
+        import("./app/bio/_costura/whatsapp"),
+      ]);
+    iniciarRelogioDosLembretes(enviarPeloAtendimento);
   }
   if (
     process.env.NEXT_RUNTIME === "nodejs" &&

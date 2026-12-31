@@ -11,13 +11,18 @@ deixa uma sugestão. A equipe edita tudo em **Página de links**, no menu do Tet
 | Equipe  | `/pagina-de-links`, no endereço do Tetteo | Sim   |
 
 No endereço do cliente só existe a página, as fotos dela, o envio de sugestão, a contagem de
-toques e os tempos. Login, telas e as outras rotas respondem 404 (`src/proxy.ts`). Sem a
+toques, os tempos, as reservas e as candidaturas. Login, telas e as outras rotas respondem 404 (`src/proxy.ts`). Sem a
 variável, o endereço não abre nada.
 
 ## Permissões
 
 - `links.ver`: ver o conteúdo, a prévia, as visitas e as sugestões.
-- `links.editar`: editar, publicar, tirar do ar, enviar imagem e arquivar sugestão.
+- `links.editar`: editar, publicar, tirar do ar, enviar imagem, arquivar sugestão e escolher o
+  número que envia os avisos.
+- `links.reservas`: ver e atender reservas, fechar horário e reenviar aviso.
+- `links.candidaturas`: ver candidaturas, baixar currículo e apagar.
+
+As duas últimas precisam também de `links.ver`.
 
 ## Conteúdo
 
@@ -39,12 +44,42 @@ devolve nome, telefone, endereço, item nem valor.
 - Entrega e "na sua casa" só aparecem depois que a equipe confirma, na tela, que a baixa é
   dada quando o pedido chega ao cliente.
 
+## Reservas
+
+O cliente escolhe pessoas, dia e horário, recebe um código e, com ele e os quatro últimos
+números do WhatsApp, acompanha ou cancela. A equipe confirma em **Reservas**.
+
+O salão é um só. A conta de mesas junta as reservas da página com as que o atendimento por
+WhatsApp já confirmou, e o atendimento conta as da página no mesmo horário
+(`src/server/atendimento-reservas.ts`). A reserva do atendimento não tem mesa marcada: na conta,
+ocupa a que seria dada a um grupo daquele tamanho, na primeira loja com reservas.
+
+As regras (mesas, duração, antecedência) ficam em Conteúdo, dentro da loja. Fechar horário não
+mexe em quem já reservou.
+
+## Avisos por WhatsApp
+
+Recebida, confirmada, cancelada e lembrete na véspera para o cliente; nova reserva e
+cancelamento para a loja. Saem pelo número escolhido em Conteúdo, entre os de atendimento da
+unidade conectados por QR Code. **Número particular nunca aparece nem é usado**, e isso é
+conferido de novo a cada envio. Sem número escolhido, nada sai.
+
+- Cada aviso sai uma vez. Resultado incerto só se repete se alguém pedir na tela.
+- O lembrete sai da hora configurada até as 21h; o relógio do servidor confere de 5 em 5 minutos.
+- O registro guarda tipo, destino e resultado; não guarda telefone nem texto.
+
+## Candidaturas
+
+O currículo (PDF ou Word, até 5 MB) fica em `ARQUIVOS_DIR/curriculos`, fora de
+`/api/arquivos`. Só sai como download, e cada abertura vai para a auditoria. Apagar remove a
+candidatura e o arquivo de vez.
+
 ## O que é guardado
 
-Nome e texto da sugestão. Dos toques, só a soma por dia: nada identifica quem visitou.
+Nome e texto da sugestão; nome, WhatsApp e dados da reserva; o que a pessoa escreveu na
+candidatura, com o texto que ela autorizou. Dos toques, só a soma por dia: nada identifica quem visitou.
 
 ## Mudança em andamento
 
-A versão que está em `links.vitalianopizzaria.com.br` ainda é a aplicação separada, em
-`servicos/pagina-de-links`. Faltam reservas, avisos, lembretes e candidaturas; só depois
-deles o endereço passa para o Tetteo e a aplicação separada é desligada.
+`links.vitalianopizzaria.com.br` ainda abre a aplicação separada, em `servicos/pagina-de-links`.
+Falta passar o endereço para o Tetteo (`APP_LINKS_URL`), conferir no ar e só então desligá-la.

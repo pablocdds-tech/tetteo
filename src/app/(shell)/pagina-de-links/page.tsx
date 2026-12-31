@@ -13,7 +13,14 @@ import {
   Texto,
 } from "@/modules/links/components/painel/campos";
 import { Formulario } from "@/modules/links/components/painel/formulario";
+import { AcaoRapida } from "@/modules/links/components/painel/acao-rapida";
 import { Imagens } from "@/modules/links/components/painel/imagens";
+import {
+  HORA_PADRAO_DO_LEMBRETE,
+  MODELOS_PADRAO,
+  ROTULO_AVISO,
+  TIPOS_DE_AVISO,
+} from "@/modules/links/pagina/avisos";
 import { quando } from "@/modules/links/components/painel/quando";
 import { Situacao } from "@/modules/links/components/painel/situacao";
 import {
@@ -21,8 +28,10 @@ import {
   listarImagens,
   listarVersoes,
 } from "@/modules/links/services/conteudo";
+import { listarNumeros } from "@/modules/links/services/avisos";
 import { medirTempos } from "@/modules/links/services/publico";
 import { resumoDeVisitas } from "@/modules/links/services/sugestoes";
+import { escolherNumeroAcao } from "./acoes";
 
 const NOVAS = 2; // linhas em branco no fim de cada lista, para acrescentar
 
@@ -39,10 +48,11 @@ export default async function PaginaDeLinksNoTetteo() {
   const podeEditar = pode(ctx, "links.editar");
   const estado = await consultarConteudo(ctx);
   const { cfg, ficha } = estado;
-  const [versoes, imagens, visitas, medida] = await Promise.all([
+  const [versoes, imagens, visitas, numeros, medida] = await Promise.all([
     listarVersoes(ctx),
     listarImagens(ctx),
     resumoDeVisitas(ctx),
+    podeEditar ? listarNumeros(ctx) : null,
     medirTempos(
       { organizacaoId: ctx.organizacao.id, unidadeId: ctx.unidadeAtiva.id },
       cfg,
@@ -251,8 +261,46 @@ export default async function PaginaDeLinksNoTetteo() {
           </Formulario>
         </Secao>
 
-        <Secao titulo="SAC, sugestões e dias fechados" id="apoio">
+        <Secao titulo="Links de apoio e dias fechados" id="apoio">
           <Formulario secao="apoio" ficha={ficha}>
+            <Texto
+              nome="trabalhe.titulo"
+              rotulo="Trabalhe com a gente: título"
+              valor={cfg.apoio.trabalhe?.titulo}
+              max={60}
+              dica="Deixe o título ou o link vazio para esconder."
+            />
+            <Texto
+              nome="trabalhe.sub"
+              rotulo="Trabalhe com a gente: subtítulo"
+              valor={cfg.apoio.trabalhe?.sub}
+              max={80}
+            />
+            <Texto
+              nome="trabalhe.link"
+              rotulo="Trabalhe com a gente: link"
+              valor={cfg.apoio.trabalhe?.link}
+              exemplo="/trabalhe"
+            />
+            <Texto
+              nome="reserva.titulo"
+              rotulo="Reserva: título"
+              valor={cfg.apoio.reserva?.titulo}
+              max={60}
+            />
+            <Texto
+              nome="reserva.sub"
+              rotulo="Reserva: subtítulo"
+              valor={cfg.apoio.reserva?.sub}
+              max={80}
+            />
+            <Texto
+              nome="reserva.link"
+              rotulo="Reserva: link"
+              valor={cfg.apoio.reserva?.link}
+              exemplo="/reservas"
+              dica="Sem link, aparece como Em breve."
+            />
             <Texto
               nome="sac.titulo"
               rotulo="SAC: título"
@@ -446,6 +494,138 @@ export default async function PaginaDeLinksNoTetteo() {
                 </Linha>
               ),
             )}
+          </Formulario>
+        </Secao>
+
+        <Secao titulo="Vagas e textos das reservas" id="vagas">
+          <Formulario secao="vagas" ficha={ficha}>
+            <Caixa
+              nome="ativa"
+              rotulo="Receber candidaturas pelo site"
+              marcada={cfg.vagas?.ativa}
+            />
+            <Texto
+              nome="titulo"
+              rotulo="Vagas: título"
+              valor={cfg.vagas?.titulo ?? "Trabalhe com a gente"}
+              max={60}
+            />
+            <Area
+              nome="texto"
+              rotulo="Vagas: texto de abertura"
+              valor={cfg.vagas?.texto}
+              max={300}
+            />
+            <Area
+              nome="cargos"
+              rotulo="Cargos"
+              valor={cfg.vagas?.cargos.join("\n")}
+              dica="Um por linha."
+            />
+            <Area
+              nome="turnos"
+              rotulo="Turnos"
+              valor={cfg.vagas?.turnos.join("\n")}
+              dica="Um por linha."
+            />
+            <Area
+              nome="consentimento"
+              rotulo="Texto de autorização do uso dos dados"
+              valor={cfg.vagas?.consentimento}
+              max={400}
+            />
+            <Texto
+              nome="reservas.titulo"
+              rotulo="Reservas: título"
+              valor={cfg.reservas?.titulo ?? "Reserve sua mesa"}
+              max={60}
+            />
+            <Texto
+              nome="reservas.sub"
+              rotulo="Reservas: subtítulo"
+              valor={cfg.reservas?.sub}
+              max={80}
+            />
+            <Area
+              nome="reservas.motivos"
+              rotulo="Reservas: ocasiões"
+              valor={cfg.reservas?.motivos.join("\n")}
+              dica="Uma por linha."
+            />
+            <Area
+              nome="reservas.combinados"
+              rotulo="Reservas: combinados"
+              valor={cfg.reservas?.combinados.join("\n")}
+              dica="Um por linha. A tolerância de atraso e o tempo de mesa já aparecem sozinhos."
+            />
+          </Formulario>
+        </Secao>
+
+        <Secao titulo="Avisos por WhatsApp" id="avisos">
+          <p className="text-ink-3 text-sm">
+            Mensagens enviadas sozinhas sobre as reservas, pelo número escolhido
+            abaixo. Marcadores:{" "}
+            {
+              "{nome}, {nomeCompleto}, {marca}, {loja}, {data}, {hora}, {pessoas}, {ambiente}, {codigo}, {tolerancia}"
+            }
+            .
+          </p>
+          {numeros && (
+            <AcaoRapida
+              acao={escolherNumeroAcao}
+              rotulo="Usar este número"
+              tamanho="medio"
+              className="flex flex-col items-start gap-3"
+            >
+              <Selecao
+                nome="canal"
+                rotulo="Número que envia"
+                valor={numeros.escolhido ?? ""}
+                opcoes={[
+                  ["", "Nenhum: avisos desligados"],
+                  ...numeros.numeros.map((n): [string, string] => [
+                    n.id,
+                    n.name,
+                  ]),
+                ]}
+              />
+              {numeros.numeros.length === 0 && (
+                <p className="text-ink-3 text-sm">
+                  Nenhum número de atendimento por QR Code nesta unidade.
+                  Conecte um em CRM, Conectar WhatsApp. Número particular não
+                  aparece aqui.
+                </p>
+              )}
+            </AcaoRapida>
+          )}
+          <Formulario secao="avisos" ficha={ficha}>
+            <Texto
+              nome="horaDoLembrete"
+              rotulo="Hora do lembrete na véspera"
+              valor={cfg.avisos?.horaDoLembrete ?? HORA_PADRAO_DO_LEMBRETE}
+              dica="Entre 08:00 e 20:00, no horário da loja. O lembrete vai para as reservas confirmadas do dia seguinte."
+            />
+            {TIPOS_DE_AVISO.map((tipo) => (
+              <fieldset
+                key={tipo}
+                className="border-line grid gap-3 border-t pt-3"
+              >
+                <legend className="pr-2 text-sm font-semibold">
+                  {ROTULO_AVISO[tipo]}
+                </legend>
+                <Caixa
+                  nome={`ativos.${tipo}`}
+                  rotulo="Enviar este aviso"
+                  marcada={cfg.avisos?.ativos?.[tipo] !== false}
+                />
+                <Area
+                  nome={`modelos.${tipo}`}
+                  rotulo="Texto"
+                  valor={cfg.avisos?.modelos?.[tipo] ?? MODELOS_PADRAO[tipo]}
+                  max={500}
+                />
+              </fieldset>
+            ))}
           </Formulario>
         </Secao>
 
