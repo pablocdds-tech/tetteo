@@ -111,7 +111,7 @@ Nos testes de ponta a ponta, o `next start` avisa que não combina com a saída 
 A tarefa `backup-pagina-de-links` do Dokploy (Schedules do servidor) roda `tools/copiar-volume.sh` todo dia às 04h15 (Fortaleza). O script fica gravado na própria tarefa: ao mudar o arquivo aqui, atualize-a também.
 
 - As cópias ficam em `/etc/dokploy/backups-pagina-de-links`, na VPS, legíveis só pelo root. Contêm dados pessoais.
-- O volume é montado só para leitura. Cada cópia é extraída e comparada com o volume antes de valer.
+- O volume é montado só para leitura. Cada cópia é extraída e comparada com o volume antes de valer. Se algo mudou no meio, ela é descartada e refeita; sem uma cópia idêntica em 6 tentativas, a tarefa falha.
 - São guardados 30 dias, e nunca menos que as 7 cópias mais novas.
 - **Fica na mesma VPS.** Protege contra erro, dado apagado ou volume perdido; não protege contra a perda da máquina. Para isso há só a cópia semanal da VPS inteira, feita pela Hostinger.
 
