@@ -1,3 +1,4 @@
+import { scryptSync } from "node:crypto";
 import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
@@ -10,6 +11,22 @@ const local =
 const launchOptions = {
   executablePath: local,
   args: process.getuid?.() === 0 ? ["--no-sandbox"] : [],
+};
+// Usuários do painel só para os testes: senha conhecida, hash gerado aqui.
+const usuarioDeTeste = (usuario: string, papeis: string[]) => {
+  const sal = Buffer.alloc(16, usuario);
+  return {
+    usuario,
+    papeis,
+    hash: `scrypt$${sal.toString("hex")}$${scryptSync("senha-de-teste-123", sal, 64).toString("hex")}`,
+  };
+};
+const PAINEL = {
+  PAINEL_SEGREDO: "segredo-somente-para-os-testes-automatizados-0001",
+  PAINEL_USUARIOS: JSON.stringify([
+    usuarioDeTeste("gerente", ["reservas", "candidaturas", "sugestoes"]),
+    usuarioDeTeste("recepcao", ["reservas"]),
+  ]),
 };
 const servidor = (porta: number, env: Record<string, string>) => ({
   command: `npx next start -p ${porta}`,
@@ -47,7 +64,10 @@ export default defineConfig({
     },
   ],
   webServer: [
-    servidor(3101, { SITE_CONFIG: "tests/fixtures/site.teste.json" }),
+    servidor(3101, {
+      SITE_CONFIG: "tests/fixtures/site.teste.json",
+      ...PAINEL,
+    }),
     servidor(3102, {}),
   ],
 });

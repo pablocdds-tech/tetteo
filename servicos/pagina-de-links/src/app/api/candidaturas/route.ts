@@ -8,6 +8,7 @@ import {
 import { soDigitos } from "@/domain/reservas";
 import {
   acrescentar,
+  comTrava,
   dentroDoLimite,
   guardarArquivo,
   quemPediu,
@@ -96,14 +97,17 @@ export async function POST(req: Request) {
     );
   }
   const agora = new Date().toISOString();
-  await acrescentar("candidaturas", {
-    id,
-    criadoEm: agora,
-    ...dados,
-    telefone: soDigitos(dados.telefone),
-    curriculo,
-    consentimento: { aceitoEm: agora, texto: cfg.vagas.consentimento },
-    status: "nova",
-  });
+  const textoDoConsentimento = cfg.vagas.consentimento;
+  await comTrava("candidaturas", () =>
+    acrescentar("candidaturas", {
+      id,
+      criadoEm: agora,
+      ...dados,
+      telefone: soDigitos(dados.telefone),
+      curriculo,
+      consentimento: { aceitoEm: agora, texto: textoDoConsentimento },
+      status: "nova",
+    }),
+  );
   return Response.json({ ok: true }, { status: 201 });
 }

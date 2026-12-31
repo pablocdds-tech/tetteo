@@ -9,12 +9,12 @@
 
 ## Não implementado
 
-- **Painel da loja para reservas**: confirmar, marcar comparecimento ou falta, bloquear horário. Hoje a reserva nasce como "recebida" e a loja confirma pelo WhatsApp; os status existem no modelo, mas só o cancelamento pelo cliente muda o registro.
-- **Painel para ler candidaturas** e baixar currículos, com controle de acesso e prazo de guarda. Hoje ficam em arquivo no servidor.
 - **Aviso automático por WhatsApp** (Evolution API) na reserva: hoje é um link que o cliente toca.
 - **Fonte medida de indicadores** (Saipos/Tetteo).
 - **Banco de dados**: hoje é arquivo local.
-- **Painel administrativo**: só documentado.
+- **Edição de conteúdo pelo painel**: lojas, horários, pausa manual, mesas, textos e tema ainda são mudados no arquivo de configuração. O painel cuida de reservas, candidaturas e sugestões.
+- **Usuários do painel** ficam em variável de ambiente; trocar senha exige gerar o hash de novo e reiniciar. Não há segundo fator.
+- **Prazo de guarda** de candidaturas: a exclusão é manual, uma a uma.
 - **Avaliações e Instagram automáticos**: hoje vêm do arquivo de configuração.
 
 ## Não verificado ou bloqueado
@@ -28,6 +28,7 @@
 - Imagens do Instagram da referência: não carregaram (endereço bloqueado pela rede).
 - Envio real de sugestão, reserva e candidatura na referência: não executados, de propósito.
 - Etapas de reserva da referência depois da primeira tela e o formulário de vagas dela: lidos no código, não percorridos.
+- O freio de login bloqueia por 10 minutos um usuário depois de 5 senhas erradas: quem souber o nome do usuário consegue travá-lo por esse tempo.
 - O freio por origem confia no cabeçalho `x-forwarded-for`: só vale atrás de um proxy que o defina (o Traefik do Dokploy define). Exposto direto, o freio pode ser burlado.
 - Com mais de uma instância do servidor, a trava que impede reserva dupla deixa de valer: precisa do banco.
 - Documentação oficial da Saipos: não consultada.

@@ -8,10 +8,36 @@ import {
   type DadosDaReserva,
   type Reserva,
 } from "@/domain/reservas";
+import type { Bloqueio } from "@/domain/painel";
 import type { ConfiguracaoDoSite } from "@/domain/types";
 import { comTrava, gravarLista, lerLista } from "./armazenamento";
 
 export const lerReservas = () => lerLista<Reserva>("reservas");
+
+/** Junta à configuração os bloqueios criados pela loja no painel. */
+export async function comBloqueios(
+  cfg: ConfiguracaoDoSite,
+): Promise<ConfiguracaoDoSite> {
+  const bloqueios = await lerLista<Bloqueio>("bloqueios");
+  if (!bloqueios.length) return cfg;
+  return {
+    ...cfg,
+    lojas: cfg.lojas.map((l) =>
+      l.reservas
+        ? {
+            ...l,
+            reservas: {
+              ...l.reservas,
+              bloqueios: [
+                ...(l.reservas.bloqueios ?? []),
+                ...bloqueios.filter((b) => b.lojaId === l.id),
+              ],
+            },
+          }
+        : l,
+    ),
+  };
+}
 
 /** Cria a reserva. A conferência de vaga e a gravação acontecem sob a mesma trava: a última mesa não é dada duas vezes. */
 export function criarReserva(

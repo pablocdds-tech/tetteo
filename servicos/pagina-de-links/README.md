@@ -49,3 +49,19 @@ docs/            evidências e documentação
 Documentos: `PROJECT_CONTEXT.md`, `PROGRESS.md`, `PENDING.md`, `DECISIONS.md`, `REQUIREMENTS.md`,
 `FUNCTIONAL_INVENTORY.md`, `VISUAL_INVENTORY.md`, `INTERACTION_MAP.md`, `BUSINESS_RULES.md`,
 `INTEGRATIONS.md`, `TEST_MATRIX.md`, `CHANGELOG.md`.
+
+## Painel da loja
+
+`/painel` tem três áreas, cada uma liberada por papel: **reservas** (confirmar, marcar presença ou falta, cancelar, bloquear horário), **candidaturas** (ler, mudar a situação, baixar o currículo, excluir de vez) e **sugestões** (ler e anotar).
+
+Para ligar o painel, defina duas variáveis no servidor:
+
+```bash
+node tools/gerar-usuario-do-painel.mjs gerente reservas,candidaturas,sugestoes
+# cole a linha gerada em uma lista: PAINEL_USUARIOS='[{...}]'
+# e use o segredo sugerido em PAINEL_SEGREDO (32 caracteres ou mais)
+```
+
+Sem as duas variáveis, o painel fica desligado. Toda mudança e todo acesso a candidaturas ficam registrados em `DATA_DIR/auditoria.jsonl`.
+
+Nomes de classe com parte variável usam `classes()` (`src/components/classes.ts`): o formatador do repositório remove espaços de classes escritas como texto com `${}`.

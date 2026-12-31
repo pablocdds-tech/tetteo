@@ -21,7 +21,7 @@ Atualizado em 31/12/2026.
 
 ## Onde parou
 
-A página de links, as reservas e o trabalhe conosco estão prontos e testados com dados fictícios. O próximo passo depende do dono: dados reais do Vitaliano e identidade visual. Depois: painel da loja (reservas e candidaturas), fonte medida dos indicadores e banco.
+A página de links, as reservas, o trabalhe conosco e o painel da loja estão prontos e testados com dados fictícios. O próximo passo depende do dono: dados reais do Vitaliano e identidade visual. Depois: banco de dados, edição de conteúdo pelo painel, aviso automático por WhatsApp e fonte medida dos indicadores.
 
 ## Problemas encontrados
 

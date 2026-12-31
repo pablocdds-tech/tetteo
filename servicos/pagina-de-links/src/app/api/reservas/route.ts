@@ -5,7 +5,7 @@ import {
   quemPediu,
 } from "@/services/armazenamento";
 import { carregarConfiguracao } from "@/services/configuracao";
-import { criarReserva } from "@/services/reservas";
+import { criarReserva, comBloqueios } from "@/services/reservas";
 
 export async function POST(req: Request) {
   let c: Record<string, unknown>;
@@ -37,7 +37,7 @@ export async function POST(req: Request) {
     aceite: c.aceite === true,
   };
   const r = await criarReserva(
-    await carregarConfiguracao(),
+    await comBloqueios(await carregarConfiguracao()),
     dados,
     agoraDoPedido(c.agora),
   );

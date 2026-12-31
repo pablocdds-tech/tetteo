@@ -1,5 +1,12 @@
 # Registro de mudanças
 
+## 0.3.0 — 31/12/2026
+
+- Painel da loja em `/painel`, com login, papéis e registro de auditoria.
+- Reservas: confirmar, marcar presença ou falta, cancelar, avisar no WhatsApp e bloquear horário.
+- Candidaturas: ler, mudar a situação, baixar o currículo e excluir de vez.
+- Sugestões: ler, anotar e marcar como lida.
+
 ## 0.2.0 — 31/12/2026
 
 - Reservas em `/reservas`: unidade, pessoas, dia, ambiente, horário, dados, combinados, código, acompanhar e cancelar. Capacidade por mesas configuráveis, com união de mesas, folga, bloqueios e limite simultâneo.

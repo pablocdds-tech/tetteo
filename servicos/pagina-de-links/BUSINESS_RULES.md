@@ -82,3 +82,15 @@ Outras propostas:
 | CD04 | O consentimento é gravado com data, hora e o texto aceito                            |
 | CD05 | No máximo 3 candidaturas por hora da mesma origem                                    |
 | CD06 | Não existe leitura pública de candidaturas nem de currículos                         |
+
+### Painel da loja (todas propostas)
+
+| #    | Regra                                                                                                                                                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| PN01 | Três papéis: reservas, candidaturas e sugestões. Cada área só aparece e só responde para quem tem o papel                                                                      |
+| PN02 | Recebida pode ser confirmada ou cancelada; confirmada pode virar compareceu, não compareceu ou cancelada; compareceu e não compareceu trocam entre si; cancelada não muda mais |
+| PN03 | Bloqueio criado no painel vale na hora para o site; sem horário, bloqueia o dia inteiro; não cancela reservas já feitas; o motivo é só da equipe                               |
+| PN04 | Excluir candidatura apaga o registro e o currículo, e exige marcar uma confirmação                                                                                             |
+| PN05 | Baixar currículo exige sessão e o papel de candidaturas; cada download é registrado                                                                                            |
+| PN06 | Depois de 5 senhas erradas para um usuário, ou 10 de uma mesma origem, em 10 minutos, o login é recusado; um acerto zera a contagem do usuário                                 |
+| PN07 | Usuário removido da configuração perde o acesso no pedido seguinte, mesmo com cookie válido                                                                                    |

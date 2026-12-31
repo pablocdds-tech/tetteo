@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { validarSugestao } from "@/domain/sugestao";
-import { acrescentar, dentroDoLimite } from "@/services/armazenamento";
+import {
+  acrescentar,
+  comTrava,
+  dentroDoLimite,
+} from "@/services/armazenamento";
 
 export async function POST(req: Request) {
   let corpo: { nome?: unknown; texto?: unknown; site?: unknown };
@@ -35,13 +39,15 @@ export async function POST(req: Request) {
       { status: 429 },
     );
   }
-  await acrescentar("sugestoes", {
-    id: randomUUID(),
-    criadoEm: new Date().toISOString(),
-    nome: s.nome.trim(),
-    texto: s.texto.trim(),
-    status: "nova",
-    resposta: null,
-  });
+  await comTrava("sugestoes", () =>
+    acrescentar("sugestoes", {
+      id: randomUUID(),
+      criadoEm: new Date().toISOString(),
+      nome: s.nome.trim(),
+      texto: s.texto.trim(),
+      status: "nova",
+      resposta: null,
+    }),
+  );
   return Response.json({ ok: true }, { status: 201 });
 }

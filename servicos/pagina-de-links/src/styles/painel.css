@@ -1,0 +1,162 @@
+/* Painel da loja. Mesmos tokens do site, em coluna mais larga. */
+.painel {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px 18px 64px;
+  display: grid;
+  gap: 16px;
+}
+.painel h1 {
+  font-family: var(--fonte-titulo), sans-serif;
+  font-weight: 700;
+  font-size: 28px;
+}
+.painel h2 {
+  font-family: var(--fonte-titulo), sans-serif;
+  font-weight: 600;
+  font-size: 20px;
+  margin-top: 12px;
+}
+.painel a {
+  color: inherit;
+}
+.painel-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--vidro-12);
+}
+.painel-topo nav,
+.painel-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.painel-topo nav a,
+.painel-abas a {
+  padding: 9px 14px;
+  border-radius: var(--raio-pilula);
+  background: var(--vidro-08);
+  border: 1px solid var(--vidro-14);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 14px;
+}
+.painel-abas a[aria-current="page"] {
+  background: var(--cor-destaque);
+  color: var(--cor-sobre-destaque);
+  border-color: transparent;
+}
+.painel-topo form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+.painel-login {
+  max-width: 380px;
+  margin: 8vh auto 0;
+}
+.painel-filtro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.painel-filtro .botao {
+  min-height: 48px;
+}
+.painel-lista {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.painel-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.painel-linha > div {
+  flex: 1;
+  min-width: 0;
+}
+.painel-linha small {
+  display: block;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+  margin-top: 2px;
+}
+.painel-hora {
+  font-family: var(--fonte-titulo), sans-serif;
+  font-weight: 600;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.painel-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.painel-acoes .botao,
+.painel-linha .botao,
+.painel-em-linha .botao,
+.painel-excluir .botao {
+  min-height: 44px;
+  font-size: 14px;
+}
+.painel-em-linha {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.painel select {
+  border-radius: var(--raio-campo);
+  border: 1px solid var(--vidro-28);
+  background: var(--vidro-08);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.painel select option {
+  color: #111;
+}
+.painel-texto {
+  font-size: 14.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.painel-historico {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+  padding-top: 8px;
+}
+.painel details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-texto-suave);
+}
+.painel-excluir,
+.painel-sugestao {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
+.painel-bloqueio {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end;
+}
+.painel input[type="date"],
+.painel input[type="time"] {
+  color-scheme: dark;
+}

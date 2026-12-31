@@ -5,7 +5,7 @@ import {
   quemPediu,
 } from "@/services/armazenamento";
 import { carregarConfiguracao } from "@/services/configuracao";
-import { cancelarReserva } from "@/services/reservas";
+import { cancelarReserva, comBloqueios } from "@/services/reservas";
 
 export async function POST(req: Request) {
   const c = (await req.json().catch(() => null)) as Record<
@@ -20,7 +20,7 @@ export async function POST(req: Request) {
       { status: 429 },
     );
   const r = await cancelarReserva(
-    await carregarConfiguracao(),
+    await comBloqueios(await carregarConfiguracao()),
     c.codigo,
     c.finalTelefone,
     agoraDoPedido(c.agora),
