@@ -1,0 +1,390 @@
+{
+  "demonstracao": true,
+  "marca": {
+    "nome": "Vitaliano",
+    "slogan": "Pizzaria em Mossoró/RN"
+  },
+  "tema": {
+    "fundo": "#8c2f1b",
+    "fundoEscuro": "#2b1410",
+    "destaque": "#f2b233",
+    "destaqueEscuro": "#c98a12"
+  },
+  "heroi": {
+    "foto": "/demo/foto.svg",
+    "titulo": "Bateu a fome?",
+    "destaque": "Peça a sua pizza."
+  },
+  "textos": {
+    "chamada": "Pedir agora",
+    "tituloLojas": "Peça na nossa loja",
+    "tituloAvaliacoes": "O que estão falando da gente",
+    "subAvaliacoes": "Avaliações de clientes.",
+    "tituloInstagram": "Direto do nosso Instagram"
+  },
+  "redes": {},
+  "apoio": {
+    "reserva": {
+      "titulo": "Reserve sua mesa",
+      "sub": "Escolha o dia e o horário",
+      "link": "/reservas"
+    },
+    "sugestoes": {
+      "mostrar": true,
+      "titulo": "Mande sua sugestão",
+      "sub": "Conte o que você gostaria de ver por aqui"
+    },
+    "trabalhe": {
+      "titulo": "Trabalhe com a gente",
+      "sub": "Envie a sua candidatura",
+      "link": "/trabalhe"
+    }
+  },
+  "barraFixa": true,
+  "diasFechados": [],
+  "lojas": [
+    {
+      "id": "mossoro",
+      "nome": "Vitaliano",
+      "regiao": "Mossoró/RN",
+      "foto": "/demo/foto.svg",
+      "servicos": ["Pizza"],
+      "fusoHorario": "America/Fortaleza",
+      "horarios": [
+        {
+          "dia": 0,
+          "salao": [
+            {
+              "abre": "18:00",
+              "fecha": "23:00"
+            }
+          ]
+        },
+        {
+          "dia": 1,
+          "salao": [
+            {
+              "abre": "18:00",
+              "fecha": "23:00"
+            }
+          ]
+        },
+        {
+          "dia": 2,
+          "salao": [
+            {
+              "abre": "18:00",
+              "fecha": "23:00"
+            }
+          ]
+        },
+        {
+          "dia": 3,
+          "salao": [
+            {
+              "abre": "18:00",
+              "fecha": "23:00"
+            }
+          ]
+        },
+        {
+          "dia": 4,
+          "salao": [
+            {
+              "abre": "18:00",
+              "fecha": "23:00"
+            }
+          ]
+        },
+        {
+          "dia": 5,
+          "salao": [
+            {
+              "abre": "18:00",
+              "fecha": "23:00"
+            }
+          ]
+        },
+        {
+          "dia": 6,
+          "salao": [
+            {
+              "abre": "18:00",
+              "fecha": "23:00"
+            }
+          ]
+        }
+      ],
+      "canais": {
+        "pedido": {
+          "tipo": "cardapioweb",
+          "url": "https://vitalianopizzaria.com.br"
+        }
+      },
+      "reservas": {
+        "ativa": true,
+        "duracaoMin": 90,
+        "intervaloMin": 15,
+        "passoMin": 30,
+        "antecedenciaMinMin": 60,
+        "antecedenciaMaxDias": 30,
+        "grupoMaximo": 12,
+        "toleranciaMin": 15,
+        "mesas": [
+          {
+            "id": "M01",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M02"]
+          },
+          {
+            "id": "M02",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M03",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M04"]
+          },
+          {
+            "id": "M04",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M05",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M06"]
+          },
+          {
+            "id": "M06",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M07",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M08"]
+          },
+          {
+            "id": "M08",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M09",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M10"]
+          },
+          {
+            "id": "M10",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M11",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M12"]
+          },
+          {
+            "id": "M12",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M13",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M14"]
+          },
+          {
+            "id": "M14",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M15",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M16"]
+          },
+          {
+            "id": "M16",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M17",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M18"]
+          },
+          {
+            "id": "M18",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M19",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M20"]
+          },
+          {
+            "id": "M20",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M21",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M22"]
+          },
+          {
+            "id": "M22",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M23",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M24"]
+          },
+          {
+            "id": "M24",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M25",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M26"]
+          },
+          {
+            "id": "M26",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M27",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M28"]
+          },
+          {
+            "id": "M28",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "M29",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["M30"]
+          },
+          {
+            "id": "M30",
+            "lugares": 4,
+            "ambiente": "Salão"
+          }
+        ]
+      }
+    }
+  ],
+  "avaliacoes": [],
+  "instagram": [],
+  "mascote": {
+    "nome": "Mascote",
+    "mensagens": [
+      {
+        "id": "inicio",
+        "gatilho": "inicio",
+        "texto": "Oi! Precisa de ajuda? Toque em mim que eu chamo a loja."
+      },
+      {
+        "id": "lojas-historia",
+        "gatilho": "secao",
+        "secao": "lojas",
+        "prioridade": 2,
+        "texto": "Tudo começou na {primeira_loja}, em {primeiro_ano}. Hoje são {qtd_lojas} casas!"
+      },
+      {
+        "id": "lojas",
+        "gatilho": "secao",
+        "secao": "lojas",
+        "texto": "Toque em uma loja para ver os horários e pedir."
+      },
+      {
+        "id": "avaliacoes-nota",
+        "gatilho": "secao",
+        "secao": "avaliacoes",
+        "prioridade": 2,
+        "texto": "Nota {nota} em mais de {total_mil} mil avaliações. Que orgulho!"
+      },
+      {
+        "id": "avaliacoes",
+        "gatilho": "secao",
+        "secao": "avaliacoes",
+        "texto": "Veja o que os clientes contam sobre a casa."
+      },
+      {
+        "id": "instagram",
+        "gatilho": "secao",
+        "secao": "instagram",
+        "texto": "Tudo feito na hora. Deu até fome."
+      },
+      {
+        "id": "loja-selo",
+        "gatilho": "loja_aberta",
+        "prioridade": 3,
+        "texto": "{loja}: nossa {selo}, aberta em {ano}, com {exclusivos}!"
+      },
+      {
+        "id": "loja-ano",
+        "gatilho": "loja_aberta",
+        "prioridade": 2,
+        "texto": "{loja}: desde {ano} servindo {regiao}!"
+      },
+      {
+        "id": "loja",
+        "gatilho": "loja_aberta",
+        "texto": "{loja}: os horários de hoje estão logo abaixo."
+      }
+    ]
+  },
+  "metricas": {
+    "fonte": "nenhuma",
+    "intervaloMs": 20000
+  },
+  "reservas": {
+    "titulo": "Reserve sua mesa",
+    "sub": "Escolha o dia e o horário",
+    "motivos": [
+      "Aniversário",
+      "Confraternização",
+      "Reunião",
+      "Encontro",
+      "Outro"
+    ],
+    "combinados": [
+      "Se o grupo mudar de tamanho, avise a loja com antecedência."
+    ]
+  },
+  "vagas": {
+    "ativa": true,
+    "titulo": "Trabalhe com a gente",
+    "texto": "Conte um pouco sobre você. Leva poucos minutos.",
+    "cargos": ["Pizzaiolo", "Auxiliar de cozinha", "Atendente", "Entregador"],
+    "turnos": ["Noite"],
+    "consentimento": "Autorizo o uso dos meus dados somente para esta seleção. Posso pedir a exclusão a qualquer momento."
+  }
+}

@@ -1,0 +1,313 @@
+/* Painel da loja. Mesmos tokens do site, em coluna mais larga. */
+.painel {
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 16px 18px 64px;
+  display: grid;
+  gap: 16px;
+}
+.painel h1 {
+  font-family: var(--fonte-titulo), sans-serif;
+  font-weight: 700;
+  font-size: 28px;
+}
+.painel h2 {
+  font-family: var(--fonte-titulo), sans-serif;
+  font-weight: 600;
+  font-size: 20px;
+  margin-top: 12px;
+}
+.painel a {
+  color: inherit;
+}
+.painel-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--vidro-12);
+}
+.painel-topo nav,
+.painel-abas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.painel-topo nav a,
+.painel-abas a {
+  padding: 9px 14px;
+  border-radius: var(--raio-pilula);
+  background: var(--vidro-08);
+  border: 1px solid var(--vidro-14);
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 14px;
+}
+.painel-abas a[aria-current="page"] {
+  background: var(--cor-destaque);
+  color: var(--cor-sobre-destaque);
+  border-color: transparent;
+}
+.painel-topo form {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+.painel-login {
+  max-width: 380px;
+  margin: 8vh auto 0;
+}
+.painel-filtro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+.painel-filtro .botao {
+  min-height: 48px;
+}
+.painel-lista {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.painel-linha {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.painel-linha > div {
+  flex: 1;
+  min-width: 0;
+}
+.painel-linha small {
+  display: block;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+  margin-top: 2px;
+}
+.painel-hora {
+  font-family: var(--fonte-titulo), sans-serif;
+  font-weight: 600;
+  font-size: 24px;
+  font-variant-numeric: tabular-nums;
+}
+.painel-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.painel-acoes .botao,
+.painel-linha .botao,
+.painel-em-linha .botao,
+.painel-excluir .botao {
+  min-height: 44px;
+  font-size: 14px;
+}
+.painel-em-linha {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.painel select {
+  border-radius: var(--raio-campo);
+  border: 1px solid var(--vidro-28);
+  background: var(--vidro-08);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  padding: 10px 12px;
+  min-height: 44px;
+}
+.painel select option {
+  color: #111;
+}
+.painel-texto {
+  font-size: 14.5px;
+  line-height: 1.5;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.painel-historico {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+  padding-top: 8px;
+}
+.painel details summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--cor-texto-suave);
+}
+.painel-excluir,
+.painel-sugestao {
+  display: grid;
+  gap: 10px;
+  padding-top: 10px;
+}
+.painel-bloqueio {
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  align-items: end;
+}
+.painel input[type="date"],
+.painel input[type="time"] {
+  color-scheme: dark;
+}
+
+/* edição de conteúdo */
+.painel-secao > summary {
+  font-family: var(--fonte-titulo), sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  color: #fff;
+}
+.painel-secao[open] > summary {
+  margin-bottom: 4px;
+}
+.painel-form {
+  display: grid;
+  gap: 12px;
+}
+.painel-form h2 {
+  margin-top: 18px;
+}
+.painel-item {
+  border: 1px solid var(--vidro-14);
+  border-radius: var(--raio-acao);
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  min-width: 0;
+}
+.painel-item legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+.painel-item .marcar {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.painel-item .campo:has(textarea) {
+  grid-column: 1 / -1;
+}
+.painel-horarios,
+.painel-mesas {
+  display: grid;
+  gap: 10px;
+}
+.painel-grade,
+.painel-cores {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.painel input[type="color"] {
+  height: 48px;
+  padding: 4px;
+}
+.painel-erros {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-campo);
+}
+.painel-ok {
+  padding: 10px 12px;
+  border-radius: var(--raio-campo);
+  background: rgba(46, 204, 113, 0.16);
+  border: 1px solid var(--cor-aberto);
+  font-weight: 700;
+  font-size: 14px;
+}
+.painel-midia {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.painel-midia li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.painel-midia img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--vidro-08);
+}
+.painel-midia code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  user-select: all;
+}
+.painel-form.painel-em-linha,
+form.painel-em-linha {
+  display: flex;
+}
+
+/* rascunho e prévia */
+.painel-rascunho {
+  gap: 10px;
+}
+.painel-mudancas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  list-style: none;
+}
+.painel-mudancas li {
+  font-size: 12.5px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: var(--raio-pilula);
+  background: var(--vidro-08);
+  border: 1px solid var(--vidro-14);
+}
+
+/* avisos por WhatsApp */
+.painel-avisos {
+  list-style: none;
+  display: grid;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--cor-texto-suave);
+}
+.painel-avisos li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.painel-avisos b {
+  color: #fff;
+}
+.painel-avisos li[data-resultado="nao-chegou"] b,
+.painel-avisos li[data-resultado="incerto"] b {
+  color: var(--cor-erro-texto);
+}
+.painel-avisos .botao {
+  min-height: 36px;
+  font-size: 13px;
+  padding: 0 14px;
+}

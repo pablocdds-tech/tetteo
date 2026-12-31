@@ -1,0 +1,11 @@
+docs/discovery/raw/
+node_modules/
+.next/
+.env
+.env.local
+test-results/
+playwright-report/
+.dados/
+tests/.saida/
+next-env.d.ts
+tsconfig.tsbuildinfo

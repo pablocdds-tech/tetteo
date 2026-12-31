@@ -1,0 +1,845 @@
+{
+  "demonstracao": false,
+  "marca": {
+    "nome": "PIZZARIA EXEMPLO",
+    "slogan": "Marca fictícia para os testes"
+  },
+  "tema": {
+    "fundo": "#4a2185",
+    "fundoEscuro": "#2a1250",
+    "destaque": "#f0902f"
+  },
+  "heroi": {
+    "foto": "/demo/foto.svg"
+  },
+  "textos": {
+    "chamada": "Pedir agora",
+    "tituloLojas": "Escolha a loja para pedir",
+    "tituloAvaliacoes": "O que estão falando da gente",
+    "subAvaliacoes": "Avaliações de clientes.",
+    "tituloInstagram": "Direto do nosso Instagram"
+  },
+  "redes": {
+    "instagram": "https://instagram.com/exemplo"
+  },
+  "apoio": {
+    "trabalhe": {
+      "titulo": "Trabalhe com a gente",
+      "sub": "Vagas abertas",
+      "link": "/trabalhe"
+    },
+    "reserva": {
+      "titulo": "Reserve sua mesa",
+      "sub": "Escolha a loja, o dia e o horário",
+      "link": "/reservas"
+    },
+    "sugestoes": {
+      "mostrar": true,
+      "titulo": "Mande sua sugestão",
+      "sub": "Conte o que você gostaria de ver"
+    },
+    "sac": {
+      "titulo": "Fale com o SAC",
+      "sub": "Reclamações, sugestões e elogios",
+      "link": "https://wa.me/5584900000999"
+    }
+  },
+  "barraFixa": true,
+  "diasFechados": ["2026-12-31", "2027-01-01"],
+  "lojas": [
+    {
+      "id": "centro",
+      "nome": "Centro",
+      "regiao": "Zona Norte",
+      "inauguracao": 2019,
+      "nota": 4.9,
+      "avaliacoes": 1657,
+      "servicos": ["Hambúrguer", "Pizza", "Sobremesas"],
+      "horarios": [
+        {
+          "dia": 0,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 1,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 2,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 3,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 4,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 5,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 6,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        }
+      ],
+      "foto": "/demo/foto.svg",
+      "fusoHorario": "America/Fortaleza",
+      "chaveMetricas": "centro",
+      "canais": {
+        "pedido": {
+          "tipo": "outro",
+          "url": "https://pedido.example.com/centro"
+        },
+        "mapa": "https://mapa.example.com/centro",
+        "whatsapp": {
+          "numero": "84900000001",
+          "mensagem": "Olá! Vim pela página de links."
+        }
+      },
+      "reservas": {
+        "ativa": true,
+        "duracaoMin": 90,
+        "intervaloMin": 15,
+        "passoMin": 30,
+        "antecedenciaMinMin": 60,
+        "antecedenciaMaxDias": 10,
+        "grupoMaximo": 8,
+        "toleranciaMin": 15,
+        "mesas": [
+          {
+            "id": "S1",
+            "lugares": 2,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "S2",
+            "lugares": 4,
+            "ambiente": "Salão",
+            "juntaCom": ["S3"]
+          },
+          {
+            "id": "S3",
+            "lugares": 4,
+            "ambiente": "Salão"
+          },
+          {
+            "id": "V1",
+            "lugares": 4,
+            "ambiente": "Varanda"
+          }
+        ]
+      }
+    },
+    {
+      "id": "jardim",
+      "nome": "Jardim das Flores",
+      "regiao": "Zona Leste",
+      "inauguracao": 2021,
+      "nota": 4.9,
+      "avaliacoes": 3341,
+      "servicos": ["Hambúrguer", "Pizza", "Sobremesas"],
+      "horarios": [
+        {
+          "dia": 0,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 1,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 2,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 3,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 4,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 5,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 6,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        }
+      ],
+      "foto": "/demo/foto.svg",
+      "fusoHorario": "America/Fortaleza",
+      "chaveMetricas": "jardim",
+      "canais": {
+        "pedido": {
+          "tipo": "outro",
+          "url": "https://pedido.example.com/jardim"
+        },
+        "mapa": "https://mapa.example.com/jardim",
+        "whatsapp": {
+          "numero": "84900000002",
+          "mensagem": "Olá! Vim pela página de links."
+        }
+      }
+    },
+    {
+      "id": "vila",
+      "nome": "Vila Nova",
+      "regiao": "Zona Sudeste",
+      "inauguracao": 2024,
+      "nota": 4.8,
+      "avaliacoes": 606,
+      "servicos": ["Hambúrguer", "Pizza", "Sobremesas"],
+      "horarios": [
+        {
+          "dia": 0,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "00:00"
+            }
+          ]
+        },
+        {
+          "dia": 1,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "00:00"
+            }
+          ]
+        },
+        {
+          "dia": 2,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "00:00"
+            }
+          ]
+        },
+        {
+          "dia": 3,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "00:00"
+            }
+          ]
+        },
+        {
+          "dia": 4,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "00:00"
+            }
+          ]
+        },
+        {
+          "dia": 5,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "00:00"
+            }
+          ]
+        },
+        {
+          "dia": 6,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "00:00"
+            }
+          ]
+        }
+      ],
+      "foto": "/demo/foto.svg",
+      "fusoHorario": "America/Fortaleza",
+      "chaveMetricas": "vila",
+      "canais": {
+        "pedido": {
+          "tipo": "outro",
+          "url": "https://pedido.example.com/vila"
+        },
+        "mapa": "https://mapa.example.com/vila",
+        "whatsapp": {
+          "numero": "84900000003",
+          "mensagem": "Olá! Vim pela página de links."
+        }
+      }
+    },
+    {
+      "id": "casa",
+      "nome": "Casa Grande",
+      "regiao": "Zona Leste",
+      "inauguracao": 2026,
+      "selo": "Flagship",
+      "nota": 4.9,
+      "avaliacoes": 1157,
+      "servicos": [
+        "Espaço kids",
+        "Hambúrguer",
+        "Pizza",
+        "Massas",
+        "Chopp",
+        "Sobremesas"
+      ],
+      "horarios": [
+        {
+          "dia": 0,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 1,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 2,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 3,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 4,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 5,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        },
+        {
+          "dia": 6,
+          "salao": [
+            {
+              "abre": "17:00",
+              "fecha": "00:00"
+            }
+          ],
+          "delivery": [
+            {
+              "abre": "16:45",
+              "fecha": "01:00"
+            }
+          ]
+        }
+      ],
+      "foto": "/demo/foto.svg",
+      "fusoHorario": "America/Fortaleza",
+      "chaveMetricas": "casa",
+      "canais": {
+        "pedido": {
+          "tipo": "outro",
+          "url": "https://pedido.example.com/casa"
+        },
+        "mapa": "https://mapa.example.com/casa",
+        "whatsapp": {
+          "numero": "84900000004",
+          "mensagem": "Olá! Vim pela página de links."
+        }
+      },
+      "reservas": {
+        "ativa": true,
+        "duracaoMin": 90,
+        "intervaloMin": 15,
+        "passoMin": 30,
+        "antecedenciaMinMin": 60,
+        "antecedenciaMaxDias": 10,
+        "grupoMaximo": 8,
+        "toleranciaMin": 15,
+        "mesas": [
+          {
+            "id": "C1",
+            "lugares": 6
+          },
+          {
+            "id": "C2",
+            "lugares": 6
+          }
+        ],
+        "bloqueios": [
+          {
+            "data": "2026-12-30"
+          }
+        ]
+      }
+    }
+  ],
+  "avaliacoes": [
+    {
+      "id": "a0",
+      "lojaId": "centro",
+      "autor": "Cliente A",
+      "nota": 5,
+      "texto": "Comentário fictício número 1, usado só nos testes.",
+      "data": "2026-12-28T12:00:00Z",
+      "atualizadoEm": "99"
+    },
+    {
+      "id": "a1",
+      "lojaId": "jardim",
+      "autor": "Cliente B",
+      "nota": 5,
+      "texto": "Sou cliente há anos e sempre peço. Chega rápido, quentinho e bem embalado. O atendimento é atencioso do começo ao fim, os entregadores são educados e a equipe resolve qualquer coisa na hora. Já levei a família inteira para o salão e todo mundo saiu elogiando. Recomendo de olhos fechados para quem quer comer bem sem dor de cabeça.",
+      "data": "2026-12-27T12:00:00Z",
+      "atualizadoEm": "98"
+    },
+    {
+      "id": "a2",
+      "lojaId": "vila",
+      "autor": "Cliente C",
+      "nota": 5,
+      "texto": "Comentário fictício número 3, usado só nos testes.",
+      "data": "2026-12-26T12:00:00Z",
+      "atualizadoEm": "97"
+    },
+    {
+      "id": "a3",
+      "lojaId": "casa",
+      "autor": "Cliente D",
+      "nota": 5,
+      "texto": "Comentário fictício número 4, usado só nos testes.",
+      "data": "2026-12-25T12:00:00Z",
+      "atualizadoEm": "96"
+    },
+    {
+      "id": "a4",
+      "lojaId": "centro",
+      "autor": "Cliente E",
+      "nota": 5,
+      "texto": "Comentário fictício número 5, usado só nos testes.",
+      "data": "2026-12-24T12:00:00Z",
+      "atualizadoEm": "95"
+    },
+    {
+      "id": "a5",
+      "lojaId": "jardim",
+      "autor": "Cliente F",
+      "nota": 5,
+      "texto": "Comentário fictício número 6, usado só nos testes.",
+      "data": "2026-12-23T12:00:00Z",
+      "atualizadoEm": "94"
+    },
+    {
+      "id": "a6",
+      "lojaId": "vila",
+      "autor": "Cliente G",
+      "nota": 5,
+      "texto": "Comentário fictício número 7, usado só nos testes.",
+      "data": "2026-12-22T12:00:00Z",
+      "atualizadoEm": "93"
+    },
+    {
+      "id": "a7",
+      "lojaId": "casa",
+      "autor": "Cliente H",
+      "nota": 5,
+      "texto": "Comentário fictício número 8, usado só nos testes.",
+      "data": "2026-12-21T12:00:00Z",
+      "atualizadoEm": "92"
+    },
+    {
+      "id": "neg",
+      "lojaId": "centro",
+      "autor": "Cliente Z",
+      "nota": 2,
+      "texto": "Negativa: não deve aparecer.",
+      "atualizadoEm": "999"
+    }
+  ],
+  "instagram": [
+    {
+      "imagem": "/demo/foto.svg?1",
+      "link": "https://www.instagram.com/p/exemplo1/",
+      "legenda": "Post fictício 1"
+    },
+    {
+      "imagem": "/demo/foto.svg?2",
+      "link": "https://www.instagram.com/p/exemplo2/",
+      "legenda": "Post fictício 2"
+    },
+    {
+      "imagem": "/demo/foto.svg?3",
+      "link": "https://www.instagram.com/p/exemplo3/",
+      "legenda": "Post fictício 3"
+    },
+    {
+      "imagem": "/demo/foto.svg?4",
+      "link": "https://www.instagram.com/p/exemplo4/",
+      "legenda": "Post fictício 4"
+    },
+    {
+      "imagem": "/demo/foto.svg?5",
+      "link": "https://www.instagram.com/p/exemplo5/",
+      "legenda": "Post fictício 5"
+    }
+  ],
+  "mascote": {
+    "nome": "Mascote",
+    "mensagens": [
+      {
+        "id": "inicio",
+        "gatilho": "inicio",
+        "texto": "Oi! Precisa de ajuda? Toque em mim que eu chamo a loja."
+      },
+      {
+        "id": "lojas-historia",
+        "gatilho": "secao",
+        "secao": "lojas",
+        "prioridade": 2,
+        "texto": "Tudo começou na {primeira_loja}, em {primeiro_ano}. Hoje são {qtd_lojas} casas!"
+      },
+      {
+        "id": "lojas",
+        "gatilho": "secao",
+        "secao": "lojas",
+        "texto": "Toque em uma loja para ver os horários e pedir."
+      },
+      {
+        "id": "avaliacoes-nota",
+        "gatilho": "secao",
+        "secao": "avaliacoes",
+        "prioridade": 2,
+        "texto": "Nota {nota} em mais de {total_mil} mil avaliações. Que orgulho!"
+      },
+      {
+        "id": "avaliacoes",
+        "gatilho": "secao",
+        "secao": "avaliacoes",
+        "texto": "Veja o que os clientes contam sobre a casa."
+      },
+      {
+        "id": "instagram",
+        "gatilho": "secao",
+        "secao": "instagram",
+        "texto": "Tudo feito na hora. Deu até fome."
+      },
+      {
+        "id": "loja-selo",
+        "gatilho": "loja_aberta",
+        "prioridade": 3,
+        "texto": "{loja}: nossa {selo}, aberta em {ano}, com {exclusivos}!"
+      },
+      {
+        "id": "loja-ano",
+        "gatilho": "loja_aberta",
+        "prioridade": 2,
+        "texto": "{loja}: desde {ano} servindo {regiao}!"
+      },
+      {
+        "id": "loja",
+        "gatilho": "loja_aberta",
+        "texto": "{loja}: os horários de hoje estão logo abaixo."
+      }
+    ]
+  },
+  "metricas": {
+    "fonte": "demonstracao",
+    "intervaloMs": 20000,
+    "valores": {
+      "centro": {
+        "cozinhaMin": 8,
+        "entregaMin": 10,
+        "casaMin": 21,
+        "ultimoMin": 1
+      },
+      "casa": {
+        "cozinhaMin": 8,
+        "entregaMin": 9,
+        "casaMin": 20,
+        "ultimoMin": 7
+      }
+    }
+  },
+  "reservas": {
+    "titulo": "Reserve sua mesa",
+    "sub": "Escolha o dia e o horário",
+    "motivos": [
+      "Aniversário",
+      "Confraternização",
+      "Reunião",
+      "Encontro",
+      "Outro"
+    ],
+    "combinados": [
+      "Se o grupo mudar de tamanho, avise a loja com antecedência."
+    ]
+  },
+  "vagas": {
+    "ativa": true,
+    "titulo": "Trabalhe com a gente",
+    "texto": "Formulário de teste.",
+    "cargos": ["Pizzaiolo", "Atendente", "Entregador"],
+    "turnos": ["Tarde", "Noite"],
+    "consentimento": "Autorizo o uso dos meus dados somente para esta seleção. Posso pedir a exclusão a qualquer momento."
+  }
+}

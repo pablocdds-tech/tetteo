@@ -1,0 +1,67 @@
+/*
+ * Tokens de design. Os valores de geometria vêm das medições da referência
+ * (docs/design-system). As cores de marca são sobrescritas pelo tema da
+ * configuração, no <html style>.
+ */
+:root {
+  /* marca (tema) */
+  --cor-fundo-cartao-base: #4a2185;
+  --cor-fundo: #2a1250;
+  --cor-destaque: #f0902f;
+  --cor-destaque-escuro: #d4761a;
+
+  /* derivadas */
+  --cor-cartao: color-mix(
+    in srgb,
+    var(--cor-fundo-cartao-base) 60%,
+    var(--cor-fundo)
+  );
+  --cor-cartao-borda: color-mix(
+    in srgb,
+    var(--cor-fundo-cartao-base) 80%,
+    #fff 8%
+  );
+  --cor-apoio: color-mix(in srgb, var(--cor-fundo) 82%, #000);
+  --cor-barra: rgba(42, 18, 80, 0.94);
+  --cor-sobre-destaque: #2b1500;
+  --cor-texto: #fff;
+  --cor-texto-suave: rgba(255, 255, 255, 0.72);
+  --cor-estrela: #ffd166;
+  --cor-estrela-icone: #ffc93c;
+  --cor-aberto: #2ecc71;
+  --cor-sobre-aberto: #0a3d22;
+  --cor-erro: #ff9aa8;
+  --cor-erro-texto: #ffb3be;
+  --cor-ouro: #e8b44a;
+  --cor-mascote-texto: #2a1250;
+  --cor-mascote-suave: #6b5a85;
+  --cor-whatsapp: #1fa855;
+
+  /* superfícies translúcidas */
+  --vidro-08: rgba(255, 255, 255, 0.08);
+  --vidro-10: rgba(255, 255, 255, 0.1);
+  --vidro-12: rgba(255, 255, 255, 0.12);
+  --vidro-14: rgba(255, 255, 255, 0.14);
+  --vidro-25: rgba(255, 255, 255, 0.25);
+  --vidro-28: rgba(255, 255, 255, 0.28);
+  --sombra-22: rgba(0, 0, 0, 0.22);
+
+  /* geometria */
+  --largura-tela: 430px;
+  --margem-lateral: 18px;
+  --raio-cartao: 22px;
+  --raio-apoio: 18px;
+  --raio-acao: 16px;
+  --raio-campo: 12px;
+  --raio-pilula: 999px;
+  --altura-heroi: 300px;
+  --altura-barra: 96px;
+
+  /* movimento */
+  --curva-cartao: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --tempo-abrir: 280ms;
+  --tempo-fechar: 220ms;
+  --tempo-seta: 250ms;
+  --tempo-balao: 250ms;
+  --tempo-menu: 200ms;
+}

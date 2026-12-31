@@ -1,0 +1,488 @@
+[
+  {
+    "cenario": "aberto",
+    "viewport": "320x568",
+    "referencia": "320x2771",
+    "implementacao": "320x2771",
+    "pixelsDiferentes": 433,
+    "divergenciaPct": 0.049,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 1600,
+        "pct": 0.6
+      },
+      {
+        "y": 750,
+        "pct": 0.4
+      },
+      {
+        "y": 800,
+        "pct": 0.4
+      },
+      {
+        "y": 50,
+        "pct": 0.3
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "360x800",
+    "referencia": "360x2760",
+    "implementacao": "360x2760",
+    "pixelsDiferentes": 301,
+    "divergenciaPct": 0.03,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 1550,
+        "pct": 0.5
+      },
+      {
+        "y": 350,
+        "pct": 0.3
+      },
+      {
+        "y": 750,
+        "pct": 0.3
+      },
+      {
+        "y": 1500,
+        "pct": 0.3
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "375x812",
+    "referencia": "375x2767",
+    "implementacao": "375x2767",
+    "pixelsDiferentes": 299,
+    "divergenciaPct": 0.029,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 1550,
+        "pct": 0.5
+      },
+      {
+        "y": 750,
+        "pct": 0.3
+      },
+      {
+        "y": 50,
+        "pct": 0.2
+      },
+      {
+        "y": 350,
+        "pct": 0.2
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "390x844",
+    "referencia": "390x2766",
+    "implementacao": "390x2766",
+    "pixelsDiferentes": 493,
+    "divergenciaPct": 0.046,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 750,
+        "pct": 0.9
+      },
+      {
+        "y": 1550,
+        "pct": 0.5
+      },
+      {
+        "y": 50,
+        "pct": 0.3
+      },
+      {
+        "y": 350,
+        "pct": 0.2
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "393x852",
+    "referencia": "393x2771",
+    "implementacao": "393x2771",
+    "pixelsDiferentes": 727,
+    "divergenciaPct": 0.067,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {
+      "chamada": {
+        "dx": 0,
+        "dy": 0,
+        "dw": -0.1,
+        "dh": 0
+      }
+    },
+    "pioresFaixas": [
+      {
+        "y": 750,
+        "pct": 1.1
+      },
+      {
+        "y": 1550,
+        "pct": 0.5
+      },
+      {
+        "y": 800,
+        "pct": 0.4
+      },
+      {
+        "y": 50,
+        "pct": 0.3
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "412x915",
+    "referencia": "412x2788",
+    "implementacao": "412x2788",
+    "pixelsDiferentes": 460,
+    "divergenciaPct": 0.04,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 750,
+        "pct": 0.4
+      },
+      {
+        "y": 700,
+        "pct": 0.3
+      },
+      {
+        "y": 1550,
+        "pct": 0.3
+      },
+      {
+        "y": 50,
+        "pct": 0.2
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "430x932",
+    "referencia": "430x2777",
+    "implementacao": "430x2777",
+    "pixelsDiferentes": 460,
+    "divergenciaPct": 0.039,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 750,
+        "pct": 0.4
+      },
+      {
+        "y": 1500,
+        "pct": 0.4
+      },
+      {
+        "y": 700,
+        "pct": 0.3
+      },
+      {
+        "y": 50,
+        "pct": 0.2
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "768x1024",
+    "referencia": "768x2777",
+    "implementacao": "768x2777",
+    "pixelsDiferentes": 457,
+    "divergenciaPct": 0.021,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 700,
+        "pct": 0.2
+      },
+      {
+        "y": 750,
+        "pct": 0.2
+      },
+      {
+        "y": 1500,
+        "pct": 0.2
+      },
+      {
+        "y": 50,
+        "pct": 0.1
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "1024x768",
+    "referencia": "1024x2777",
+    "implementacao": "1024x2777",
+    "pixelsDiferentes": 313,
+    "divergenciaPct": 0.011,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 1500,
+        "pct": 0.2
+      },
+      {
+        "y": 50,
+        "pct": 0.1
+      },
+      {
+        "y": 350,
+        "pct": 0.1
+      },
+      {
+        "y": 700,
+        "pct": 0.1
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "1280x720",
+    "referencia": "1280x2777",
+    "implementacao": "1280x2777",
+    "pixelsDiferentes": 460,
+    "divergenciaPct": 0.013,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 50,
+        "pct": 0.1
+      },
+      {
+        "y": 350,
+        "pct": 0.1
+      },
+      {
+        "y": 650,
+        "pct": 0.1
+      },
+      {
+        "y": 700,
+        "pct": 0.1
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "1366x768",
+    "referencia": "1366x2777",
+    "implementacao": "1366x2777",
+    "pixelsDiferentes": 311,
+    "divergenciaPct": 0.008,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 50,
+        "pct": 0.1
+      },
+      {
+        "y": 350,
+        "pct": 0.1
+      },
+      {
+        "y": 700,
+        "pct": 0.1
+      },
+      {
+        "y": 1400,
+        "pct": 0.1
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "1440x900",
+    "referencia": "1440x2777",
+    "implementacao": "1440x2777",
+    "pixelsDiferentes": 466,
+    "divergenciaPct": 0.012,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 50,
+        "pct": 0.1
+      },
+      {
+        "y": 350,
+        "pct": 0.1
+      },
+      {
+        "y": 700,
+        "pct": 0.1
+      },
+      {
+        "y": 750,
+        "pct": 0.1
+      }
+    ]
+  },
+  {
+    "cenario": "aberto",
+    "viewport": "1920x1080",
+    "referencia": "1920x2777",
+    "implementacao": "1920x2777",
+    "pixelsDiferentes": 460,
+    "divergenciaPct": 0.009,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {},
+    "pioresFaixas": [
+      {
+        "y": 700,
+        "pct": 0.1
+      },
+      {
+        "y": 750,
+        "pct": 0.1
+      },
+      {
+        "y": 1500,
+        "pct": 0.1
+      },
+      {
+        "y": 0,
+        "pct": 0
+      }
+    ]
+  },
+  {
+    "cenario": "antes-de-abrir",
+    "viewport": "430x932",
+    "referencia": "430x2354",
+    "implementacao": "430x2354",
+    "pixelsDiferentes": 303,
+    "divergenciaPct": 0.03,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {
+      "acoes": {
+        "dx": -19,
+        "dy": -575.4,
+        "dw": -392,
+        "dh": -93
+      }
+    },
+    "pioresFaixas": [
+      {
+        "y": 1050,
+        "pct": 0.4
+      },
+      {
+        "y": 50,
+        "pct": 0.2
+      },
+      {
+        "y": 350,
+        "pct": 0.2
+      },
+      {
+        "y": 850,
+        "pct": 0.2
+      }
+    ]
+  },
+  {
+    "cenario": "fechado-hoje",
+    "viewport": "430x932",
+    "referencia": "430x2354",
+    "implementacao": "430x2354",
+    "pixelsDiferentes": 303,
+    "divergenciaPct": 0.03,
+    "overflowX": {
+      "ref": false,
+      "impl": false
+    },
+    "geometria": {
+      "acoes": {
+        "dx": -19,
+        "dy": -575.4,
+        "dw": -392,
+        "dh": -93
+      }
+    },
+    "pioresFaixas": [
+      {
+        "y": 1050,
+        "pct": 0.4
+      },
+      {
+        "y": 50,
+        "pct": 0.2
+      },
+      {
+        "y": 350,
+        "pct": 0.2
+      },
+      {
+        "y": 850,
+        "pct": 0.2
+      }
+    ]
+  }
+]
