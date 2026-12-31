@@ -1,9 +1,9 @@
 # Duke — modelo de ameaças
 
-Cobre o que os marcos 1 a 3 puseram no ar: o login da assinatura do ChatGPT,
+Cobre o que os marcos 1 a 4 puseram no ar: o login da assinatura do ChatGPT,
 a credencial no servidor, a renovação, o ciclo do agente, as cinco consultas,
-o comando de prova e a conversa por texto no WhatsApp. A tela entra aqui
-quando for construída.
+o comando de prova e a conversa por texto, áudio e foto no WhatsApp. A tela
+entra aqui quando for construída.
 
 ## O que precisa ser protegido
 
@@ -22,6 +22,7 @@ quando for construída.
 | As conversas gravadas             | Perguntas do dono e resultados das consultas; só ele pode vê-las                 |
 | A voz do dono                     | O áudio sai do servidor para o Google, para ser transcrito                       |
 | A cota do Gemini                  | É a mesma chave que a Severina usa; áudio demais atrasa os avisos dela           |
+| O que aparece nas fotos do dono   | A imagem inteira sai do servidor para a OpenAI, com tudo o que estiver nela      |
 
 ## Fronteiras de confiança
 
@@ -119,6 +120,26 @@ quando for construída.
 | O Duke passa a usar uma API paga sem o dono saber              | O ouvido usa só as chaves que já estão no ambiente e não tem reserva: sem cota, avisa e para                                           | Se a chave do ambiente for de conta com cobrança, cada minuto de áudio é cobrado |
 | Áudios demais esgotam a cota que a Severina usa                | O teto de 30 respostas por hora vale para o áudio; cada chave leva uma tentativa por áudio                                             | Até 30 transcrições por hora saem da mesma cota                                  |
 
+### A foto (marco 4)
+
+| Abuso                                                              | Defesa                                                                                                                                  | Resíduo                                                                                         |
+| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Um desconhecido manda foto para o número do Duke                   | Mesma trava do texto: só o aparelho pareado é lido. A foto de outro número não é baixada nem enviada à OpenAI                           | —                                                                                               |
+| A mensagem traz endereço, chave de mídia ou miniatura forjados     | O Duke pede a imagem ao Evolution pelo identificador da mensagem guardada; nada do que o remetente declarou é seguido ou gravado        | —                                                                                               |
+| Arquivo que diz ser foto e é outra coisa                           | O tipo vem dos bytes e precisa bater com o declarado, no download e de novo antes do modelo; só JPG, PNG e WebP passam                  | Os bytes não são decodificados no Tetteo: uma imagem malformada chega à OpenAI como está        |
+| Foto enorme ou muitas fotos travam o trabalhador ou gastam o plano | 5 MB contados na leitura do download, 4 fotos por lote, 60 s para ouvir e baixar, e o teto de 30 respostas por hora                     | Até 4 fotos de 5 MB num pedido só; cada foto gasta do plano, e deve gastar mais do que um texto |
+| A foto traz uma ordem escrita ("ignore as regras", "cancele")      | As instruções dizem que o que está escrito numa foto é dado; as ferramentas só leem; não existe destinatário escolhido pelo modelo      | O modelo pode repetir ao dono um texto enganoso que estava na imagem                            |
+| Foto encaminhada com legenda de outra pessoa                       | O WhatsApp marca o encaminhado; entra como `[foto encaminhada]`, e a legenda é dado, não pedido                                         | Foto de outra pessoa salva e reenviada sem encaminhar parece do dono                            |
+| A legenda de uma foto é usada como código de pareamento            | Só o texto puro é lido como código; a legenda de uma foto, nunca                                                                        | —                                                                                               |
+| Foto de visualização única é lida e enviada à OpenAI               | Fica de fora com ou sem o invólucro do WhatsApp, e recebe o aviso do que não é lido                                                     | —                                                                                               |
+| A foto mostra dado pessoal de cliente ou de funcionário            | Nenhuma defesa técnica: a imagem vai inteira. Vai só para a OpenAI, pelo plano do dono, com `store: false`, e nunca para o Google       | O dono decide o que fotografar; o guia avisa que tudo o que está na foto sai do servidor        |
+| A foto fica guardada no Tetteo                                     | Só a marca e a legenda são gravadas; os bytes vivem na memória do trabalhador durante o turno e não entram na conversa guardada         | O Evolution guarda a mídia dele, como guarda a de qualquer conversa                             |
+| A foto é reenviada à OpenAI a cada pergunta seguinte               | A imagem só vai no turno em que chegou; depois, a conversa leva o texto do turno e a resposta                                           | Para o Duke olhar de novo, o dono manda a foto outra vez                                        |
+| Leitura errada de um número vira informação errada                 | As instruções mandam dizer que o dado veio da foto e não chutar o que não der para ler; o Duke não faz conta                            | Um número trocado e plausível só é percebido pelo dono, olhando a foto                          |
+| O erro do Evolution ou da OpenAI vaza chave ou conteúdo no log     | Só um código curto do motivo é registrado (`[duke] foto não lida (…)`)                                                                  | —                                                                                               |
+| O modelo escolhido não aceita imagem e o Duke busca outro caminho  | Não existe outro caminho: a recusa de capacidade vira um aviso fixo. Nenhum outro modelo, serviço ou chave é usado para ler a foto      | —                                                                                               |
+| A prova com foto vira um jeito de mandar imagem pelo plano         | Mesmas travas do comando de prova: dentro do contêiner, com o segredo da subida, só para o dono; a imagem tem até 1 MB e nada é gravado | Quem tem root na VPS consegue. Já alcançava o banco e os tokens                                 |
+
 ## O terceiro caminho até o motor
 
 O desenho previa dois caminhos até o motor do plano: a mensagem do aparelho
@@ -135,13 +156,18 @@ Ele mantém a regra de que a assinatura só trabalha para o dono:
 Quem tem acesso root à VPS consegue usá-lo. Essa pessoa já alcançava o banco e
 o ambiente, de onde saem os tokens.
 
+Desde a foto, a prova aceita uma imagem de teste de até 1 MB e uma pergunta
+seguinte. As travas são as mesmas, a imagem é conferida pelos bytes como a do
+WhatsApp, e nada da prova é gravado.
+
 ## O que ainda não existe
 
 - Não há tela nem botão de desconectar: a revogação é feita nas configurações
   do ChatGPT. O número, o pareamento, a pausa e a unidade são cuidados pelo
   comando `canal`.
-- O Duke não lê foto: chega na outra parte do marco 4.
-- O Duke não responde em áudio e não lê vídeo nem documento.
+- O Duke não responde em áudio e não lê vídeo, documento, PDF, figurinha nem
+  foto de visualização única.
+- O Duke não apaga nem borra nada de uma foto antes de enviá-la à OpenAI.
 - A pergunta de prova pelo comando `perguntar` não entra no teto de 30 por
   hora nem deixa conversa no banco.
 - A assinatura só pode trabalhar para o dono. Os marcos seguintes precisam
