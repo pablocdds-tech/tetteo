@@ -2,11 +2,11 @@
 // Gera a entrada de um usuário do painel para a variável PAINEL_USUARIOS.
 // Uso: node tools/gerar-usuario-do-painel.mjs <usuario> <papeis separados por vírgula>
 //      A senha é pedida no terminal (ou lida da variável SENHA) e nunca é gravada.
-// Papéis: reservas, candidaturas, sugestoes
+// Papéis: reservas, candidaturas, sugestoes, conteudo
 import { randomBytes, scryptSync } from "node:crypto";
 import readline from "node:readline";
 
-const PAPEIS = ["reservas", "candidaturas", "sugestoes"];
+const PAPEIS = ["reservas", "candidaturas", "sugestoes", "conteudo"];
 const [usuario, papeisTxt = PAPEIS.join(",")] = process.argv.slice(2);
 if (!usuario || !/^[a-z0-9._-]{3,40}$/.test(usuario)) {
   console.error(

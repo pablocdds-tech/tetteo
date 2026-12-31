@@ -12,7 +12,9 @@
 - **Aviso automático por WhatsApp** (Evolution API) na reserva: hoje é um link que o cliente toca.
 - **Fonte medida de indicadores** (Saipos/Tetteo).
 - **Banco de dados**: hoje é arquivo local.
-- **Edição de conteúdo pelo painel**: lojas, horários, pausa manual, mesas, textos e tema ainda são mudados no arquivo de configuração. O painel cuida de reservas, candidaturas e sugestões.
+- **Prévia antes de publicar**: no painel de conteúdo, cada botão Publicar vale na hora. Há histórico das 20 últimas versões para voltar atrás, mas não há rascunho nem prévia.
+- **Imagens**: o painel aceita JPG, PNG e WebP até 2 MB e guarda como vieram; não redimensiona nem converte.
+- **Fonte dos indicadores** e janelas próprias de horário de reserva: ainda só no arquivo de partida.
 - **Usuários do painel** ficam em variável de ambiente; trocar senha exige gerar o hash de novo e reiniciar. Não há segundo fator.
 - **Prazo de guarda** de candidaturas: a exclusão é manual, uma a uma.
 - **Avaliações e Instagram automáticos**: hoje vêm do arquivo de configuração.

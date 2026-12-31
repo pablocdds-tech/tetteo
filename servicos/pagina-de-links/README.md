@@ -52,12 +52,12 @@ Documentos: `PROJECT_CONTEXT.md`, `PROGRESS.md`, `PENDING.md`, `DECISIONS.md`, `
 
 ## Painel da loja
 
-`/painel` tem três áreas, cada uma liberada por papel: **reservas** (confirmar, marcar presença ou falta, cancelar, bloquear horário), **candidaturas** (ler, mudar a situação, baixar o currículo, excluir de vez) e **sugestões** (ler e anotar).
+`/painel` tem quatro áreas, cada uma liberada por papel: **conteúdo** (marca, cores, lojas, horários, pausa, mesas, avaliações, mascote, imagens e versões), **reservas** (confirmar, marcar presença ou falta, cancelar, bloquear horário), **candidaturas** (ler, mudar a situação, baixar o currículo, excluir de vez) e **sugestões** (ler e anotar).
 
 Para ligar o painel, defina duas variáveis no servidor:
 
 ```bash
-node tools/gerar-usuario-do-painel.mjs gerente reservas,candidaturas,sugestoes
+node tools/gerar-usuario-do-painel.mjs gerente reservas,candidaturas,sugestoes,conteudo
 # cole a linha gerada em uma lista: PAINEL_USUARIOS='[{...}]'
 # e use o segredo sugerido em PAINEL_SEGREDO (32 caracteres ou mais)
 ```
@@ -65,3 +65,5 @@ node tools/gerar-usuario-do-painel.mjs gerente reservas,candidaturas,sugestoes
 Sem as duas variáveis, o painel fica desligado. Toda mudança e todo acesso a candidaturas ficam registrados em `DATA_DIR/auditoria.jsonl`.
 
 Nomes de classe com parte variável usam `classes()` (`src/components/classes.ts`): o formatador do repositório remove espaços de classes escritas como texto com `${}`.
+
+O que o painel publica fica em `DATA_DIR/configuracao.json`; o arquivo de partida (`SITE_CONFIG` ou o de demonstração) não é alterado e continua sendo o ponto de retorno. As imagens enviadas ficam em `DATA_DIR/midia` e são servidas em `/midia/...`. Faça cópia de segurança de `DATA_DIR`.

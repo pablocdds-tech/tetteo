@@ -1,5 +1,11 @@
 # Registro de mudanças
 
+## 0.4.0 — 31/12/2026
+
+- Edição de conteúdo pelo painel (`/painel/conteudo`): marca e cores, banner e títulos, lojas (dados, canais, horários, pausa manual, datas especiais, reservas e mesas), links de apoio, dias fechados, avaliações, Instagram, mascote, vagas e textos das reservas.
+- Envio de imagens pelo painel e histórico das 20 últimas versões, com restauração.
+- Aviso quando duas pessoas editam ao mesmo tempo.
+
 ## 0.3.0 — 31/12/2026
 
 - Painel da loja em `/painel`, com login, papéis e registro de auditoria.

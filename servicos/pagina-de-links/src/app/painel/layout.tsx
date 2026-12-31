@@ -13,6 +13,7 @@ const AREAS = [
   { papel: "reservas", rotulo: "Reservas" },
   { papel: "candidaturas", rotulo: "Candidaturas" },
   { papel: "sugestoes", rotulo: "Sugestões" },
+  { papel: "conteudo", rotulo: "Conteúdo" },
 ] as const;
 
 export default async function Painel({

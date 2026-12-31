@@ -16,7 +16,7 @@ configuração próprios. Não importa nada do Tetteo e o Tetteo não importa na
 - A página de links completa (cabeçalho, herói, lojas, indicadores, apoio, sugestão,
   avaliações, Instagram, mascote, barra fixa), configurável por um arquivo JSON.
 - Regras de negócio em `src/domain`, sem dependência de tela ou rede, com testes.
-- Reservas (`/reservas`) e Trabalhe Conosco (`/trabalhe`), com regras e armazenamento próprios. O painel da loja (`/painel`) cuida das reservas, candidaturas e sugestões.
+- Reservas (`/reservas`) e Trabalhe Conosco (`/trabalhe`), com regras e armazenamento próprios. O painel da loja (`/painel`) cuida das reservas, candidaturas, sugestões e da edição de todo o conteúdo do site.
 
 ## Contexto do negócio
 

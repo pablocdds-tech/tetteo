@@ -94,3 +94,19 @@ Outras propostas:
 | PN05 | Baixar currículo exige sessão e o papel de candidaturas; cada download é registrado                                                                                            |
 | PN06 | Depois de 5 senhas erradas para um usuário, ou 10 de uma mesma origem, em 10 minutos, o login é recusado; um acerto zera a contagem do usuário                                 |
 | PN07 | Usuário removido da configuração perde o acesso no pedido seguinte, mesmo com cookie válido                                                                                    |
+
+### Edição de conteúdo (todas propostas)
+
+| #    | Regra                                                                                                                                                            |
+| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CT01 | Papel próprio (conteudo); a rota de publicação recusa quem não tem o papel e pedidos vindos de outro site                                                        |
+| CT02 | Links: só `https://`, `http://` ou caminho do próprio site; links de pedido, mapa e Instagram precisam ser endereços completos; posts só do instagram.com        |
+| CT03 | Horário pode ser escrito como 18:00-23:00, 18h às 23h ou vários turnos; o que não dá para ler é recusado com o dia e o serviço; turnos sobrepostos são recusados |
+| CT04 | Loja só aceita reservas com ao menos uma mesa; mesas com nome único, 1 a 50 lugares e união só com mesas que existem                                             |
+| CT05 | Datas especiais sem repetição; "horário diferente" exige horário                                                                                                 |
+| CT06 | Falas do mascote só com marcadores que existem; fala de seção exige a parte da página                                                                            |
+| CT07 | Vagas ativas exigem ao menos um cargo e o texto de autorização                                                                                                   |
+| CT08 | Remover loja exige confirmação e não apaga as reservas já feitas                                                                                                 |
+| CT09 | Cada publicação guarda a versão anterior (20 últimas); restaurar publica uma revisão nova, sem reescrever o histórico                                            |
+| CT10 | Imagens: JPG, PNG ou WebP até 2 MB, conferidas pelo conteúdo                                                                                                     |
+| CT11 | Toda publicação e todo envio ou remoção de imagem vão para a auditoria                                                                                           |

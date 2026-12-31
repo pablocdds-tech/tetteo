@@ -166,3 +166,72 @@ export function registrarFalha(chave: string, agora = Date.now()): void {
 export function limparFalhas(chave: string): void {
   falhas.delete(chave);
 }
+
+/** Um documento JSON inteiro (configuração publicada, versões). */
+export async function lerDocumento<T>(
+  nome: "configuracao" | "versoes",
+): Promise<T | null> {
+  try {
+    return JSON.parse(
+      await fs.readFile(path.join(pasta(), `${nome}.json`), "utf8"),
+    ) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function gravarDocumento<T>(
+  nome: "configuracao" | "versoes",
+  doc: T,
+): Promise<void> {
+  await fs.mkdir(pasta(), { recursive: true });
+  const destino = path.join(pasta(), `${nome}.json`);
+  await fs.writeFile(`${destino}.tmp`, JSON.stringify(doc, null, 1), "utf8");
+  await fs.rename(`${destino}.tmp`, destino);
+}
+
+/** Imagens enviadas pelo painel. O nome é sempre gerado aqui. */
+const MIDIA =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(jpg|png|webp)$/;
+
+export async function guardarMidia(
+  nome: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  if (!MIDIA.test(nome)) throw new Error("nome de mídia inválido");
+  const dir = path.join(pasta(), "midia");
+  await fs.mkdir(dir, { recursive: true });
+  await fs.writeFile(path.join(dir, nome), bytes);
+}
+
+export async function lerMidia(nome: string): Promise<Buffer | null> {
+  if (!MIDIA.test(nome)) return null;
+  try {
+    return await fs.readFile(path.join(pasta(), "midia", nome));
+  } catch {
+    return null;
+  }
+}
+
+export async function listarMidia(): Promise<
+  { nome: string; bytes: number; em: string }[]
+> {
+  try {
+    const dir = path.join(pasta(), "midia");
+    const nomes = (await fs.readdir(dir)).filter((n) => MIDIA.test(n));
+    const itens = await Promise.all(
+      nomes.map(async (nome) => {
+        const st = await fs.stat(path.join(dir, nome));
+        return { nome, bytes: st.size, em: st.mtime.toISOString() };
+      }),
+    );
+    return itens.sort((a, b) => b.em.localeCompare(a.em));
+  } catch {
+    return [];
+  }
+}
+
+export async function removerMidia(nome: string): Promise<void> {
+  if (!MIDIA.test(nome)) return;
+  await fs.rm(path.join(pasta(), "midia", nome), { force: true });
+}

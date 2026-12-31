@@ -131,6 +131,7 @@ test.describe("acesso ao painel", () => {
       "Reservas",
       "Candidaturas",
       "Sugestões",
+      "Conteúdo",
     ]);
     const cookie = (await context.cookies()).find(
       (c) => c.name === "painel_sessao",
@@ -183,7 +184,7 @@ test.describe("acesso ao painel", () => {
   }) => {
     await entrar(page, "recepcao");
     await expect(page.locator(".painel-topo nav a")).toHaveText(["Reservas"]);
-    for (const rota of ["candidaturas", "sugestoes"]) {
+    for (const rota of ["candidaturas", "sugestoes", "conteudo"]) {
       await page.goto(`${BASE}/painel/${rota}`);
       await expect(page).toHaveURL(/\/painel\/reservas$/);
     }

@@ -24,7 +24,12 @@ const usuarioDeTeste = (usuario: string, papeis: string[]) => {
 const PAINEL = {
   PAINEL_SEGREDO: "segredo-somente-para-os-testes-automatizados-0001",
   PAINEL_USUARIOS: JSON.stringify([
-    usuarioDeTeste("gerente", ["reservas", "candidaturas", "sugestoes"]),
+    usuarioDeTeste("gerente", [
+      "reservas",
+      "candidaturas",
+      "sugestoes",
+      "conteudo",
+    ]),
     usuarioDeTeste("recepcao", ["reservas"]),
   ]),
 };

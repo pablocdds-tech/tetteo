@@ -160,3 +160,107 @@
 .painel input[type="time"] {
   color-scheme: dark;
 }
+
+/* edição de conteúdo */
+.painel-secao > summary {
+  font-family: var(--fonte-titulo), sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  color: #fff;
+}
+.painel-secao[open] > summary {
+  margin-bottom: 4px;
+}
+.painel-form {
+  display: grid;
+  gap: 12px;
+}
+.painel-form h2 {
+  margin-top: 18px;
+}
+.painel-item {
+  border: 1px solid var(--vidro-14);
+  border-radius: var(--raio-acao);
+  padding: 12px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  align-items: end;
+  min-width: 0;
+}
+.painel-item legend {
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--cor-texto-suave);
+}
+.painel-item .marcar {
+  grid-column: 1 / -1;
+  font-size: 13px;
+}
+.painel-item .campo:has(textarea) {
+  grid-column: 1 / -1;
+}
+.painel-horarios,
+.painel-mesas {
+  display: grid;
+  gap: 10px;
+}
+.painel-grade,
+.painel-cores {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+.painel input[type="color"] {
+  height: 48px;
+  padding: 4px;
+}
+.painel-erros {
+  list-style: none;
+  display: grid;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--cor-erro);
+  border-radius: var(--raio-campo);
+}
+.painel-ok {
+  padding: 10px 12px;
+  border-radius: var(--raio-campo);
+  background: rgba(46, 204, 113, 0.16);
+  border: 1px solid var(--cor-aberto);
+  font-weight: 700;
+  font-size: 14px;
+}
+.painel-midia {
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+.painel-midia li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.painel-midia img {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: var(--vidro-08);
+}
+.painel-midia code {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 12.5px;
+  user-select: all;
+}
+.painel-form.painel-em-linha,
+form.painel-em-linha {
+  display: flex;
+}
