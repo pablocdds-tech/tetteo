@@ -113,7 +113,8 @@
 .chamada > svg {
   height: auto;
   position: absolute;
-  right: -7.25rem;
+  /* Em tela estreita a pizza sai mais para o lado e não encosta no texto. */
+  right: min(-7.25rem, calc(100vw - 24.375rem - 7.25rem));
   top: 50%;
   translate: 0 -50%;
   width: 17rem;
