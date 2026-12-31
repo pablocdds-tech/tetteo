@@ -5,8 +5,8 @@
  * as conversas dele: isso é só do dono, como pessoa. Outro diretor, mesmo com
  * todas as permissões, não abre o Duke de quem já é dono.
  *
- * (O manifesto do App, que mostra esta permissão na tela de papéis, chega com
- * a tela do Duke.)
+ * O manifesto do App (`manifest.ts`) a mostra na tela de papéis; quem decide
+ * se a pessoa abre o painel é `services/painel.ts`.
  */
 
 export const PERMISSAO_DUKE = "duke.usar";

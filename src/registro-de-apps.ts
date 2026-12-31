@@ -7,6 +7,7 @@ import { manifestoSeverina } from "@/modules/assistente/manifest";
 import { manifestoCardapio } from "@/modules/cardapio/manifest";
 import { manifestoChecklists } from "@/modules/checklists/manifest";
 import { manifestoCompras } from "@/modules/compras/manifest";
+import { manifestoDuke } from "@/modules/duke/manifest";
 import { manifestoEstoque } from "@/modules/estoque/manifest";
 import { manifestoFinanceiro } from "@/modules/financeiro/manifest";
 import { manifestoLinks } from "@/modules/links/manifest";
@@ -34,6 +35,8 @@ import { manifestoLinks } from "@/modules/links/manifest";
 export const APPS_REGISTRADOS: ManifestoDoApp[] = [
   manifestoPdv,
   manifestoAnalytics,
+
+  manifestoDuke,
 
   manifestoCrm,
 
