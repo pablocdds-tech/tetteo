@@ -99,6 +99,13 @@ export default async function HistoricoDoDuke({
                   resumo.tokensDeEntrada + resumo.tokensDeSaida > 0
                     ? `${inteiro(resumo.tokensDeEntrada)} tokens de entrada e ${inteiro(resumo.tokensDeSaida)} de saída`
                     : "",
+                  conversa.enviosNaoConfirmados > 0
+                    ? plural(
+                        conversa.enviosNaoConfirmados,
+                        "resposta sem entrega confirmada",
+                        "respostas sem entrega confirmada",
+                      )
+                    : "",
                 ]
                   .filter(Boolean)
                   .join(" · ")}

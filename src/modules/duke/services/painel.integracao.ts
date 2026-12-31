@@ -20,7 +20,11 @@ import { AVISOS } from "../avisos";
 import { planoNoLimite } from "../schemas/historico";
 import { canalDaConexao, ligarCanal } from "./canal";
 import { conversaParaResponder, gravarTurno } from "./conversa";
-import { historicoDoCanal, ultimaSaidaDoCanal } from "./historico";
+import {
+  enviosNaoConfirmadosDoCanal,
+  historicoDoCanal,
+  ultimaSaidaDoCanal,
+} from "./historico";
 import { importarCredencial } from "./importacao";
 import { acessoAoDuke } from "./painel";
 
@@ -317,6 +321,84 @@ describe("o histórico do Duke", () => {
       haMais: false,
     });
     assert.equal(await ultimaSaidaDoCanal(canal.id), null);
+  });
+});
+
+describe("as respostas que não tiveram a entrega confirmada", () => {
+  let chave = 0;
+  const envio = (d: {
+    canalId: string;
+    conversaId: string | null;
+    situacao: "ENVIADO" | "INCERTO" | "FALHOU" | "DESCARTADO";
+    criadoEm: Date;
+  }) =>
+    db.dukeSaida.create({
+      data: {
+        ...d,
+        chave: `teste-de-envio-${++chave}`,
+        texto: "TEXTO-DA-RESPOSTA-QUE-NAO-VAI-NA-CONTAGEM",
+      },
+    });
+
+  test("conta incertas e falhas do canal desde a data, e nada mais", async () => {
+    const canal = await comNumero(c, "sv-envios");
+    const conversaId = await conversar(canal.id, maisMinutos(0), {
+      tipo: "TEXTO",
+      texto: "ok",
+    });
+    const base = { canalId: canal.id, conversaId };
+    await envio({ ...base, situacao: "ENVIADO", criadoEm: maisMinutos(1) });
+    await envio({ ...base, situacao: "INCERTO", criadoEm: maisMinutos(2) });
+    await envio({ ...base, situacao: "INCERTO", criadoEm: maisMinutos(3) });
+    await envio({ ...base, situacao: "FALHOU", criadoEm: maisMinutos(4) });
+    await envio({ ...base, situacao: "DESCARTADO", criadoEm: maisMinutos(5) });
+    // Antiga demais para a janela.
+    await envio({ ...base, situacao: "FALHOU", criadoEm: maisMinutos(-60) });
+
+    const contagem = await enviosNaoConfirmadosDoCanal(
+      canal.id,
+      maisMinutos(-1),
+    );
+    assert.deepEqual(contagem, {
+      incertos: 2,
+      falhos: 1,
+      ultimoEm: maisMinutos(4),
+    });
+    assert.ok(!JSON.stringify(contagem).includes("TEXTO-DA-RESPOSTA"));
+
+    // No histórico, a conversa mostra quantas respostas ficaram sem confirmação.
+    const historico = await historicoDoCanal(canal.id);
+    assert.equal(historico.conversas[0].enviosNaoConfirmados, 4);
+    assert.ok(!JSON.stringify(historico).includes("TEXTO-DA-RESPOSTA"));
+  });
+
+  test("canal sem problema de entrega: tudo zero", async () => {
+    const canal = await comNumero(c, "sv-envios-ok");
+    assert.deepEqual(
+      await enviosNaoConfirmadosDoCanal(canal.id, maisMinutos(-1)),
+      { incertos: 0, falhos: 0, ultimoEm: null },
+    );
+  });
+
+  test("não conta o envio de outro canal", async () => {
+    const canal = await comNumero(c, "sv-envios-meu");
+    const outra = await criarCenario();
+    const ligacao = await ligarCanal({
+      conexao: await conectar(outra, outra.diretor),
+      instancia: "sv-envios-de-outra",
+      env: {},
+    });
+    assert.ok(ligacao.ok);
+    await envio({
+      canalId: ligacao.canal.id,
+      conversaId: null,
+      situacao: "FALHOU",
+      criadoEm: maisMinutos(1),
+    });
+    assert.deepEqual(
+      await enviosNaoConfirmadosDoCanal(canal.id, maisMinutos(-1)),
+      { incertos: 0, falhos: 0, ultimoEm: null },
+    );
   });
 });
 

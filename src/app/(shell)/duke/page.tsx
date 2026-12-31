@@ -17,6 +17,7 @@ import {
 } from "@/modules/duke/schemas/historico";
 import { canalDaConexao } from "@/modules/duke/services/canal";
 import {
+  enviosNaoConfirmadosDoCanal,
   historicoDoCanal,
   ultimaSaidaDoCanal,
 } from "@/modules/duke/services/historico";
@@ -48,6 +49,8 @@ import { abrirDuke, ComoEntrar, DukeDeOutraPessoa } from "./porta";
  */
 
 export const dynamic = "force-dynamic";
+
+const SETE_DIAS_MS = 7 * 24 * 60 * 60_000;
 
 const CAMPO =
   "border-line-2 bg-surface text-ink h-10 max-w-full rounded-md border px-3 text-base";
@@ -86,7 +89,7 @@ export default async function PainelDoDuke({
   const canal = await canalDaConexao(conexao);
   const agora = new Date();
 
-  const [numero, avisoVistoEm, ultimaSaida, recentes, lista] =
+  const [numero, avisoVistoEm, ultimaSaida, recentes, lista, envios] =
     await Promise.all([
       // O Evolution fora do ar não derruba o painel: o bloco avisa.
       situacaoDoNumero({
@@ -100,6 +103,12 @@ export default async function PainelDoDuke({
       canal ? historicoDoCanal(canal.id, { limite: 5 }) : null,
       // A lista de modelos é pedida à OpenAI: só quando o dono quer trocar.
       modelos === "1" && ativa ? modeloDaConexao(conexao, undefined) : null,
+      canal
+        ? enviosNaoConfirmadosDoCanal(
+            canal.id,
+            new Date(agora.getTime() - SETE_DIAS_MS),
+          )
+        : null,
     ]);
 
   const noLimite = ativa && planoNoLimite(ultimaSaida);
@@ -367,6 +376,33 @@ export default async function PainelDoDuke({
                 {numero.canal.numeroConectado === false
                   ? "O número caiu do WhatsApp: reconecte-o em Severina › Conectar WhatsApp. Enquanto isso, nada chega ao Duke."
                   : "As mensagens deste número estão indo para outro lugar. Ligue o número de novo, em “Trocar o número”, para elas voltarem ao Duke."}
+              </p>
+            )}
+
+            {envios && envios.incertos + envios.falhos > 0 && (
+              <p className="border-line bg-warn-sub border-t px-4 py-3 text-sm">
+                Nos últimos 7 dias,{" "}
+                {[
+                  envios.incertos > 0 &&
+                    plural(
+                      envios.incertos,
+                      "resposta saiu sem confirmação de entrega",
+                      "respostas saíram sem confirmação de entrega",
+                    ),
+                  envios.falhos > 0 &&
+                    plural(
+                      envios.falhos,
+                      "resposta não saiu",
+                      "respostas não saíram",
+                    ),
+                ]
+                  .filter(Boolean)
+                  .join(" e ")}
+                {envios.ultimoEm
+                  ? ` (a última em ${quando(envios.ultimoEm)})`
+                  : ""}
+                . O Duke não repete um envio incerto, para você não receber em
+                dobro: se faltou uma resposta, pergunte de novo.
               </p>
             )}
 

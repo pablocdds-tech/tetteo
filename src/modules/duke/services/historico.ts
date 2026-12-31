@@ -20,7 +20,15 @@ export type ConversaDoHistorico = {
   encerradaEm: Date | null;
   motivoDoEncerramento: string | null;
   mensagens: MensagemDoHistorico[];
+  /** Respostas desta conversa que não tiveram a entrega confirmada. */
+  enviosNaoConfirmados: number;
 };
+
+/**
+ * Envio INCERTO saiu sem confirmação (pode ter chegado ou não) e nunca é
+ * repetido; envio que FALHOU comprovadamente não saiu, depois das tentativas.
+ */
+const NAO_CONFIRMADOS = ["INCERTO", "FALHOU"] as const;
 
 export const CONVERSAS_POR_PAGINA = 20;
 
@@ -66,6 +74,18 @@ export async function historicoDoCanal(
       criadoEm: true,
     },
   });
+  const envios = await db.dukeSaida.groupBy({
+    by: ["conversaId"],
+    where: {
+      canalId,
+      conversaId: { in: pagina.map((c) => c.id) },
+      situacao: { in: [...NAO_CONFIRMADOS] },
+    },
+    _count: { _all: true },
+  });
+  const naoConfirmados = new Map(
+    envios.map((e) => [e.conversaId, e._count._all]),
+  );
   const porConversa = new Map<string, MensagemDoHistorico[]>();
   for (const { conversaId, ...mensagem } of mensagens) {
     const lista = porConversa.get(conversaId) ?? [];
@@ -76,8 +96,42 @@ export async function historicoDoCanal(
     conversas: pagina.map((c) => ({
       ...c,
       mensagens: porConversa.get(c.id) ?? [],
+      enviosNaoConfirmados: naoConfirmados.get(c.id) ?? 0,
     })),
     haMais: linhas.length > limite,
+  };
+}
+
+/**
+ * Quantas respostas não tiveram a entrega confirmada desde uma data. É o que
+ * a tela mostra quando o Evolution ou o número falham: só a contagem, nunca o
+ * texto da resposta.
+ */
+export async function enviosNaoConfirmadosDoCanal(
+  canalId: string,
+  desde: Date,
+): Promise<{ incertos: number; falhos: number; ultimoEm: Date | null }> {
+  const grupos = await db.dukeSaida.groupBy({
+    by: ["situacao"],
+    where: {
+      canalId,
+      situacao: { in: [...NAO_CONFIRMADOS] },
+      criadoEm: { gte: desde },
+    },
+    _count: { _all: true },
+    _max: { criadoEm: true },
+  });
+  const de = (situacao: (typeof NAO_CONFIRMADOS)[number]) =>
+    grupos.find((g) => g.situacao === situacao);
+  const datas = grupos
+    .map((g) => g._max.criadoEm)
+    .filter((d): d is Date => d !== null);
+  return {
+    incertos: de("INCERTO")?._count._all ?? 0,
+    falhos: de("FALHOU")?._count._all ?? 0,
+    ultimoEm: datas.length
+      ? new Date(Math.max(...datas.map((d) => d.getTime())))
+      : null,
   };
 }
 
