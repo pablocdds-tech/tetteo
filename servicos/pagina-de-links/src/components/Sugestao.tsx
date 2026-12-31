@@ -8,12 +8,10 @@ import { classes } from "./classes";
 export function Sugestao({
   titulo,
   sub,
-  previa,
   aoEnviar,
 }: {
   titulo: string;
   sub?: string;
-  previa: boolean;
   aoEnviar: () => void;
 }) {
   const [aberta, setAberta] = useState(false);
@@ -50,7 +48,8 @@ export function Sugestao({
     setErro(null);
     setEnviando(true);
     try {
-      if (!previa) {
+      // Modo de prévia (?previa=): mostra o fluxo inteiro sem gravar nada.
+      if (!/[?&]previa=/.test(location.search)) {
         const r = await fetch("/api/sugestoes", {
           method: "POST",
           headers: { "Content-Type": "application/json" },

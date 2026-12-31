@@ -8,7 +8,7 @@ Execução de 31/12/2026, neste ambiente (Linux, Chromium 159 sem interface).
 | Typecheck                            | `npm run typecheck`                    | sem erros                                                                               |
 | Lint                                 | `npm run lint`                         | sem erros                                                                               |
 | Unitários                            | `npm test`                             | 41 aprovados, 0 reprovados                                                              |
-| Ponta a ponta                        | `npm run test:e2e`                     | 121 aprovados, 0 reprovados (63 celular 430×932, 58 computador 1440×900)                |
+| Ponta a ponta                        | `npm run test:e2e`                     | 123 aprovados, 0 reprovados (64 celular 430×932, 59 computador 1440×900)                |
 | Build                                | `npm run build`                        | concluído                                                                               |
 | Comparação visual                    | `node tools/comparar.mjs`              | 15 pares, divergência máxima 0,067%                                                     |
 | Acessibilidade (Lighthouse, celular) | Chrome DevTools MCP                    | 100                                                                                     |

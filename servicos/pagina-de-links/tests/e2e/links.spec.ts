@@ -596,6 +596,24 @@ test.describe("sugestões", () => {
     );
   });
 
+  test("modo de prévia: o fluxo aparece inteiro, mas nada é enviado nem gravado", async ({
+    page,
+  }) => {
+    const antes = lerRegistros("sugestoes").length;
+    let pedidos = 0;
+    page.on("request", (r) => {
+      if (/\/api\/(sugestoes|eventos)/.test(r.url())) pedidos++;
+    });
+    await abrir(page, HORA.aberto, "&previa=1");
+    await page.locator("#sugestao > button").click();
+    await page.locator("#sug-nome").fill("Ana");
+    await page.locator("#sug-texto").fill("Sugestão em modo de prévia");
+    await page.locator("#sugestao form > button").click();
+    await expect(page.locator("#sugestao .ok")).toBeVisible();
+    expect(pedidos).toBe(0);
+    expect(lerRegistros("sugestoes").length).toBe(antes);
+  });
+
   test("o servidor valida de novo, sem confiar na tela", async ({
     request,
   }) => {

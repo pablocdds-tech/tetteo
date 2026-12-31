@@ -8,5 +8,5 @@
 - Cálculo de indicadores a partir de eventos de pedido, com proteções contra dado ruim.
 - Motor de mensagens do mascote.
 - Registro de origem e eventos; recebimento de sugestões.
-- 41 testes unitários e 121 execuções de testes de ponta a ponta (63 no perfil celular, 58 no perfil computador).
+- 41 testes unitários e 123 execuções de testes de ponta a ponta (64 no perfil celular, 59 no perfil computador).
 - Comparação visual automatizada com a referência em 13 tamanhos de tela.

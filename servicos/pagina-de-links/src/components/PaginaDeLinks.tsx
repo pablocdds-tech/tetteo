@@ -257,7 +257,6 @@ export function PaginaDeLinks({ cfg, agoraInicial, metricasIniciais }: Props) {
             <Sugestao
               titulo={sug.titulo}
               sub={sug.sub}
-              previa={false}
               aoEnviar={() => registrar("feedback_submit", { secao: "apoio" })}
             />
           )}

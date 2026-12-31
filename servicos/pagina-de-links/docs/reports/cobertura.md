@@ -45,7 +45,7 @@
 | Interações testadas automaticamente         | 22 (faltam arrastar o carrossel e pressionar a ação)                                                  |
 | Regras de negócio                           | 14 confirmadas, 4 inferidas, 11 propostas                                                             |
 | Integrações                                 | 8 observadas; 7 canais próprios funcionando por configuração; 6 dependem de credencial ou confirmação |
-| Testes aprovados                            | 41 unitários + 121 de ponta a ponta                                                                   |
+| Testes aprovados                            | 41 unitários + 123 de ponta a ponta                                                                   |
 | Testes reprovados                           | 0                                                                                                     |
 | Funcionalidades bloqueadas                  | 2 (WebKit/Firefox; imagens do Instagram da referência)                                                |
 | Cobertura funcional                         | 26 de 30 componentes (87%); contando só os totalmente reproduzidos, sem os 3 parciais, 23 de 30 (77%) |
