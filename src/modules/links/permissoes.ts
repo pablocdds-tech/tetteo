@@ -8,6 +8,11 @@ export const PERMISSOES_LINKS = [
     descricao: "Editar e publicar a página de links, e arquivar sugestões",
   },
   {
+    chave: "links.entrega",
+    descricao:
+      "Mudar o tempo de entrega que o cliente vê na página de links (precisa também de ver a página)",
+  },
+  {
     chave: "links.reservas",
     descricao:
       "Ver e atender as reservas feitas na página de links (precisa também de ver a página)",

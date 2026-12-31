@@ -15,7 +15,11 @@ export class ErroLinks extends Error {
 }
 
 export type PermissaoLinks =
-  "links.ver" | "links.editar" | "links.reservas" | "links.candidaturas";
+  | "links.ver"
+  | "links.editar"
+  | "links.entrega"
+  | "links.reservas"
+  | "links.candidaturas";
 
 export async function exigirEscopo(
   ctx: ContextoSessao,

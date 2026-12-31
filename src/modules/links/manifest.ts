@@ -19,6 +19,11 @@ export const manifestoLinks: ManifestoDoApp = {
   navegacao: [
     { rota: "/pagina-de-links", nome: "Conteúdo" },
     {
+      rota: "/pagina-de-links/entrega",
+      nome: "Tempo de entrega",
+      permissao: "links.entrega",
+    },
+    {
       rota: "/pagina-de-links/reservas",
       nome: "Reservas",
       permissao: "links.reservas",

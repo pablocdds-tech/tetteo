@@ -19,9 +19,12 @@ const corpo = Nunito({
 /** As cores e letras da pizzaria, presas a este bloco. */
 export function Moldura({
   tema,
+  recorte = false,
   children,
 }: {
   tema?: Tema;
+  /** Um pedaço da página dentro de uma tela da equipe. */
+  recorte?: boolean;
   children: ReactNode;
 }) {
   const cores = tema && {
@@ -34,7 +37,9 @@ export function Moldura({
   };
   return (
     <div
-      className={["pl", titulo.variable, corpo.variable].join(" ")}
+      className={["pl", recorte && "recorte", titulo.variable, corpo.variable]
+        .filter(Boolean)
+        .join(" ")}
       style={cores as CSSProperties | undefined}
     >
       {children}

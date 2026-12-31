@@ -1,5 +1,6 @@
 import { db } from "@/server/db";
 import { horasDosPedidos } from "@/server/tempos-de-entrega";
+import { entregaPublica, type Entrega } from "../pagina/entrega";
 import { relogioLocal } from "../pagina/horarios";
 import type { MetricasDaLoja } from "../pagina/metricas";
 import { EVENTOS, type NomeDoEvento } from "../pagina/origem";
@@ -13,6 +14,7 @@ import { ErroLinks, type EscopoLinks } from "./escopo";
 export type PaginaNoAr = EscopoLinks & {
   cfg: ConfiguracaoDoSite;
   canalAvisosId: string | null;
+  entrega: Entrega | null;
 };
 
 /** O que vai para o navegador: os textos dos avisos são assunto da equipe. */
@@ -39,6 +41,7 @@ export async function paginaNoAr(): Promise<PaginaNoAr | null> {
     unidadeId: p.unidadeId,
     cfg: p.conteudo as unknown as ConfiguracaoDoSite,
     canalAvisosId: p.canalAvisosId,
+    entrega: p.entrega as Entrega | null,
   };
 }
 
@@ -85,6 +88,17 @@ export async function medirTempos(
     },
   );
 }
+
+/** O tempo de entrega escolhido pela equipe, como o cliente vê. */
+export const entregaDaPagina = (
+  { cfg, entrega }: Pick<PaginaNoAr, "cfg" | "entrega">,
+  agora = new Date(),
+) =>
+  entregaPublica(
+    entrega,
+    cfg.lojas[0]?.fusoHorario ?? "America/Fortaleza",
+    agora,
+  );
 
 /** Tempos por loja, na forma que a página lê. Desligado = nada. */
 export async function temposDaPagina(

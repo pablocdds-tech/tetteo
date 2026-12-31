@@ -3,6 +3,7 @@ import { cache } from "react";
 import { Moldura } from "@/modules/links/components/pagina/moldura";
 import { PaginaDeLinks } from "@/modules/links/components/pagina/pagina-de-links";
 import {
+  entregaDaPagina,
   paginaNoAr,
   paraOCliente,
   temposDaPagina,
@@ -58,6 +59,7 @@ export default async function Bio() {
       <PaginaDeLinks
         cfg={paraOCliente(pagina.cfg)}
         agoraInicial={new Date().toISOString()}
+        entregaInicial={entregaDaPagina(pagina)}
         metricasIniciais={await temposDaPagina(pagina, pagina.cfg)}
       />
     </Moldura>

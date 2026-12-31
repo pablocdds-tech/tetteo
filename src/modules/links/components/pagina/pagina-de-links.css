@@ -65,6 +65,10 @@
   --tempo-menu: 200ms;
 }
 
+.pl.recorte {
+  min-height: 0;
+  padding: 0 var(--margem-lateral) 20px;
+}
 .pl {
   min-height: 100vh;
   font-family: var(--fonte-texto), system-ui, sans-serif;
@@ -281,6 +285,147 @@
   .chamada svg {
     width: 20px;
     height: 20px;
+  }
+
+  /* o caminho da entrega */
+  .entrega {
+    --ritmo: 1.8s;
+    --onde: 50%;
+    --tom: var(--cor-destaque);
+    padding: 24px 0 0;
+  }
+  .entrega[data-nivel="rapida"] {
+    --ritmo: 1.05s;
+    --onde: 90%;
+    --tom: var(--cor-aberto);
+  }
+  .entrega[data-nivel="demorada"] {
+    --ritmo: 3s;
+    --onde: 10%;
+    --tom: #ff8f6b;
+  }
+  .entrega-frase {
+    font-size: 15px;
+    font-weight: 700;
+  }
+  .entrega-tempo {
+    margin-top: 2px;
+    font-family: var(--fonte-titulo), sans-serif;
+    font-weight: 700;
+    font-size: clamp(34px, 11vw, 46px);
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+    color: var(--tom);
+  }
+  .rota {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-top: 16px;
+  }
+  .rota-ponta {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    fill: var(--vidro-28);
+  }
+  .rota-ponta .fogo {
+    fill: var(--cor-destaque);
+  }
+  .rota-ponta .porta {
+    fill: var(--cor-fundo);
+  }
+  .rota-rua {
+    position: relative;
+    flex: 1;
+    height: 20px;
+    border-radius: var(--raio-pilula);
+    /* a faixa pontilhada do meio da rua */
+    background:
+      repeating-linear-gradient(
+          90deg,
+          var(--vidro-28) 0 10px,
+          transparent 10px 20px
+        )
+        0 50% / 100% 2px no-repeat,
+      var(--sombra-22);
+  }
+  .rota-feita {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--onde);
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, var(--tom));
+    opacity: 0.55;
+    transition: width 700ms var(--curva-cartao);
+  }
+  .rota-parada {
+    position: absolute;
+    top: 50%;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: var(--cor-texto-suave);
+    translate: -50% -50%;
+  }
+  .rota [data-parada="demorada"],
+  .rota-nomes [data-parada="demorada"] {
+    left: 10%;
+  }
+  .rota [data-parada="normal"],
+  .rota-nomes [data-parada="normal"] {
+    left: 50%;
+  }
+  .rota [data-parada="rapida"],
+  .rota-nomes [data-parada="rapida"] {
+    left: 90%;
+  }
+  .rota-pedido {
+    position: absolute;
+    top: 50%;
+    left: var(--onde);
+    width: 26px;
+    height: 26px;
+    translate: -50% -50%;
+    transition: left 700ms var(--curva-cartao);
+  }
+  /* a onda sai de trás da bolinha; ela mesma fica firme, para não cansar a vista */
+  .rota-pedido::before,
+  .rota-pedido::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: var(--tom);
+  }
+  .rota-pedido::before {
+    animation: pedido-pulsa var(--ritmo) cubic-bezier(0.2, 0.6, 0.4, 1) infinite;
+  }
+  .rota-pedido::after {
+    border: 4px solid #fff;
+  }
+  .rota-nomes {
+    position: relative;
+    height: 20px;
+    margin: 8px 38px 0;
+    font-size: 13px;
+    color: var(--cor-texto-suave);
+  }
+  .rota-nomes span {
+    position: absolute;
+    translate: -50% 0;
+  }
+  .rota-nomes .atual {
+    font-weight: 800;
+    color: var(--cor-texto);
+  }
+  .entrega-nota {
+    margin-top: 10px;
+    font-size: 13px;
+    color: var(--cor-texto-suave);
+  }
+  .entrega.pausada .entrega-nota {
+    margin-top: 2px;
   }
 
   /* lojas */
@@ -1114,6 +1259,11 @@
       animation: none;
       display: none;
     }
+    .rota-feita,
+    .rota-pedido {
+      transition: none;
+    }
+    .rota-pedido::before,
     .vivo-ponto,
     .mascote-botao,
     .mascote.falando .mascote-botao .boca {
@@ -1487,5 +1637,16 @@
 @keyframes mascote-fala {
   to {
     transform: scaleY(1.5);
+  }
+}
+@keyframes pedido-pulsa {
+  0% {
+    transform: scale(1);
+    opacity: 0.65;
+  }
+  80%,
+  100% {
+    transform: scale(2.3);
+    opacity: 0;
   }
 }

@@ -16,6 +16,8 @@ model LinksPagina {
   rascunhoPor String?
   /// Número de atendimento que envia os avisos de reserva. Nulo = desligado.
   canalAvisosId String?
+  /// Tempo de entrega escolhido pela equipe. Vale na hora, sem rascunho.
+  entrega Json?
   criadoEm DateTime @default(now())
   atualizadoEm DateTime @updatedAt
   @@unique([organizacaoId, unidadeId])

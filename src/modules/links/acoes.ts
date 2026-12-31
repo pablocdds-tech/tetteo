@@ -10,6 +10,8 @@ import {
   salvarSecao,
   tirarDoAr,
 } from "./services/conteudo";
+import type { Nivel } from "./pagina/entrega";
+import { configurarEntrega, escolherEntrega } from "./services/entrega";
 import { ErroLinks } from "./services/escopo";
 import { arquivarSugestao } from "./services/sugestoes";
 
@@ -48,6 +50,30 @@ export async function editarPaginaAcao(formulario: FormData) {
     if (Object.keys(campos).length > 2000)
       throw new ErroLinks("Formulário grande demais.");
     return salvarSecao(ctx, secao, campos, ficha);
+  });
+}
+
+/** Vale na hora: o cliente vê em segundos, sem rascunho nem publicação. */
+export async function escolherEntregaAcao(formulario: FormData) {
+  return executarAcao(async (ctx) => {
+    await escolherEntrega(ctx, texto(formulario, "nivel"));
+  });
+}
+export async function configurarEntregaAcao(formulario: FormData) {
+  return executarAcao(async (ctx) => {
+    const faixa = (n: Nivel) => ({
+      de: Number(texto(formulario, `${n}.de`) || NaN),
+      ate: Number(texto(formulario, `${n}.ate`) || NaN),
+    });
+    await configurarEntrega(ctx, {
+      mostrar: texto(formulario, "mostrar") === "sim",
+      faixas: {
+        rapida: faixa("rapida"),
+        normal: faixa("normal"),
+        demorada: faixa("demorada"),
+      },
+    });
+    return "Salvo. Já vale para o cliente.";
   });
 }
 

@@ -7,6 +7,7 @@ import {
   notaGeral,
   ordenarAvaliacoes,
 } from "../../pagina/avaliacoes";
+import { entregandoAgora, type EntregaPublica } from "../../pagina/entrega";
 import { estadoDaLoja, type EstadoDaLoja } from "../../pagina/horarios";
 import {
   destinoDoPedido,
@@ -21,6 +22,7 @@ import type { ConfiguracaoDoSite, Loja } from "../../pagina/types";
 import { Apoio } from "./apoio";
 import { Avaliacoes } from "./avaliacoes";
 import { Cabecalho } from "./cabecalho";
+import { CaminhoDaEntrega } from "./caminho-da-entrega";
 import { CartaoDaLoja } from "./cartao-da-loja";
 import { Chamada, Heroi } from "./heroi";
 import { Instagram } from "./instagram";
@@ -33,6 +35,7 @@ type Props = {
   cfg: ConfiguracaoDoSite;
   agoraInicial: string;
   metricasIniciais: Record<string, MetricasDaLoja>;
+  entregaInicial: EntregaPublica | null;
   /** Vista pela equipe antes de publicar: não conta visita nem envia nada. */
   previa?: boolean;
 };
@@ -41,10 +44,12 @@ export function PaginaDeLinks({
   cfg,
   agoraInicial,
   metricasIniciais,
+  entregaInicial,
   previa = false,
 }: Props) {
   const [agora, setAgora] = useState(() => new Date(agoraInicial));
   const [metricas, setMetricas] = useState(metricasIniciais);
+  const [entrega, setEntrega] = useState(entregaInicial);
   const [lojaAberta, setLojaAberta] = useState<{
     loja: Loja;
     variaveis: Record<string, string | number | undefined>;
@@ -70,15 +75,19 @@ export function PaginaDeLinks({
   );
   useEffect(() => registrar("page_view"), [registrar]);
 
-  // Indicadores: relê no intervalo configurado; aba escondida não busca; falha apaga os números.
-  const { fonte, intervaloMs } = cfg.metricas;
+  // Tempos: relê de tempos em tempos; aba escondida não busca. Uma falha apaga as
+  // médias medidas, que envelhecem rápido; a escolha da equipe fica até a próxima leitura.
+  const { intervaloMs } = cfg.metricas;
   useEffect(() => {
-    if (previa || fonte === "nenhuma") return;
+    if (previa) return;
     const ler = () => {
       if (document.hidden) return;
       fetch("/api/tempos")
         .then((r) => (r.ok ? r.json() : null))
-        .then((j) => setMetricas(j?.lojas ?? {}))
+        .then((j) => {
+          setMetricas(j?.lojas ?? {});
+          if (j) setEntrega(j.entrega ?? null);
+        })
         .catch(() => setMetricas({}));
     };
     const t = setInterval(ler, Math.max(5000, intervaloMs || 20_000));
@@ -90,7 +99,7 @@ export function PaginaDeLinks({
       clearInterval(t);
       document.removeEventListener("visibilitychange", visivel);
     };
-  }, [fonte, intervaloMs, previa]);
+  }, [intervaloMs, previa]);
 
   const estados = useMemo(() => {
     const m: Record<string, EstadoDaLoja> = {};
@@ -181,6 +190,9 @@ export function PaginaDeLinks({
           aoConversar={() => registrar("whatsapp_click")}
           aoClicar={() => registrar(direto ? "order_click" : "banner_click")}
         />
+        {entrega && entregandoAgora(lojas, estados) && (
+          <CaminhoDaEntrega entrega={entrega} />
+        )}
         <h2
           className="secao-titulo lojas-titulo"
           id="lojas"
