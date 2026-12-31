@@ -9,6 +9,7 @@ import type { CatalogoCw, PedidosCw } from "@/connectors/cardapioweb/schemas";
 import { acaoCardapioWeb } from "./acoes";
 import { BotaoAcaoCw } from "./botao-acao";
 import { PainelRecebimentoCw } from "./painel-recebimento";
+import { abaCw, PainelIntegracaoCw } from "./painel-integracao";
 
 export const dynamic = "force-dynamic";
 const avisos: Record<string, string> = {
@@ -43,7 +44,36 @@ const avisos: Record<string, string> = {
   credencial: "A chave de proteção precisa ser revisada no servidor.",
   interno:
     "Não foi possível concluir. Tente novamente ou consulte o administrador.",
+  "oauth-ativo":
+    "Recebimento por OAuth ativado. Os pedidos chegam pela consulta automática e pelo webhook do aplicativo.",
+  "configuracao-salva": "Configurações salvas.",
+  "cadastros-lidos":
+    "Formas de pagamento e entregadores lidos da Cardápio Web.",
+  "mapeamento-salvo": "Vínculo salvo.",
+  "historico-iniciado":
+    "Importação iniciada. Ela avança sozinha, respeitando o limite de consultas.",
+  "historico-alterado": "Importação atualizada.",
+  "divergencia-resolvida": "Divergência registrada como resolvida.",
+  reprocessado: "Itens devolvidos à fila.",
+  "envio-solicitado": "Pedido colocado na fila de envio.",
+  "envio-repetido": "Esse pedido já tinha sido colocado na fila de envio.",
+  indisponivel: "A Cardápio Web está indisponível. Tente novamente mais tarde.",
+  nao_encontrado: "A Cardápio Web não encontrou esse registro nesta loja.",
+  configuracao_invalida: "Modo de operação inválido.",
 };
+/** Avisos cujo texto vem do próprio erro (regras de envio, período, de-para). */
+const COM_MOTIVO = new Set([
+  "envio",
+  "envio_invalido",
+  "periodo",
+  "historico",
+  "mapeamento",
+  "divergencia",
+  "reprocessar",
+  "versao",
+  "modelo",
+  "validacao",
+]);
 const estados: Record<string, string> = {
   waiting_confirmation: "Aguardando confirmação",
   pending_payment: "Pagamento pendente",
@@ -73,12 +103,27 @@ const reais = (centavos: number) =>
 export default async function CardapioWeb({
   searchParams,
 }: {
-  searchParams: Promise<{ aviso?: string }>;
+  searchParams: Promise<{
+    aviso?: string;
+    motivo?: string;
+    aba?: string;
+    de?: string;
+    ate?: string;
+    total?: string;
+    amostra?: string;
+    ja?: string;
+  }>;
 }) {
   const sessao = await obterContexto();
   if (!sessao) redirect("/login");
   if (!pode(sessao, "configuracoes.cardapioweb")) notFound();
-  const { aviso } = await searchParams;
+  const { aviso, motivo, aba, ...previa } = await searchParams;
+  const textoDoAviso =
+    aviso && COM_MOTIVO.has(aviso) && motivo
+      ? motivo.slice(0, 500)
+      : aviso
+        ? avisos[aviso]
+        : undefined;
   let configurada = false;
   let ambiente = "sandbox";
   try {
@@ -118,13 +163,22 @@ export default async function CardapioWeb({
           {sessao.unidadeAtiva?.nome ?? "unidade selecionada"}
         </p>
       </header>
-      {aviso && avisos[aviso] && (
+      {textoDoAviso && (
         <p
           role="status"
           className="border-line bg-surface-2 rounded-lg border p-4 text-sm"
         >
-          {avisos[aviso]}
+          {textoDoAviso}
         </p>
+      )}
+      {sessao.unidadeAtiva && (
+        <PainelIntegracaoCw
+          scope={escopoCw(sessao)}
+          aba={abaCw(aba)}
+          administrador={sessao.permissoes.has("*")}
+          podeOperar={pode(sessao, "pdv.operar")}
+          previa={previa}
+        />
       )}
       {sessao.unidadeAtiva && (
         <PainelRecebimentoCw
@@ -186,6 +240,9 @@ export default async function CardapioWeb({
                   </p>
                   <div className="flex flex-wrap gap-3">
                     <Acao acao="consultar">Consultar pedidos e cardápio</Acao>
+                    <Acao acao="ativar-oauth" secundario>
+                      Receber pedidos por esta conexão
+                    </Acao>
                     <Acao acao="desconectar" secundario>
                       Desconectar e revogar acesso
                     </Acao>
