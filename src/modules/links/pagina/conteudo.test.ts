@@ -493,6 +493,15 @@ describe("listas e textos", () => {
       /Reserve sua mesa: link/,
     );
   });
+  it("mês ou dia que não existe vira recado, não erro", () => {
+    for (const data of ["2027-13-01", "2027-02-30", "2027-00-10"]) {
+      const cfg = { ...base(), diasFechados: [data] };
+      assert.ok(
+        validarConfiguracao(cfg).some((e) => e.includes(data)),
+        data,
+      );
+    }
+  });
   it("vagas: ativa sem cargo e sem texto de autorização é recusada", () => {
     const ruim = erros(
       aplicarSecao(base(), "vagas", {

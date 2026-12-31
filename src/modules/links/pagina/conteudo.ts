@@ -479,8 +479,10 @@ export function aplicarSecao(
 
 const COR = /^#[0-9a-f]{6}$/i;
 const DATA = /^\d{4}-\d{2}-\d{2}$/;
-const dataOk = (d: string) =>
-  DATA.test(d) && new Date(`${d}T12:00:00Z`).toISOString().slice(0, 10) === d;
+const dataOk = (d: string) => {
+  const t = DATA.test(d) ? Date.parse(`${d}T12:00:00Z`) : NaN;
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d;
+};
 const curto = (v: string | undefined, max: number) => (v ?? "").length <= max;
 
 function fusoOk(f: string): boolean {
