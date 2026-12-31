@@ -6,14 +6,14 @@ import {
 } from "../../pagina/entrega";
 
 const FRASE: Record<Nivel, string> = {
-  muitoRapida: "Entrega muito rápida",
+  ultraRapida: "Entrega ultra rápida",
   rapida: "Entrega rápida",
   longa: "Prazo mais longo",
 };
 const PARADA: Record<Nivel, string> = {
   longa: "Prazo mais longo",
   rapida: "Rápida",
-  muitoRapida: "Muito rápida",
+  ultraRapida: "Ultra rápida",
 };
 
 /**

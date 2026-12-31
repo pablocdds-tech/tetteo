@@ -68,7 +68,7 @@ export async function configurarEntregaAcao(formulario: FormData) {
     await configurarEntrega(ctx, {
       mostrar: texto(formulario, "mostrar") === "sim",
       faixas: {
-        muitoRapida: faixa("muitoRapida"),
+        ultraRapida: faixa("ultraRapida"),
         rapida: faixa("rapida"),
         longa: faixa("longa"),
       },

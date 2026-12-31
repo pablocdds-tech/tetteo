@@ -46,7 +46,7 @@ devolve nome, telefone, endereço, item nem valor.
 
 ## Tempo de entrega, à mão
 
-Em **Página de links → Tempo de entrega**, a equipe toca em Muito rápida,
+Em **Página de links → Tempo de entrega**, a equipe toca em Ultra rápida,
 Rápida, Prazo mais longo ou Entrega pausada, e a página do cliente muda sozinha na leitura seguinte
 (20 s). Não passa por rascunho nem publicação, e pede a permissão
 `links.entrega`.

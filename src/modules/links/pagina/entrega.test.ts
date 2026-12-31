@@ -13,7 +13,7 @@ import type { Loja } from "./types";
 
 const FUSO = "America/Fortaleza";
 const em = (hora: string) => new Date(`${hora}:00-03:00`);
-const com = (nivel: "muitoRapida" | "pausada", hora: string): Entrega => ({
+const com = (nivel: "ultraRapida" | "pausada", hora: string): Entrega => ({
   ...ENTREGA_INICIAL,
   mostrar: true,
   agora: { nivel, em: em(hora).toISOString(), por: "Equipe Fictícia" },
@@ -25,9 +25,9 @@ describe("tempo de entrega escolhido à mão", () => {
     assert.equal(entregaPublica(ENTREGA_INICIAL, FUSO, new Date()), null);
   });
   it("vale até o fim do expediente, mesmo depois da meia-noite", () => {
-    const e = com("muitoRapida", "2027-01-01T19:00");
+    const e = com("ultraRapida", "2027-01-01T19:00");
     for (const h of ["2027-01-01T23:30", "2027-01-02T00:40"])
-      assert.equal(entregaPublica(e, FUSO, em(h))?.nivel, "muitoRapida", h);
+      assert.equal(entregaPublica(e, FUSO, em(h))?.nivel, "ultraRapida", h);
   });
   it("esquecido, no dia seguinte volta para Rápida", () => {
     const p = entregaPublica(
@@ -39,7 +39,7 @@ describe("tempo de entrega escolhido à mão", () => {
   });
   it("não conta ao cliente quem mudou", () => {
     const p = entregaPublica(
-      com("muitoRapida", "2027-01-01T19:00"),
+      com("ultraRapida", "2027-01-01T19:00"),
       FUSO,
       em("2027-01-01T20:00"),
     );
@@ -118,11 +118,11 @@ describe("faixas de tempo", () => {
       /Rápida.*maior/,
     );
     assert.match(
-      validarFaixas({ ...f, muitoRapida: { de: NaN, ate: 30 } })!,
-      /Muito rápida.*minutos/,
+      validarFaixas({ ...f, ultraRapida: { de: NaN, ate: 30 } })!,
+      /Ultra rápida.*minutos/,
     );
     assert.match(
-      validarFaixas({ ...f, muitoRapida: { de: 60, ate: 70 } })!,
+      validarFaixas({ ...f, ultraRapida: { de: 60, ate: 70 } })!,
       /aumentar/,
     );
   });

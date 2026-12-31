@@ -322,7 +322,7 @@ test("tempo de entrega: um toque vale na hora, sem rascunho, e só para quem pod
   assert.equal(estado.ficha, "0.0");
 
   const faixas = {
-    muitoRapida: { de: 15, ate: 25 },
+    ultraRapida: { de: 15, ate: 25 },
     rapida: { de: 30, ate: 45 },
     longa: { de: 50, ate: 75 },
   };
@@ -340,17 +340,17 @@ test("tempo de entrega: um toque vale na hora, sem rascunho, e só para quem pod
 
   const leitora = await cenario(["links.ver"]);
   await assert.rejects(
-    escolherEntrega(leitora.ctx, "muitoRapida"),
+    escolherEntrega(leitora.ctx, "ultraRapida"),
     /permissão/,
   );
   const outra = await cenario();
   assert.equal((await consultarEntrega(outra.ctx)).agora, undefined);
 
   // Publicada, o cliente recebe a escolha sem saber quem fez.
-  await escolherEntrega(outra.ctx, "muitoRapida");
+  await escolherEntrega(outra.ctx, "ultraRapida");
   await salvarSecao(outra.ctx, "marca", marca("Casa"), await ficha(outra.ctx));
   await publicar(outra.ctx, await ficha(outra.ctx));
   const publica = entregaDaPagina((await paginaNoAr())!);
-  assert.equal(publica?.nivel, "muitoRapida");
+  assert.equal(publica?.nivel, "ultraRapida");
   assert.doesNotMatch(JSON.stringify(publica), /Editora/);
 });

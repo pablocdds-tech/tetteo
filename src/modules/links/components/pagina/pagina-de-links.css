@@ -294,7 +294,7 @@
     --tom: var(--cor-destaque);
     padding: 24px 0 0;
   }
-  .entrega[data-nivel="muitoRapida"] {
+  .entrega[data-nivel="ultraRapida"] {
     --ritmo: 1.05s;
     --onde: 90%;
     --tom: var(--cor-aberto);
@@ -376,8 +376,8 @@
   .rota-nomes [data-parada="rapida"] {
     left: 50%;
   }
-  .rota [data-parada="muitoRapida"],
-  .rota-nomes [data-parada="muitoRapida"] {
+  .rota [data-parada="ultraRapida"],
+  .rota-nomes [data-parada="ultraRapida"] {
     left: 90%;
   }
   .rota-pedido {

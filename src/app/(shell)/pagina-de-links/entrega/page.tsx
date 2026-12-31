@@ -19,7 +19,7 @@ import { consultarConteudo } from "@/modules/links/services/conteudo";
 import { consultarEntrega } from "@/modules/links/services/entrega";
 import { medirTempos } from "@/modules/links/services/publico";
 
-const FAIXAS: Nivel[] = ["muitoRapida", "rapida", "longa"];
+const FAIXAS: Nivel[] = ["ultraRapida", "rapida", "longa"];
 
 export default async function TempoDeEntrega() {
   const ctx = await obterContexto();

@@ -8,7 +8,7 @@ import type { Loja } from "./types";
  * Quem está na loja escolhe como a entrega está; a página mostra na hora. O que
  * foi escolhido vale só naquele dia de trabalho: esquecido, volta para "Rápida".
  */
-export const NIVEIS = ["longa", "rapida", "muitoRapida"] as const;
+export const NIVEIS = ["longa", "rapida", "ultraRapida"] as const;
 export type Nivel = (typeof NIVEIS)[number];
 export type Faixa = { de: number; ate: number };
 export type Entrega = {
@@ -18,7 +18,7 @@ export type Entrega = {
   agora?: { nivel: Nivel | "pausada"; em: string; por: string };
 };
 export const ROTULO_NIVEL: Record<Nivel | "pausada", string> = {
-  muitoRapida: "Muito rápida",
+  ultraRapida: "Ultra rápida",
   rapida: "Rápida",
   longa: "Prazo mais longo",
   pausada: "Entrega pausada",
@@ -27,7 +27,7 @@ export const ROTULO_NIVEL: Record<Nivel | "pausada", string> = {
 export const ENTREGA_INICIAL: Entrega = {
   mostrar: false,
   faixas: {
-    muitoRapida: { de: 20, ate: 30 },
+    ultraRapida: { de: 20, ate: 30 },
     rapida: { de: 35, ate: 50 },
     longa: { de: 60, ate: 80 },
   },
@@ -106,7 +106,7 @@ export function validarFaixas(f: Record<Nivel, Faixa>): string | null {
     if (de >= ate)
       return `${ROTULO_NIVEL[n]}: o segundo tempo precisa ser maior que o primeiro.`;
   }
-  if (!(f.muitoRapida.ate <= f.rapida.ate && f.rapida.ate <= f.longa.ate))
-    return "Os tempos precisam aumentar: Muito rápida, Rápida e Prazo mais longo.";
+  if (!(f.ultraRapida.ate <= f.rapida.ate && f.rapida.ate <= f.longa.ate))
+    return "Os tempos precisam aumentar: Ultra rápida, Rápida e Prazo mais longo.";
   return null;
 }
