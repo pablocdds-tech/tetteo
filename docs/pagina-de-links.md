@@ -44,6 +44,19 @@ devolve nome, telefone, endereço, item nem valor.
 - Entrega e "na sua casa" só aparecem depois que a equipe confirma, na tela, que a baixa é
   dada quando o pedido chega ao cliente.
 
+## Tempo de entrega, à mão
+
+Em **Página de links → Tempo de entrega**, a equipe toca em Ultra rápida,
+Rápida, Prazo mais longo ou Entrega pausada, e a página do cliente muda sozinha na leitura seguinte
+(20 s). Não passa por rascunho nem publicação, e pede a permissão
+`links.entrega`.
+
+- A escolha vale só no dia de trabalho, que vira às 5h. Esquecida, volta para Rápida.
+- Some com a loja fechada ou fora do horário de delivery.
+- O cliente recebe o tempo e a hora da confirmação, nunca quem mudou.
+- Fica em `links_pagina.entrega`. Uma ligação futura com o Cardápio Web deve
+  escrever ali, por `services/entrega.ts`, para a tela e a página não mudarem.
+
 ## Reservas
 
 O cliente escolhe pessoas, dia e horário, recebe um código e, com ele e os quatro últimos

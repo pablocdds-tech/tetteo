@@ -31,14 +31,14 @@ const json = (v: unknown) =>
 const ler = (v: Prisma.JsonValue) => v as unknown as ConfiguracaoDoSite;
 type Pagina = Prisma.LinksPaginaGetPayload<object>;
 
-const partida = (ctx: ContextoSessao) =>
+export const conteudoDePartida = (ctx: ContextoSessao) =>
   conteudoInicial(
     ctx.organizacao.nome,
     ctx.unidadeAtiva?.nome ?? ctx.organizacao.nome,
   );
 
 function montar(ctx: ContextoSessao, p: Pagina | null) {
-  const noAr = p?.revisao ? ler(p.conteudo) : partida(ctx);
+  const noAr = p?.revisao ? ler(p.conteudo) : conteudoDePartida(ctx);
   const rascunho = p?.rascunho ? ler(p.rascunho) : null;
   return {
     cfg: rascunho ?? noAr,
@@ -142,7 +142,7 @@ async function gravarRascunho(
     create: {
       ...escopo,
       ...dados,
-      conteudo: json(partida(ctx)),
+      conteudo: json(conteudoDePartida(ctx)),
       rascunhoNumero: 1,
     },
     update: { ...dados, rascunhoNumero: { increment: 1 } },

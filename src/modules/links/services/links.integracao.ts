@@ -17,11 +17,17 @@ import {
 } from "./conteudo";
 import {
   contarToque,
+  entregaDaPagina,
   imagemNoAr,
   medirTempos,
   paginaNoAr,
   receberSugestao,
 } from "./publico";
+import {
+  configurarEntrega,
+  consultarEntrega,
+  escolherEntrega,
+} from "./entrega";
 import {
   arquivarSugestao,
   listarSugestoes,
@@ -302,4 +308,49 @@ test("tempos: valem a primeira hora de cada etapa e só as entregas", async () =
     (await medirTempos(outra.escopo, cfg, agora, true)).mostrar,
     false,
   );
+});
+
+test("tempo de entrega: um toque vale na hora, sem rascunho, e só para quem pode", async () => {
+  const { ctx } = await cenario(["links.ver", "links.entrega"]);
+  assert.equal((await consultarEntrega(ctx)).mostrar, false);
+  await escolherEntrega(ctx, "longa");
+  const depois = await consultarEntrega(ctx);
+  assert.equal(depois.mostrar, true);
+  assert.equal(depois.agora?.nivel, "longa");
+  const estado = await consultarConteudo(ctx);
+  assert.equal(estado.rascunho, null);
+  assert.equal(estado.ficha, "0.0");
+
+  const faixas = {
+    ultraRapida: { de: 15, ate: 25 },
+    rapida: { de: 30, ate: 45 },
+    longa: { de: 50, ate: 75 },
+  };
+  await configurarEntrega(ctx, { mostrar: true, faixas });
+  assert.equal((await consultarEntrega(ctx)).agora?.nivel, "longa");
+  assert.throws(
+    () =>
+      configurarEntrega(ctx, {
+        mostrar: true,
+        faixas: { ...faixas, rapida: { de: 45, ate: 30 } },
+      }),
+    /maior/,
+  );
+  assert.throws(() => escolherEntrega(ctx, "voando"), /Escolha/);
+
+  const leitora = await cenario(["links.ver"]);
+  await assert.rejects(
+    escolherEntrega(leitora.ctx, "ultraRapida"),
+    /permissão/,
+  );
+  const outra = await cenario();
+  assert.equal((await consultarEntrega(outra.ctx)).agora, undefined);
+
+  // Publicada, o cliente recebe a escolha sem saber quem fez.
+  await escolherEntrega(outra.ctx, "ultraRapida");
+  await salvarSecao(outra.ctx, "marca", marca("Casa"), await ficha(outra.ctx));
+  await publicar(outra.ctx, await ficha(outra.ctx));
+  const publica = entregaDaPagina((await paginaNoAr())!);
+  assert.equal(publica?.nivel, "ultraRapida");
+  assert.doesNotMatch(JSON.stringify(publica), /Editora/);
 });
