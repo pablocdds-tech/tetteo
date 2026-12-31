@@ -1,9 +1,27 @@
 import { minutos } from "./horarios";
 import { alocarMesas, mesasLivres, type Reserva } from "./reservas";
-import type { Loja } from "./types";
+import type { Loja, Mesa } from "./types";
 
 /** Reserva feita em outro canal (o atendimento por WhatsApp): só hora e pessoas. */
 export type ReservaDeOutroCanal = { hora: string; pessoas: number };
+
+/**
+ * As mesas de um grupo que já foi confirmado em outro canal. Se nenhuma junção
+ * prevista o comporta, ele vem do mesmo jeito: ocupa as maiores mesas livres até
+ * caber, em vez de sumir da conta e deixar a mesa ser vendida de novo.
+ */
+function mesasPara(livres: Mesa[], pessoas: number): string[] {
+  const previstas = alocarMesas(livres, pessoas);
+  if (previstas) return previstas;
+  const usadas: string[] = [];
+  let lugares = 0;
+  for (const m of [...livres].sort((a, b) => b.lugares - a.lugares)) {
+    if (lugares >= pessoas) break;
+    usadas.push(m.id);
+    lugares += m.lugares;
+  }
+  return usadas;
+}
 
 /**
  * Junta às reservas da página as que o atendimento já confirmou, para as duas
@@ -32,9 +50,7 @@ export function comOutrosCanais(
       inicioMin,
       fimMin: inicioMin + regras.duracaoMin,
       pessoas: o.pessoas,
-      mesas:
-        alocarMesas(mesasLivres(regras, daLoja, data, inicioMin), o.pessoas) ??
-        [],
+      mesas: mesasPara(mesasLivres(regras, daLoja, data, inicioMin), o.pessoas),
       nome: "",
       telefone: "",
       status: "confirmada",

@@ -50,9 +50,10 @@ O cliente escolhe pessoas, dia e horário, recebe um código e, com ele e os qua
 números do WhatsApp, acompanha ou cancela. A equipe confirma em **Reservas**.
 
 O salão é um só. A conta de mesas junta as reservas da página com as que o atendimento por
-WhatsApp já confirmou, e o atendimento conta as da página no mesmo horário
+WhatsApp já confirmou, e o atendimento conta as da página enquanto a mesa está ocupada
 (`src/server/atendimento-reservas.ts`). A reserva do atendimento não tem mesa marcada: na conta,
-ocupa a que seria dada a um grupo daquele tamanho, na primeira loja com reservas.
+ocupa a que seria dada a um grupo daquele tamanho (ou as maiores livres, se ele não couber em
+nenhuma junção), na primeira loja com reservas.
 
 As regras (mesas, duração, antecedência) ficam em Conteúdo, dentro da loja. Fechar horário não
 mexe em quem já reservou.

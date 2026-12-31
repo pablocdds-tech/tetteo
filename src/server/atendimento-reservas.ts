@@ -57,19 +57,23 @@ export async function bookingCapacityLock(
   const key =
     account.mode === "DEMO"
       ? `virtual-slot:${scope.accountId}:${date}:${time}`
-      : `av:capacity:${scope.organizationId}:${scope.storeId}:${date}:${time}`;
+      : unitDayKey(
+          { organizacaoId: scope.organizationId, unidadeId: scope.storeId },
+          date,
+        );
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key},0))`;
 }
 type UnitScope = { organizacaoId: string; unidadeId: string };
+/** Por dia, e não por horário: quem chega às 19h ainda ocupa a mesa às 19h30. */
+const unitDayKey = (scope: UnitScope, date: string) =>
+  `av:capacity:${scope.organizacaoId}:${scope.unidadeId}:${date}`;
 /** A mesma trava do atendimento, para quem reserva por fora de um canal. */
 export async function unitCapacityLock(
   tx: Prisma.TransactionClient,
   scope: UnitScope,
   date: string,
-  time: string,
 ) {
-  const key = `av:capacity:${scope.organizacaoId}:${scope.unidadeId}:${date}:${time}`;
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${key},0))`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${unitDayKey(scope, date)},0))`;
 }
 /** O que o atendimento já confirmou no dia, sem dado de quem reservou. */
 export async function liveReservationsOfDay(
@@ -115,18 +119,22 @@ export async function bookedPartySize(
   });
   const assistant = used._sum.partySize ?? 0;
   if (account.mode === "DEMO") return assistant;
-  // As reservas da página de links ocupam o mesmo salão.
-  const page = await tx.linksReserva.aggregate({
+  // As reservas da página de links ocupam o mesmo salão, do começo ao fim. A
+  // grade do atendimento não diz quanto a mesa dura: vale a duração da página.
+  const [h, m] = time.split(":").map(Number);
+  const start = h * 60 + m;
+  const page = await tx.linksReserva.findMany({
     where: {
       organizacaoId: scope.organizationId,
       unidadeId: scope.storeId,
       data: date,
-      hora: time,
       status: { in: ["solicitada", "confirmada", "compareceu"] },
     },
-    _sum: { pessoas: true },
+    select: { pessoas: true, inicioMin: true, fimMin: true },
   });
-  return assistant + (page._sum.pessoas ?? 0);
+  return page
+    .filter((r) => Math.abs(start - r.inicioMin) < r.fimMin - r.inicioMin)
+    .reduce((total, r) => total + r.pessoas, assistant);
 }
 export async function setLiveBookingCapacity(
   tx: Prisma.TransactionClient,

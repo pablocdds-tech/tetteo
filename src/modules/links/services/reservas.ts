@@ -141,9 +141,8 @@ export async function criarReserva(
 ): Promise<Reserva> {
   return db.$transaction(async (tx) => {
     await travarUnidade(tx, pagina);
-    // Só depois de conferir o formato: data e hora entram na chave da trava.
-    if (dataValida(d.data) && /^\d{2}:\d{2}$/.test(d.hora))
-      await unitCapacityLock(tx, pagina, d.data, d.hora);
+    // Só depois de conferir o formato: a data entra na chave da trava.
+    if (dataValida(d.data)) await unitCapacityLock(tx, pagina, d.data);
     const { cfg, reservas } = dataValida(d.data)
       ? await diaDaPagina(tx, pagina, d.data)
       : { cfg: pagina.cfg, reservas: [] };

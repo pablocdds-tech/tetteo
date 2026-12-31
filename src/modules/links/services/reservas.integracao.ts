@@ -267,6 +267,18 @@ test("página e atendimento por WhatsApp contam o mesmo salão", async () => {
   assert.equal((await livre(pagina, "19:00")).disponivel, false);
   // E o atendimento enxerga a da página.
   assert.equal(await bookedPartySize(db, escopoAv, DIA, "19:00"), 8);
+  // Quem chegou às 19h fica 90 minutos: ocupa 18h e 20h, mas não 17h30 nem 20h30.
+  for (const [hora, ocupados] of [
+    ["17:30", 0],
+    ["18:00", 4],
+    ["20:00", 4],
+    ["20:30", 0],
+  ] as const)
+    assert.equal(
+      await bookedPartySize(db, escopoAv, DIA, hora),
+      ocupados,
+      hora,
+    );
   const dia = await reservasDoDia(ctx, DIA);
   assert.deepEqual(dia.peloAtendimento, [{ hora: "19:00", pessoas: 4 }]);
   assert.doesNotMatch(
