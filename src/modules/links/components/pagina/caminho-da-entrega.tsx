@@ -6,9 +6,9 @@ import {
 } from "../../pagina/entrega";
 
 const FRASE: Record<Nivel, string> = {
-  muitoRapida: "A entrega está muito rápida",
-  rapida: "A entrega está rápida",
-  longa: "A entrega está com prazo mais longo",
+  muitoRapida: "Entrega muito rápida",
+  rapida: "Entrega rápida",
+  longa: "Prazo mais longo",
 };
 const PARADA: Record<Nivel, string> = {
   longa: "Prazo mais longo",
@@ -26,7 +26,7 @@ export function CaminhoDaEntrega({ entrega }: { entrega: EntregaPublica }) {
   if (nivel === "pausada")
     return (
       <section className="entrega pausada" aria-label="Entrega">
-        <p className="entrega-frase">Estamos sem entrega agora</p>
+        <p className="entrega-frase">Sem entrega agora</p>
         <p className="entrega-nota">Quando voltar, o tempo aparece aqui.</p>
       </section>
     );
