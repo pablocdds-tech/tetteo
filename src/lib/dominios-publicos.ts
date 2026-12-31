@@ -239,6 +239,15 @@ export const ehLinks = ehCardapio;
 /** O mesmo critério do filtro em `src/proxy.ts`. */
 export const ehHostDeLinks = (h: Pick<Headers, "get">) =>
   /^links\./i.test(h.get("host") ?? "");
+const LEITURA_DOS_LINKS = ["/api/tempos", "/api/reservas/disponibilidade"];
+const ENVIOS_DOS_LINKS = [
+  "/api/sugestoes",
+  "/api/toques",
+  "/api/reservas",
+  "/api/reservas/consulta",
+  "/api/reservas/cancelar",
+  "/api/candidaturas",
+];
 export function destinoNosLinks(
   caminho: string,
   metodo: string,
@@ -248,11 +257,13 @@ export function destinoNosLinks(
   // `/links` é o caminho que já circulou por aí: continua valendo.
   if (leitura && (caminho === "/" || caminho === "/links"))
     return { interno: "/bio" };
+  if (leitura && (caminho === "/reservas" || caminho === "/trabalhe"))
+    return { interno: `/bio${caminho}` };
   if (
     leitura
-      ? caminho === "/api/tempos" || /^\/foto\/[a-z0-9]{20,40}$/.test(caminho)
-      : metodo === "POST" &&
-        (caminho === "/api/sugestoes" || caminho === "/api/toques")
+      ? LEITURA_DOS_LINKS.includes(caminho) ||
+        /^\/foto\/[a-z0-9]{20,40}$/.test(caminho)
+      : metodo === "POST" && ENVIOS_DOS_LINKS.includes(caminho)
   )
     return { interno: `/bio${caminho}` };
   return { status: 404 };

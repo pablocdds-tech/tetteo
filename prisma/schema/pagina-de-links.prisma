@@ -14,6 +14,8 @@ model LinksPagina {
   rascunho Json?
   rascunhoEm DateTime?
   rascunhoPor String?
+  /// Número de atendimento que envia os avisos de reserva. Nulo = desligado.
+  canalAvisosId String?
   criadoEm DateTime @default(now())
   atualizadoEm DateTime @updatedAt
   @@unique([organizacaoId, unidadeId])
@@ -59,4 +61,92 @@ model LinksContagem {
   total Int @default(0)
   @@unique([organizacaoId, unidadeId, dia, evento])
   @@map("links_contagem")
+}
+
+/// Reserva de mesa feita pelo cliente na página.
+model LinksReserva {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  /// O que o cliente usa para acompanhar, junto do fim do WhatsApp.
+  codigo String @unique
+  /// Loja dentro do conteúdo da página.
+  lojaId String
+  data String
+  hora String
+  inicioMin Int
+  fimMin Int
+  pessoas Int
+  mesas String[]
+  ambiente String?
+  nome String
+  telefone String
+  motivo String?
+  observacoes String?
+  status String @default("solicitada")
+  historico Json @default("[]")
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  avisos LinksAviso[]
+  @@index([organizacaoId, unidadeId, data, status])
+  @@map("links_reserva")
+}
+
+/// Horário que a loja fechou para reservas.
+model LinksBloqueio {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  lojaId String
+  data String
+  inicio String?
+  fim String?
+  motivo String?
+  criadoPor String
+  criadoEm DateTime @default(now())
+  @@index([organizacaoId, unidadeId, data])
+  @@map("links_bloqueio")
+}
+
+/// Cada tentativa de aviso por WhatsApp. Sem telefone e sem o texto enviado.
+model LinksAviso {
+  id String @id @default(uuid())
+  reservaId String
+  reserva LinksReserva @relation(fields: [reservaId], references: [id], onDelete: Cascade)
+  tipo String
+  destino String
+  /// Nasce "incerto": se o servidor cair no meio, ninguém repete sem olhar.
+  resultado String @default("incerto")
+  motivo String?
+  idMensagem String?
+  reenviadoPor String?
+  quando DateTime @default(now())
+  @@index([reservaId, tipo, quando])
+  @@map("links_aviso")
+}
+
+/// Candidatura a uma vaga. O currículo é arquivo privado.
+model LinksCandidatura {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  nome String
+  telefone String
+  email String?
+  bairro String?
+  cargos String[]
+  turnos String[]
+  lojaId String?
+  fimDeSemana Boolean?
+  transporte Boolean?
+  experiencia String?
+  motivo String?
+  curriculoId String? @unique
+  /// O texto que a pessoa aceitou, como estava na hora.
+  consentimento String
+  status String @default("nova")
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@index([organizacaoId, unidadeId, status, criadoEm])
+  @@map("links_candidatura")
 }

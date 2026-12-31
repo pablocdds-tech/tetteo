@@ -44,6 +44,7 @@ function montar(ctx: ContextoSessao, p: Pagina | null) {
     cfg: rascunho ?? noAr,
     ficha: `${p?.revisao ?? 0}.${p?.rascunhoNumero ?? 0}`,
     publicada: p?.publicada ?? false,
+    canalAvisosId: p?.canalAvisosId ?? null,
     noAr: {
       revisao: p?.revisao ?? 0,
       em: p?.publicadoEm?.toISOString() ?? null,

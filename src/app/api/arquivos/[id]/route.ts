@@ -1,5 +1,6 @@
 import { obterContexto, pode } from "@/core/sessao/contexto";
 import { lerArquivo } from "@/server/arquivos";
+import { ENTIDADE_CURRICULO } from "@/server/curriculo-privado";
 
 /**
  * GET /api/arquivos/<id> — entrega de arquivo privado.
@@ -26,6 +27,8 @@ export async function GET(
   if (
     // Evidências de checklist exigem a rota que valida vínculo e unidade ativa.
     registro.entidade === "RespostaItem" ||
+    // Currículo tem rota própria, que registra quem abriu.
+    registro.entidade === ENTIDADE_CURRICULO ||
     registro.organizacaoId !== ctx.organizacao.id ||
     !lojaVisivel ||
     !pode(ctx, registro.permissaoLeitura)

@@ -39,7 +39,13 @@ describe("porta de entrada da página de links", () => {
       ["/?o=bio", "/bio"],
       ["/links", "/bio"],
       [`/foto/${foto}`, `/bio/foto/${foto}`],
+      ["/reservas", "/bio/reservas"],
+      ["/trabalhe", "/bio/trabalhe"],
       ["/api/tempos", "/bio/api/tempos"],
+      [
+        "/api/reservas/disponibilidade?data=2027-01-01",
+        "/bio/api/reservas/disponibilidade",
+      ],
     ]) {
       const r = await pedir("links.example.com", caminho);
       assert.equal(r.status, 200, caminho);
@@ -49,7 +55,14 @@ describe("porta de entrada da página de links", () => {
       );
       assert.equal(r.headers.get("x-frame-options"), "DENY");
     }
-    for (const caminho of ["/api/sugestoes", "/api/toques"]) {
+    for (const caminho of [
+      "/api/sugestoes",
+      "/api/toques",
+      "/api/reservas",
+      "/api/reservas/consulta",
+      "/api/reservas/cancelar",
+      "/api/candidaturas",
+    ]) {
       const envio = await pedir("links.example.com", caminho, "POST");
       assert.equal(
         new URL(envio.headers.get("x-middleware-rewrite")!).pathname,
@@ -66,6 +79,8 @@ describe("porta de entrada da página de links", () => {
       "/pagina-de-links/previa",
       "/api/auth/session",
       "/api/arquivos/x",
+      "/api/pagina-de-links/curriculo/x",
+      "/pagina-de-links/reservas",
       "/api/severina/tick",
       "/pedir",
       "/bio",

@@ -22,6 +22,7 @@ import { Instagram } from "./instagram";
 import { Mascote } from "./mascote";
 import { Sugestao } from "./sugestao";
 import { classes } from "./classes";
+import { registrarToque } from "./toque";
 
 type Props = {
   cfg: ConfiguracaoDoSite;
@@ -56,18 +57,9 @@ export function PaginaDeLinks({
     };
   }, []);
 
-  /** Só o nome do toque: a contagem é uma soma por dia, sem dado de quem tocou. */
   const registrar = useCallback(
     (evento: NomeDoEvento) => {
-      if (previa) return;
-      try {
-        navigator.sendBeacon?.(
-          "/api/toques",
-          new Blob([JSON.stringify({ evento })], { type: "application/json" }),
-        );
-      } catch {
-        /* contar nunca pode quebrar a página */
-      }
+      if (!previa) registrarToque(evento);
     },
     [previa],
   );
