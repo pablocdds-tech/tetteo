@@ -1,5 +1,9 @@
 # Registro de mudanças
 
+## 0.8.0 — 31/12/2026
+
+- Imagem Docker de produção (saída `standalone`), verificação de saúde em `/api/saude` e passo a passo de publicação no Dokploy.
+
 ## 0.7.0 — 31/12/2026
 
 - Lembrete automático na véspera da reserva, por WhatsApp, para reservas confirmadas.

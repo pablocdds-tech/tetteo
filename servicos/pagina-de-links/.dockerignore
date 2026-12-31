@@ -1,0 +1,13 @@
+# Tudo que não deve entrar na imagem.
+node_modules
+.next
+.dados
+tests
+tools
+docs
+*.md
+!README.md
+.env
+.env.*
+!.env.example
+tsconfig.tsbuildinfo
