@@ -2,35 +2,27 @@ import { z } from "zod";
 
 import { acharUnidade } from "@/core/agente/contexto";
 import { contextoDeFundo } from "@/core/sessao/nucleo";
-import { mascararTelefone } from "@/lib/telefone";
 import { AVISOS } from "@/modules/duke/avisos";
 import {
   canalDoDono,
-  contasParticularesDoDono,
   definirUnidadePadrao,
-  ligarCanal,
   NOME_DE_INSTANCIA,
   pausarCanal,
 } from "@/modules/duke/services/canal";
 import { donoPorEmail } from "@/modules/duke/services/dono";
 import {
-  aparelhoPareado,
   gerarCodigoDePareamento,
   revogarPareamento,
 } from "@/modules/duke/services/pareamento";
 import { ErroDeFerramenta } from "@/server/agente/ferramenta";
 
+import { ligarNumero, situacaoDoNumero } from "../_costura/numero";
 import { abrirPortaInterna, responder } from "../_costura/porta-interna";
-import {
-  enderecoDoWebhook,
-  EVENTOS_DO_DUKE,
-  provedorDoAmbiente,
-  type ProvedorDoCanal,
-} from "../_costura/provedor";
+import { provedorDoAmbiente, type ProvedorDoCanal } from "../_costura/provedor";
 
 /**
  * A PORTA DO CANAL — o que o dono faz com o número do Duke, do computador
- * dele, enquanto a tela não existe (ela chega no marco 5).
+ * dele. A tela do Duke faz o mesmo, pela sessão dele no Tetteo.
  *
  *   situacao   o número ligado, o aparelho pareado e de onde escolher
  *   ligar      liga o Duke a uma instância do Evolution e aponta o webhook
@@ -101,67 +93,19 @@ export async function receberCanal(
     if (!pedido.instancia) {
       return responder(400, { ok: false, erro: "informe a instância" });
     }
-    const provedor = provedorDe({ instancia: pedido.instancia });
-    if (!provedor) {
-      return responder(503, {
-        ok: false,
-        erro: "o Evolution não está configurado no servidor",
-      });
-    }
-    // Antes de gravar: a instância já entrega mensagens a outro sistema?
-    const atual = await provedor.lerEventos();
-    if (!atual.ok) {
-      return responder(502, {
-        ok: false,
-        erro: "o Evolution não respondeu sobre essa instância",
-      });
-    }
-    const jaEhDoDuke = (url: string | null, canalId: string) =>
-      url !== null && url === enderecoDoWebhook(canalId, env);
-    const existente = await canalDoDono(conexao.usuarioId);
-    if (
-      atual.valor.ativo &&
-      atual.valor.url &&
-      !(existente && jaEhDoDuke(atual.valor.url, existente.id)) &&
-      !pedido.substituir
-    ) {
-      return responder(409, {
-        ok: false,
-        erro: "essa instância já entrega as mensagens a outro sistema: repita confirmando a troca",
-      });
-    }
-
-    const ligacao = await ligarCanal({
+    const ligacao = await ligarNumero({
       conexao,
       instancia: pedido.instancia,
+      substituir: pedido.substituir === true,
+      provedor: provedorDe,
       env,
     });
     if (!ligacao.ok) {
-      console.warn(`[duke] canal recusado (${ligacao.status})`);
       return responder(ligacao.status, { ok: false, erro: ligacao.erro });
     }
-    const url = enderecoDoWebhook(ligacao.canal.id, env);
-    if (!url) {
-      return responder(503, {
-        ok: false,
-        erro: "o endereço público do Tetteo (APP_URL) precisa ser https",
-      });
-    }
-    const configurado = await provedor.configurarEventos({
-      url,
-      senha: ligacao.segredo,
-      eventos: EVENTOS_DO_DUKE,
-    });
-    if (!configurado.ok) {
-      return responder(502, {
-        ok: false,
-        erro: "o canal foi gravado, mas o Evolution não aceitou o webhook: repita o comando",
-      });
-    }
-    console.info("[duke] canal ligado");
     return responder(200, {
       ok: true,
-      instancia: ligacao.canal.instancia,
+      instancia: ligacao.instancia,
       criado: ligacao.criado,
     });
   }
@@ -169,41 +113,18 @@ export async function receberCanal(
   const canal = await canalDoDono(conexao.usuarioId);
 
   if (pedido.acao === "situacao") {
-    const provedor = canal ? provedorDe(canal) : null;
-    const [conexaoDoNumero, webhook, aparelho, contas] = await Promise.all([
-      provedor?.consultarConexao() ?? null,
-      provedor?.lerEventos() ?? null,
-      canal ? aparelhoPareado(canal.id) : null,
-      contasParticularesDoDono(conexao.organizacaoId, conexao.usuarioId),
-    ]);
-    const sessao = await contextoDeFundo(conexao.usuarioId, null);
+    const situacao = await situacaoDoNumero({
+      conexao,
+      canal,
+      provedor: provedorDe,
+      env,
+    });
     return responder(200, {
       ok: true,
-      canal: canal
-        ? {
-            instancia: canal.instancia,
-            pausado: canal.pausado,
-            unidadePadrao:
-              sessao?.unidadesVisiveis.find(
-                (u) => u.id === canal.unidadePadraoId,
-              )?.nome ?? null,
-            ultimaMensagemRecebidaEm:
-              canal.webhookVistoEm?.toISOString() ?? null,
-            numeroConectado:
-              conexaoDoNumero?.tipo === "ok"
-                ? conexaoDoNumero.estado === "CONECTADO"
-                : null,
-            webhookNoDuke:
-              webhook?.ok === true
-                ? webhook.valor.ativo &&
-                  webhook.valor.url === enderecoDoWebhook(canal.id, env)
-                : null,
-          }
-        : null,
-      // Só os últimos dígitos: o telefone inteiro não sai do servidor.
-      aparelho: aparelho ? mascararTelefone(aparelho.telefone) : null,
+      canal: situacao.canal,
+      aparelho: situacao.aparelho,
       modelo: conexao.modelo,
-      contasParticulares: contas,
+      contasParticulares: situacao.contasParticulares,
     });
   }
 

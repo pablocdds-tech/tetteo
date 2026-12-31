@@ -249,6 +249,11 @@ gravar, o token novo se perde e é preciso entrar de novo.
 apaga os tokens e mantém o mapeamento. Se a revogação não for confirmada, a
 tela diz isso e aponta para as configurações do ChatGPT.
 
+Os tokens são apagados mesmo sem a confirmação: quem pediu para desconectar
+quer o Tetteo sem a credencial. Desconectar usa a mesma trava da renovação.
+O endereço confirmado em 31/12/2026, lido da descoberta, fica em
+`auth.openai.com`; o código não o escreve, lê da descoberta a cada vez.
+
 ---
 
 ## 6. O motor ChatGPT
@@ -294,8 +299,9 @@ clientes (Severina › Atendimentos). Para virar o número do Duke:
 2. O Pablo informa o nome da instância na tela do Duke. O servidor usa a
    credencial administrativa do Evolution que já está no ambiente para apontar
    o webhook da instância para `POST /api/duke/whatsapp/<canal>`, com um
-   segredo próprio. Nenhuma chave é digitada. (Até a tela existir, no marco 5,
-   isso é feito pelo comando `canal`, do computador dele — plano do marco 3.)
+   segredo próprio. Nenhuma chave é digitada. Pela tela, o número só pode vir
+   de uma conta particular dele em Atendimentos. (O comando `canal`, do
+   computador dele, faz o mesmo — plano do marco 3.)
 
 Existe um Duke por organização, com um dono e um número.
 
@@ -304,8 +310,8 @@ Existe um Duke por organização, com um dono e um número.
 O Duke só existe para um aparelho: o do Pablo.
 
 - A tela mostra um código de 6 dígitos, válido por 10 minutos e de uso único.
-  Cinco tentativas erradas invalidam o código. (Até a tela existir, quem
-  mostra o código é o comando `canal --parear`.)
+  Cinco tentativas erradas invalidam o código. O código aparece uma vez e
+  não entra em endereço. (O comando `canal --parear` também o mostra.)
 - O Pablo envia esse código do WhatsApp dele para o JB.
 - O servidor liga ao Duke o telefone que o WhatsApp atestou para aquela
   mensagem e o identificador do contato. O texto da mensagem nunca prova
@@ -510,6 +516,18 @@ os tokens do `DESIGN.md`. Não há conversa pela tela.
 confere que o usuário da sessão é o dono do Duke. Outro diretor, mesmo com
 todas as permissões, não abre a tela.
 
+Como ficou no marco 5:
+
+- São duas páginas: o painel (`/duke`) e o histórico (`/duke/historico`).
+- O login não é feito pela tela. O "passo a passo" são os comandos do
+  computador do dono; nenhum token passa pelo navegador.
+- A lista de modelos é pedida à OpenAI só quando o dono vai trocar.
+- Outro diretor vê o ícone, porque tem a permissão, e encontra uma tela que
+  diz que o Duke é pessoal, sem dado nenhum. Quem não tem a permissão recebe
+  página inexistente.
+- O histórico não mostra o resultado bruto das consultas: só o nome, o que foi
+  pedido, se deu certo e a duração.
+
 As diretrizes de interface da OpenAI entram assim:
 
 - o passo de conectar usa o rótulo **Continuar com ChatGPT**;
@@ -518,7 +536,9 @@ As diretrizes de interface da OpenAI entram assim:
 - o bloco de conexão mostra **Usando o plano do ChatGPT** e o link
   **Gerenciar uso** para `https://chatgpt.com/settings/usage`;
 - ao bater o limite, a tela mostra **Limite de uso atingido**, com
-  **Gerenciar uso** como ação principal.
+  **Gerenciar uso** como ação principal. Vale a última coisa que o Duke disse
+  ao dono: se foi o aviso do limite, a faixa aparece, e some na primeira
+  resposta de verdade. A OpenAI não informa quando o limite volta.
 
 ---
 

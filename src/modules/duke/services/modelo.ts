@@ -1,7 +1,10 @@
 import { z } from "zod";
 
 import { FalhaDoMotor } from "@/server/agente/tipos";
-import { escolherModelo } from "@/server/ia/chatgpt-plano/conexao";
+import {
+  escolherModelo,
+  type ConexaoDoDuke,
+} from "@/server/ia/chatgpt-plano/conexao";
 import {
   listarModelos,
   type ModeloDisponivel,
@@ -64,7 +67,18 @@ export async function modeloDoDuke(
 
   const dono = await donoPorEmail(lido.data.usuarioEmail);
   if (!dono.ok) return recusa(dono.status, dono.erro);
-  const { conexao } = dono;
+  return modeloDaConexao(dono.conexao, lido.data.modelo, deps);
+}
+
+/**
+ * O mesmo, para quem já sabe de quem é a conexão: a tela, que identifica o
+ * dono pela sessão. Sem `pedido`, só lista.
+ */
+export async function modeloDaConexao(
+  conexao: ConexaoDoDuke,
+  pedido: string | undefined,
+  deps: { modelos?: (conexaoId: string) => Promise<ModeloDisponivel[]> } = {},
+): Promise<ResultadoDoModelo> {
   if (conexao.situacao !== "ATIVA") {
     return recusa(409, "a conexão com o ChatGPT precisa de um novo login");
   }
@@ -82,7 +96,6 @@ export async function modeloDoDuke(
     throw erro;
   }
 
-  const pedido = lido.data.modelo;
   if (pedido === undefined) {
     return { ok: true, modelo: conexao.modelo, mudou: false, disponiveis };
   }
