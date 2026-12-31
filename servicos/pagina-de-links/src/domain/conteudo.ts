@@ -396,6 +396,14 @@ export function aplicarSecao(
         combinados: linhasDeTexto(c["reservas.combinados"] ?? ""),
       };
       break;
+    case "indicadores": {
+      // Desmarcar não apaga uma fonte vinda do arquivo de partida (previsão, demonstração).
+      if (marcado(c, "medir")) cfg.metricas.fonte = "cardapioweb";
+      else if (cfg.metricas.fonte === "cardapioweb")
+        cfg.metricas.fonte = "nenhuma";
+      cfg.metricas.baixaNaEntrega = marcado(c, "baixaNaEntrega");
+      break;
+    }
     case "avisos": {
       const ativos: Partial<Record<TipoDeAviso, boolean>> = {};
       const modelos: Partial<Record<TipoDeAviso, string>> = {};
@@ -827,6 +835,7 @@ export function resumoDasMudancas(
   mudou("Mascote", [noAr.mascote, rascunho.mascote]);
   mudou("Vagas", [noAr.vagas, rascunho.vagas]);
   mudou("Textos das reservas", [noAr.reservas, rascunho.reservas]);
+  mudou("Tempos ao vivo", [noAr.metricas, rascunho.metricas]);
   mudou("Avisos por WhatsApp", [noAr.avisos, rascunho.avisos]);
   return m;
 }

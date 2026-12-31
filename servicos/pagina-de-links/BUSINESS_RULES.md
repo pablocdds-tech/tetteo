@@ -132,3 +132,15 @@ Outras propostas:
 | AV11 | O lembrete automático sai da hora configurada (08h a 20h, padrão 10h) até as 21h; fora disso, só pelo botão do painel                                      |
 | AV12 | Falhando sempre, o automático tenta três vezes e desiste daquela reserva; o botão do painel ainda tenta                                                    |
 | AV13 | O botão "Enviar agora os lembretes de amanhã" respeita todas as outras regras: só confirmadas, só de amanhã, uma vez cada                                  |
+
+### Tempos ao vivo medidos (todas propostas)
+
+| #    | Regra                                                                                                                                             |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TV01 | Fonte: pedidos do Cardápio Web, só situação e horários. Nome, telefone, endereço, itens e valores não são lidos nem guardados                     |
+| TV02 | A hora de cada etapa é a da primeira vez em que o pedido aparece nela: confirmado, pronto, saiu, entregue ou finalizado                           |
+| TV03 | Sem "pronto" marcado, a saída vale como limite do tempo de cozinha                                                                                |
+| TV04 | "Entrega" (saída até a baixa) e "Na sua casa" (pedido até a baixa) só aparecem se a loja confirmar no painel que dá a baixa quando o pedido chega |
+| TV05 | Baixas a 15 s ou menos uma da outra são descartadas: indicam baixa em sequência na tela                                                           |
+| TV06 | Média da última hora; com menos de 3 pedidos, média de hoje, dita assim na tela; sem 3 pedidos no dia, nada aparece                               |
+| TV07 | Sem leitura do Cardápio Web há mais de 3 minutos, os números somem                                                                                |

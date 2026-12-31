@@ -169,7 +169,7 @@ export function limparFalhas(chave: string): void {
 
 /** Um documento JSON inteiro (configuração publicada, versões). */
 export async function lerDocumento<T>(
-  nome: "configuracao" | "versoes" | "rascunho",
+  nome: "configuracao" | "versoes" | "rascunho" | "pedidos",
 ): Promise<T | null> {
   try {
     return JSON.parse(
@@ -181,7 +181,7 @@ export async function lerDocumento<T>(
 }
 
 export async function gravarDocumento<T>(
-  nome: "configuracao" | "versoes" | "rascunho",
+  nome: "configuracao" | "versoes" | "rascunho" | "pedidos",
   doc: T,
 ): Promise<void> {
   await fs.mkdir(pasta(), { recursive: true });
