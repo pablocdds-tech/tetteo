@@ -6,7 +6,7 @@
  *   npx tsx scripts/chatgpt-plano/duke.ts enviar --email <login no Tetteo>
  *   npx tsx scripts/chatgpt-plano/duke.ts situacao
  *   npx tsx scripts/chatgpt-plano/duke.ts modelo --email <login no Tetteo> [--modelo <slug>]
- *   npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login no Tetteo> --pergunta "<texto>" [--unidade <nome>]
+ *   npx tsx scripts/chatgpt-plano/duke.ts perguntar --email <login no Tetteo> --pergunta "<texto>" [--unidade <nome>] [--foto <arquivo>] [--depois "<pergunta seguinte>"]
  *   npx tsx scripts/chatgpt-plano/duke.ts canal --email <login no Tetteo> [--ligar <instância> [--substituir]] [--parear] [--desparear] [--pausar] [--retomar] [--unidade <nome>] [--sem-unidade]
  *
  * O retorno do login oficial da OpenAI é em 127.0.0.1, que só alcança o
@@ -68,6 +68,7 @@ import {
   renovarTokens,
   trocarCodigo,
 } from "../../src/server/ia/chatgpt-plano/tokens";
+import { tipoPelaAssinatura } from "../../src/server/tipo-de-arquivo";
 
 // ---------------------------------------------------------------------------
 // Os arquivos locais — fora de qualquer repositório, só do usuário.
@@ -592,26 +593,26 @@ async function modelo(
   );
 }
 
-async function perguntar(
-  email: string,
-  pergunta: string,
-  unidade: string | undefined,
-): Promise<void> {
-  const resposta = await chamarServidor("prova", {
-    usuarioEmail: email,
-    pergunta,
-    ...(unidade ? { unidade } : {}),
-  });
-  const corpo = lerJson(resposta.texto);
-  if (resposta.status !== 200 || corpo?.ok !== true) {
-    throw new Error(`O Duke não respondeu: ${motivo(resposta)}`);
+/** A foto de teste da prova: lida do disco e conferida pelos bytes. */
+async function fotoDaProva(
+  caminho: string,
+): Promise<{ mime: string; base64: string }> {
+  const bytes = await readFile(caminho);
+  const mime = tipoPelaAssinatura(bytes);
+  if (!mime) throw new Error("A foto precisa ser JPG, PNG ou WebP.");
+  if (bytes.length > 1024 * 1024) {
+    throw new Error("A foto da prova pode ter até 1 MB.");
   }
+  return { mime, base64: bytes.toString("base64") };
+}
 
+/** A resposta do Duke e o resumo do que o ciclo fez para chegar a ela. */
+function mostrar(corpo: Record<string, unknown>): void {
   console.log(`Duke: ${String(corpo.resposta)}`);
   console.log("");
   if (corpo.desfecho !== "resposta") {
     console.log(
-      `(Aviso fixo do sistema, não resposta do modelo: ${String(corpo.desfecho)}.)`,
+      `(Aviso fixo do sistema, não resposta do modelo: ${String(corpo.desfecho)}${typeof corpo.falha === "string" ? `, ${corpo.falha}` : ""}.)`,
     );
   }
   const consumo = corpo.consumo as { entrada: number; saida: number };
@@ -629,6 +630,34 @@ async function perguntar(
     console.log(
       `Consulta: ${c.ferramenta} ${c.argumentos} → ${c.ok ? "ok" : "recusada"} (${c.caracteres} caracteres, ${c.duracaoMs} ms)`,
     );
+  }
+}
+
+async function perguntar(
+  email: string,
+  pergunta: string,
+  d: { unidade?: string; foto?: string; depois?: string },
+): Promise<void> {
+  const resposta = await chamarServidor("prova", {
+    usuarioEmail: email,
+    pergunta,
+    ...(d.unidade ? { unidade: d.unidade } : {}),
+    ...(d.foto ? { foto: await fotoDaProva(d.foto) } : {}),
+    ...(d.depois ? { depois: d.depois } : {}),
+  });
+  const corpo = lerJson(resposta.texto);
+  if (resposta.status !== 200 || corpo?.ok !== true) {
+    throw new Error(`O Duke não respondeu: ${motivo(resposta)}`);
+  }
+
+  mostrar(corpo);
+  if (!d.depois) return;
+  console.log("");
+  console.log(`Pergunta seguinte, já sem a foto: ${d.depois}`);
+  if (typeof corpo.depois === "object" && corpo.depois !== null) {
+    mostrar(corpo.depois as Record<string, unknown>);
+  } else {
+    console.log("(Não rodou: a primeira pergunta ficou sem resposta.)");
   }
 }
 
@@ -850,7 +879,11 @@ const comandos: Record<string, () => Promise<void>> = {
         'Informe --email com o seu login no Tetteo e --pergunta "o que você quer saber".',
       );
     }
-    return perguntar(email, pergunta, opcao("unidade"));
+    return perguntar(email, pergunta, {
+      unidade: opcao("unidade"),
+      foto: opcao("foto"),
+      depois: opcao("depois"),
+    });
   },
   canal: () => {
     const email = opcao("email");
@@ -864,7 +897,7 @@ const comandos: Record<string, () => Promise<void>> = {
 const executar = comando ? comandos[comando] : undefined;
 if (!executar) {
   console.log(
-    'Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao|modelo|perguntar|canal> [--navegador <chrome|edge>] [--modelo <slug>] [--renovar-ja] [--email <login no Tetteo>] [--pergunta "<texto>"] [--unidade <nome>] [--ligar <instância>] [--substituir] [--parear] [--desparear] [--pausar] [--retomar] [--sem-unidade]',
+    'Uso: npx tsx scripts/chatgpt-plano/duke.ts <entrar|provar|enviar|situacao|modelo|perguntar|canal> [--navegador <chrome|edge>] [--modelo <slug>] [--renovar-ja] [--email <login no Tetteo>] [--pergunta "<texto>"] [--unidade <nome>] [--foto <arquivo>] [--depois "<pergunta seguinte>"] [--ligar <instância>] [--substituir] [--parear] [--desparear] [--pausar] [--retomar] [--sem-unidade]',
   );
   process.exitCode = 1;
 } else {
