@@ -252,6 +252,10 @@ const ICONES: Record<string, ReactNode> = {
     </>
   ),
 
+  conversa: (
+    <path d="M6.2 4.6h11.6a2.2 2.2 0 0 1 2.2 2.2v7.4a2.2 2.2 0 0 1-2.2 2.2h-6l-4.4 3.8v-3.8H6.2A2.2 2.2 0 0 1 4 14.2V6.8a2.2 2.2 0 0 1 2.2-2.2Z" />
+  ),
+
   "mais-horizontal": (
     <>
       <circle cx="5" cy="12" r="1" />
