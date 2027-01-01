@@ -13,6 +13,7 @@ import {
   diaNoFuso,
   cnpjValido,
 } from "../schemas/bancos";
+import { CHAVE_DE_FATURA } from "../schemas/cartoes";
 import {
   encontrarCandidatos,
   valorLiquido,
@@ -627,6 +628,12 @@ export async function salvarLancamentoIntegrado(
           })
         : null;
       if (dados.id && !antes) throw new Error("Lançamento não encontrado.");
+      // O valor da fatura é a soma das compras do cartão; editar à mão
+      // descolaria um do outro.
+      if (antes?.chaveCriacao?.startsWith(CHAVE_DE_FATURA))
+        throw new Error(
+          "Esta é a fatura de um cartão: o valor vem das compras. Altere as compras em Cartões.",
+        );
       if (
         antes &&
         (antes.versao !== dados.versao ||
@@ -921,6 +928,10 @@ export async function cancelarIntegrado(ctx: ContextoSessao, id: string) {
     });
     if (!l || l.status !== "ABERTO" || l.baixas.length || l.valorQuitado)
       throw new Error("Só é possível cancelar lançamento aberto sem baixas.");
+    if (l.chaveCriacao?.startsWith(CHAVE_DE_FATURA))
+      throw new Error(
+        "Esta é a fatura de um cartão: cancele as compras em Cartões e a fatura acompanha.",
+      );
     await tx.lancamento.update({
       where: { id },
       data: {

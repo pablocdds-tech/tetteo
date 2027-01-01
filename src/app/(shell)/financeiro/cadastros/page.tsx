@@ -13,6 +13,7 @@ export default async function Pagina() {
     <IndiceDeCadastros
       unidade={ctx.unidadeAtiva.nome}
       diretor={ctx.ehDiretor}
+      resultado={pode(ctx, "financeiro.resultado")}
     />
   );
 }

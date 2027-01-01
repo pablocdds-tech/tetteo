@@ -2,7 +2,10 @@ import { pode, type ContextoSessao } from "@/core/sessao/nucleo";
 import { ExigeUnidade, SemPermissao } from "@/lib/erros";
 import {
   cmvDoPeriodo,
+  configuracaoDoCmv,
+  diaDeOperacao,
   painelDoCmv,
+  periodoEntre,
   type PainelDeCmv,
   type PeriodoDoPainel,
 } from "@/server/cmv";
@@ -70,3 +73,15 @@ export function paraADre(periodo: PeriodoDoPainel): CmvDaDre {
           : "CMV indisponível — faltam dados para apuração",
   };
 }
+
+/**
+ * As regras do período do CMV (de onde vem a receita, a base e o calendário
+ * do dia de operação), para a margem por canal somar as MESMAS vendas que o
+ * CMV usa como denominador.
+ */
+export async function regrasDoCmvParaOFinanceiro(ctx: ContextoSessao) {
+  const escopo = escopoDoResultado(ctx);
+  return { escopo, configuracao: await configuracaoDoCmv(escopo.unidadeId) };
+}
+
+export { diaDeOperacao, periodoEntre };

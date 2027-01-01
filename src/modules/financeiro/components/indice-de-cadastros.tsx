@@ -18,8 +18,11 @@ type Destino = {
   nome: string;
   para: string;
   icone: NomeDeIcone;
-  /** "diretor": só o diretor; ausente: quem vê o Financeiro. */
-  exige?: "diretor";
+  /**
+   * "diretor": só o diretor; "resultado": quem vê o resultado; ausente: quem
+   * vê o Financeiro.
+   */
+  exige?: "diretor" | "resultado";
 };
 
 const GRUPOS: { titulo: string; destinos: Destino[] }[] = [
@@ -62,10 +65,28 @@ const GRUPOS: { titulo: string; destinos: Destino[] }[] = [
         icone: "moeda",
       },
       {
+        rota: "/financeiro/cartoes",
+        nome: "Cartões de crédito",
+        para: "Os cartões, as compras lançadas neles e a fatura de cada mês.",
+        icone: "moeda",
+      },
+      {
         rota: "/financeiro/transferencias",
         nome: "Transferências",
         para: "Movimentações entre contas; não são receita nem despesa.",
         icone: "atualizar",
+      },
+    ],
+  },
+  {
+    titulo: "Canais de venda",
+    destinos: [
+      {
+        rota: "/financeiro/canais",
+        nome: "Margem por canal",
+        para: "Receita, taxa e margem de iFood, salão e demais canais; cadastro da taxa de cada um.",
+        icone: "colunas",
+        exige: "resultado",
       },
     ],
   },
@@ -93,13 +114,20 @@ const GRUPOS: { titulo: string; destinos: Destino[] }[] = [
 export function IndiceDeCadastros({
   unidade,
   diretor,
+  resultado = false,
 }: {
   unidade: string;
   diretor: boolean;
+  /** Pode ver o resultado e a margem da casa. */
+  resultado?: boolean;
 }) {
   const grupos = GRUPOS.map((g) => ({
     ...g,
-    destinos: g.destinos.filter((d) => d.exige !== "diretor" || diretor),
+    destinos: g.destinos.filter(
+      (d) =>
+        (d.exige !== "diretor" || diretor) &&
+        (d.exige !== "resultado" || resultado),
+    ),
   })).filter((g) => g.destinos.length);
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-5">

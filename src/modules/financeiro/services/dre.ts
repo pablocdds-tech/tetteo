@@ -7,6 +7,7 @@ import { valorLiquido } from "../schemas/conciliacao-inter";
 import { montarDre, type MovimentoDre } from "../schemas/dre";
 import { mesDe, periodoAnterior } from "../schemas/dre-cascata";
 import { diaIntegrado } from "../schemas/financeiro-integrado";
+import { comprasNoCartaoDoPeriodo } from "./cartoes";
 import { transacaoFinanceira } from "./integrado";
 import { fusoDaUnidade } from "./titulos-abertos";
 
@@ -24,6 +25,10 @@ import { fusoDaUnidade } from "./titulos-abertos";
  * COMPRAS DE MERCADORIA são somadas à parte, marcadas ou não para o resultado
  * (a conta que nasce de uma nota de entrada não compõe o resultado): são
  * informação, nunca custo — o custo é o CMV.
+ *
+ * COMPRAS NO CARTÃO DE CRÉDITO entram pela data da compra, com a categoria
+ * delas, pelas mesmas regras de um lançamento a pagar. A FATURA não entra (o
+ * lançamento dela nasce fora do resultado): a despesa é contada uma vez só.
  */
 const filtro = z.object({
   de: diaIntegrado.optional(),
@@ -64,7 +69,13 @@ export async function consultarDre(ctx: ContextoSessao, entrada: unknown = {}) {
         competencia: { gte: dataBancaria(p.de), lte: dataBancaria(p.ate) },
       });
       const carregar = async (p: { de: string; ate: string }) => {
-        const linhas = await tx.lancamento.findMany({
+        const noCartao = await comprasNoCartaoDoPeriodo(tx, {
+          unidadeId,
+          de: p.de,
+          ate: p.ate,
+          empresaId: empresa?.id,
+        });
+        const lancamentos = await tx.lancamento.findMany({
           where: { ...escopo, ...noPeriodo(p) },
           select: {
             direcao: true,
@@ -78,11 +89,23 @@ export async function consultarDre(ctx: ContextoSessao, entrada: unknown = {}) {
             },
           },
         });
+        // A compra no cartão é uma despesa como as outras: passa pelo mesmo
+        // crivo (mercadoria fica de fora, categoria e marcação decidem).
+        const linhas = [
+          ...lancamentos.map((l) => ({
+            direcao: l.direcao,
+            centavos: Number(valorLiquido(l)),
+            composeDre: l.composeDre,
+            categoria: l.categoria,
+          })),
+          ...noCartao.map((c) => ({ ...c, direcao: "PAGAR" as const })),
+        ];
         const movimentos: MovimentoDre[] = [];
         const categorias: Record<string, string> = {};
         let compras = 0;
-        for (const l of linhas) {
-          const reais = Number(valorLiquido(l)) / 100;
+        let cartaoNoResultado = 0;
+        for (const [i, l] of linhas.entries()) {
+          const reais = l.centavos / 100;
           const grupo = l.categoria?.grupoDre ?? null;
           if (l.categoria) categorias[l.categoria.nome] = l.categoria.id;
           if (grupo === "MERCADORIA") {
@@ -93,6 +116,7 @@ export async function consultarDre(ctx: ContextoSessao, entrada: unknown = {}) {
           // Receita soma na linha de receita; o resto soma como custo. Um
           // recebimento classificado num grupo de custo abate esse custo.
           const aFavor = (grupo === "RECEITA") === (l.direcao === "RECEBER");
+          if (i >= lancamentos.length) cartaoNoResultado += l.centavos;
           movimentos.push({
             valor: aFavor || grupo === null ? reais : -reais,
             categoria: l.categoria
@@ -104,6 +128,11 @@ export async function consultarDre(ctx: ContextoSessao, entrada: unknown = {}) {
           dre: { ...montarDre(movimentos, 0), comprasIgnoradas: compras / 100 },
           categorias,
           quantidade: linhas.length,
+          cartao: {
+            /** Quanto do resultado veio de compras no cartão. */
+            centavos: cartaoNoResultado,
+            quantidade: noCartao.length,
+          },
         };
       };
       const [atual, anterior, semCompetencia] = await Promise.all([
@@ -124,6 +153,8 @@ export async function consultarDre(ctx: ContextoSessao, entrada: unknown = {}) {
         /** nome da categoria → id, para o link de cada categoria. */
         categorias: atual.categorias,
         quantidade: atual.quantidade,
+        /** Compras no cartão de crédito dentro do resultado do período. */
+        cartao: atual.cartao,
         semCompetencia,
       };
     },

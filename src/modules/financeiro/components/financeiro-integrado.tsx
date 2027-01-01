@@ -271,6 +271,7 @@ export function FinanceiroIntegrado({
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [chaveBaixa, setChaveBaixa] = useState(() => crypto.randomUUID());
   const [grupo, setGrupo] = useState<Grupo | null>(null);
+  const [confirmandoGrupo, setConfirmandoGrupo] = useState(false);
   const detalheRef = useRef<HTMLElement>(null);
   const avisoRef = useRef<HTMLDivElement>(null);
   const { permissoes: p } = dados;
@@ -282,6 +283,24 @@ export function FinanceiroIntegrado({
     detalheRef.current?.scrollIntoView({ block: "nearest" });
     detalheRef.current?.focus({ preventScroll: true });
   }, [idSelecionado]);
+  // Aberto direto pelo endereço (link de outra tela), o lançamento chega sem
+  // o grupo: busca as parcelas irmãs para o parcelamento aparecer também.
+  const grupoDoSelecionado = selecionado?.grupoParcelas ?? null;
+  const grupoCarregado = grupo?.grupo ?? null;
+  useEffect(() => {
+    if (!idSelecionado || !grupoDoSelecionado) return;
+    if (grupoCarregado === grupoDoSelecionado) return;
+    let vivo = true;
+    fetch(`/api/financeiro/grupo/${idSelecionado}`, { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((g) => {
+        if (vivo && g) setGrupo(g);
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+    };
+  }, [idSelecionado, grupoDoSelecionado, grupoCarregado]);
   // O aviso de sucesso ou de erro nunca fica fora da tela.
   useEffect(() => {
     if (erro || mensagem)
@@ -404,14 +423,9 @@ export function FinanceiroIntegrado({
       if (!r.ok) throw new Error(d.erro);
       setSelecionado(d);
       setGrupo(null);
+      setConfirmandoGrupo(false);
       setForm((f) => (f === "baixa" ? f : ""));
       setChaveBaixa(crypto.randomUUID());
-      if (d.grupoParcelas) {
-        const g = await fetch(`/api/financeiro/grupo/${id}`, {
-          cache: "no-store",
-        });
-        if (g.ok) setGrupo(await g.json());
-      }
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível abrir.");
     }
@@ -1070,6 +1084,78 @@ export function FinanceiroIntegrado({
                         </li>
                       ))}
                     </ol>
+                    {(() => {
+                      // Só as parcelas em aberto e sem nenhuma baixa podem
+                      // ser canceladas; as demais ficam como estão.
+                      const livres = grupo.parcelas.filter(
+                        (x) => x.status === "ABERTO" && x.pagoCentavos === 0,
+                      );
+                      if (!p.editar || !livres.length) return null;
+                      const preservadas = grupo.parcelas.filter(
+                        (x) =>
+                          x.status === "QUITADO" ||
+                          (x.status === "ABERTO" && x.pagoCentavos > 0),
+                      ).length;
+                      const valor = moedaDeCentavos(
+                        livres.reduce((t, x) => t + x.liquidoCentavos, 0),
+                      );
+                      return confirmandoGrupo ? (
+                        <div
+                          role="alertdialog"
+                          aria-label="Confirmar cancelamento das parcelas"
+                          className="bg-bad-sub mt-3 rounded-md p-3 text-sm"
+                        >
+                          <p className="text-bad font-semibold">
+                            Cancelar {livres.length}{" "}
+                            {livres.length === 1 ? "parcela" : "parcelas"} em
+                            aberto ({valor})?
+                          </p>
+                          <p className="text-ink-2 mt-1">
+                            {preservadas
+                              ? `${preservadas} ${preservadas === 1 ? "parcela já baixada fica como está" : "parcelas já baixadas ficam como estão"}. `
+                              : ""}
+                            Não dá para desfazer: para voltar, lance de novo.
+                          </p>
+                          <div className="mt-3 flex flex-wrap gap-2">
+                            <button
+                              type="button"
+                              className={botao}
+                              disabled={ocupado}
+                              onClick={async () => {
+                                if (
+                                  await executar("cancelar-grupo", {
+                                    id: selecionado.id,
+                                    confirmar: true,
+                                  })
+                                ) {
+                                  setConfirmandoGrupo(false);
+                                  setSelecionado(null);
+                                }
+                              }}
+                            >
+                              Sim, cancelar {livres.length}{" "}
+                              {livres.length === 1 ? "parcela" : "parcelas"}
+                            </button>
+                            <button
+                              type="button"
+                              className={botao}
+                              disabled={ocupado}
+                              onClick={() => setConfirmandoGrupo(false)}
+                            >
+                              Manter as parcelas
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`${botao} mt-3`}
+                          onClick={() => setConfirmandoGrupo(true)}
+                        >
+                          Cancelar as {livres.length} parcelas em aberto…
+                        </button>
+                      );
+                    })()}
                   </section>
                 )}
                 <h3 className="mt-5 font-semibold">Histórico de baixas</h3>

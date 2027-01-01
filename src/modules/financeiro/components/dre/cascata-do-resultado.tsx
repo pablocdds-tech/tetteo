@@ -75,6 +75,14 @@ export function CascataDoResultado({
       <CabecalhoDePagina
         titulo="Resultado (DRE)"
         contexto={`Por competência · ${dados.unidade} · ${rotuloDoPeriodo}`}
+        acao={
+          <Link
+            href={comFiltros("/financeiro/canais", periodo)}
+            className={`${estiloDeBotao("secundario")} max-md:h-11`}
+          >
+            Margem por canal
+          </Link>
+        }
       />
 
       <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
@@ -226,6 +234,26 @@ export function CascataDoResultado({
           </p>
         )}
       </Cartao>
+
+      {dados.cartao.quantidade > 0 && (
+        <p className="text-ink-3 text-sm">
+          Inclui {formatarMoeda(dados.cartao.centavos / 100)} de{" "}
+          {plural(
+            dados.cartao.quantidade,
+            "compra no cartão de crédito",
+            "compras no cartão de crédito",
+          )}
+          , pela data da compra. O pagamento da fatura não entra de novo; as
+          compras ficam em{" "}
+          <Link
+            className="text-accent font-semibold underline-offset-2 hover:underline"
+            href="/financeiro/cartoes"
+          >
+            Cartões
+          </Link>
+          , não na lista de lançamentos.
+        </p>
+      )}
 
       {cmvDetalhe}
 

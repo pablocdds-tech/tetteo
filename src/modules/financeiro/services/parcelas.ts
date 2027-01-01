@@ -1,5 +1,7 @@
 import { createHash } from "node:crypto";
 
+import { z } from "zod";
+
 import type { ContextoSessao } from "@/core/sessao/nucleo";
 
 import { centavos, dataBancaria, reais } from "../schemas/bancos";
@@ -184,3 +186,76 @@ export async function grupoDeParcelas(ctx: ContextoSessao, id: string) {
 export type GrupoDeParcelas = NonNullable<
   Awaited<ReturnType<typeof grupoDeParcelas>>
 >;
+
+/**
+ * Cancela de uma vez as parcelas EM ABERTO do grupo a que o lançamento
+ * pertence. Ficam como estão as quitadas e as que já receberam alguma baixa
+ * (o dinheiro saiu por elas; para desfazer, estorna-se a baixa antes).
+ *
+ * Exige a confirmação expressa (`confirmar: true`): é uma ação que apaga
+ * várias obrigações com um toque. Repetir não muda nada — na segunda vez não
+ * há mais parcela livre para cancelar.
+ */
+export async function cancelarGrupoDeParcelas(
+  ctx: ContextoSessao,
+  entrada: unknown,
+) {
+  const { id } = z
+    .object({
+      id: z.string().min(1).max(128),
+      confirmar: z.literal(true, {
+        error: "Confirme o cancelamento das parcelas em aberto.",
+      }),
+    })
+    .parse(entrada);
+  return transacaoFinanceira(
+    ctx,
+    "financeiro.lancar",
+    async (tx, unidadeId) => {
+      const visivel = ctx.ehDiretor ? {} : { restritoMaster: false };
+      const l = await tx.lancamento.findFirst({
+        where: { id, unidadeId, ...visivel },
+        select: { grupoParcelas: true },
+      });
+      if (!l) throw new Error("Lançamento não encontrado.");
+      if (!l.grupoParcelas)
+        throw new Error("Este lançamento não faz parte de um parcelamento.");
+      const parcelas = await tx.lancamento.findMany({
+        where: { unidadeId, grupoParcelas: l.grupoParcelas, ...visivel },
+        orderBy: [{ parcela: "asc" }, { vencimento: "asc" }],
+        include: { baixas: { where: { estornadoEm: null } } },
+      });
+      const livres = parcelas.filter(
+        (p) => p.status === "ABERTO" && !p.baixas.length && !p.valorQuitado,
+      );
+      const agora = new Date();
+      for (const p of livres) {
+        await tx.lancamento.update({
+          where: { id: p.id },
+          data: {
+            status: "CANCELADO",
+            canceladoEm: agora,
+            versao: { increment: 1 },
+          },
+        });
+        await auditar(tx, ctx, "Lancamento", p.id, p, {
+          status: "CANCELADO",
+          motivo: "cancelamento do grupo de parcelas",
+        });
+      }
+      const jaCanceladas = parcelas.filter(
+        (p) => p.status === "CANCELADO",
+      ).length;
+      return {
+        grupo: l.grupoParcelas,
+        canceladas: livres.length,
+        /** Quitadas ou com baixa: ficaram como estavam. */
+        preservadas: parcelas.length - livres.length - jaCanceladas,
+        centavosCancelados: livres.reduce(
+          (s, p) => s + Number(valorLiquido(p)),
+          0,
+        ),
+      };
+    },
+  );
+}
