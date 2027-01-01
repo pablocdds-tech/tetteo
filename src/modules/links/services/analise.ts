@@ -13,6 +13,7 @@ import {
 import { relogioLocal } from "../pagina/horarios";
 import { lerPeriodo } from "../pagina/numeros";
 import type { ConfiguracaoDoSite } from "../pagina/types";
+import { googleDaPagina } from "./conexoes";
 import { consultarConteudo } from "./conteudo";
 import { consultarEntrega } from "./entrega";
 import { ErroLinks, exigirEscopo } from "./escopo";
@@ -74,6 +75,7 @@ export async function analisarPagina(
     atual,
     anterior,
     agora,
+    comGoogle: !!(await googleDaPagina(escopo)),
   });
   const dados = dadosParaIA(diagnostico, atual, anterior, {
     de: periodo.de,

@@ -51,6 +51,7 @@ export function diagnosticar({
   atual,
   anterior,
   agora,
+  comGoogle = false,
 }: {
   cfg: ConfiguracaoDoSite;
   publicada: boolean;
@@ -58,6 +59,8 @@ export function diagnosticar({
   atual: Numeros;
   anterior: Numeros;
   agora: Date;
+  /** O Google Maps está ligado: as avaliações vêm de lá. */
+  comGoogle?: boolean;
 }): Diagnostico {
   const achados: Achado[] = [];
   const fortes: string[] = [];
@@ -166,7 +169,7 @@ export function diagnosticar({
     "O cliente vê o tempo de entrega",
   );
   ver(
-    cfg.avaliacoes.length < 3,
+    !comGoogle && cfg.avaliacoes.length < 3,
     "poucas-avaliacoes",
     "media",
     "Poucas avaliações na página",

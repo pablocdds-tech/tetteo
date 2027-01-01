@@ -5,6 +5,7 @@ import { relogioLocal } from "../pagina/horarios";
 import type { MetricasDaLoja } from "../pagina/metricas";
 import { classificarOrigem } from "../pagina/numeros";
 import { EVENTOS, type NomeDoEvento } from "../pagina/origem";
+import { postsDaConta } from "./conexoes";
 import { codigosDosParceiros } from "./numeros";
 import { validarSugestao } from "../pagina/sugestao";
 import { medirLoja } from "../pagina/tempos";
@@ -55,7 +56,11 @@ export async function paginaNoAr(): Promise<PaginaNoAr | null> {
 /** Só a imagem que aparece no que está no ar agora. */
 export async function imagemNoAr(id: string) {
   const pagina = await paginaNoAr();
-  return !!pagina && imagensDoConteudo(pagina.cfg).includes(id);
+  if (!pagina) return false;
+  if (imagensDoConteudo(pagina.cfg).includes(id)) return true;
+  return !!(await postsDaConta(pagina))?.some(
+    (p) => p.imagem === `/foto/${id}`,
+  );
 }
 
 const lojaMedida = (cfg: ConfiguracaoDoSite) =>

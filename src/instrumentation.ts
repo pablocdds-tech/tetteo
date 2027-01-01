@@ -32,6 +32,9 @@ export async function register() {
         import("./app/bio/_costura/whatsapp"),
       ]);
     iniciarRelogioDosLembretes(enviarPeloAtendimento);
+    const { iniciarRelogioDoInstagram } =
+      await import("./modules/links/services/conexoes");
+    iniciarRelogioDoInstagram();
   }
   if (
     process.env.NEXT_RUNTIME === "nodejs" &&
