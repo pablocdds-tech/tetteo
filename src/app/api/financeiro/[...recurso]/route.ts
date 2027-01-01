@@ -21,6 +21,10 @@ import {
   salvarPessoaIntegrada,
   salvarPlanoIntegrado,
 } from "@/modules/financeiro/services/integrado";
+import {
+  grupoDeParcelas,
+  salvarLancamentoParcelado,
+} from "@/modules/financeiro/services/parcelas";
 
 export const runtime = "nodejs";
 function resposta(dados: unknown, status = 200) {
@@ -48,6 +52,9 @@ export async function GET(
     const { recurso } = await params;
     if (recurso.length === 1 && recurso[0] === "recebimentos-pdv")
       return resposta(await consultarRecebimentosPdv(ctx));
+    // Acréscimo: o grupo de parcelas de um lançamento (somente leitura).
+    if (recurso.length === 2 && recurso[0] === "grupo")
+      return resposta(await grupoDeParcelas(ctx, recurso[1]));
     if (!(
       (recurso.length === 1 && recurso[0] === "base") ||
       (recurso.length === 2 && recurso[0] === "lancamentos")
@@ -137,6 +144,9 @@ export async function POST(
         return resposta(await processarRecebimentosPdv(ctx));
       case "lancamentos":
         return resposta(await salvarLancamentoIntegrado(ctx, d));
+      // Acréscimo: N parcelas (ou a conta de uma nota de entrada) numa transação.
+      case "parcelas":
+        return resposta(await salvarLancamentoParcelado(ctx, d));
       case "pessoas":
         return resposta(await salvarPessoaIntegrada(ctx, d));
       case "planos":

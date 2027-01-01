@@ -1,8 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
+
+import { Etiqueta } from "@/design-system/etiqueta";
+
+import { situacaoDoVencimento } from "../schemas/visao-geral";
+import type { GrupoDeParcelas } from "../services/parcelas";
+import { formatarDia, moedaDeCentavos } from "./formatos";
+import { LancamentoRapido } from "./lancamentos/lancamento-rapido";
+import {
+  ListaDeLancamentos,
+  situacaoDoLancamento,
+} from "./lancamentos/lista-de-lancamentos";
 import type { Prisma } from "@prisma/client";
 import type {
   consultarFinanceiro,
@@ -22,7 +38,21 @@ export type DadosFinanceiroIntegrado = Serial<
   Awaited<ReturnType<typeof consultarFinanceiro>>
 >;
 type Lancamento = Serial<Awaited<ReturnType<typeof detalheFinanceiro>>>;
-type LinhaSimples = { id: string; nome: string };
+type Grupo = Serial<GrupoDeParcelas>;
+/** As seções que moram atrás de "Cadastros" e ganham o caminho de volta. */
+const CADASTROS = [
+  "pessoas",
+  "planos",
+  "centros",
+  "contas",
+  "transferencias",
+  "recebimentos-pdv",
+  "integracoes",
+];
+const chip =
+  "focus-visible:outline-accent flex min-h-11 flex-none flex-col items-start justify-center rounded-md border px-3 py-1 text-left text-sm focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60";
+const chipAtivo = "bg-accent-sub text-accent border-accent/40";
+const chipInativo = "bg-surface text-ink-2 border-line-2 hover:bg-surface-2";
 type Campo = {
   nome: string;
   rotulo: string;
@@ -31,12 +61,13 @@ type Campo = {
   valor?: string | number | boolean | null;
   opcional?: boolean;
 };
+// No celular: campo com 16 px (o iPhone não dá zoom) e alvo de 44 px.
 const input =
-  "border-line-2 bg-surface text-ink focus:outline-accent h-10 w-full min-w-0 rounded-md border px-3 text-sm focus:outline-2 focus:outline-offset-2";
+  "border-line-2 bg-surface text-ink focus:outline-accent h-11 w-full min-w-0 rounded-md border px-3 text-base focus:outline-2 focus:outline-offset-2 md:h-10 md:text-sm";
 const botao =
-  "border-line-2 hover:bg-surface-2 rounded-md border px-3 py-2 text-sm font-semibold disabled:opacity-50";
+  "border-line-2 bg-surface hover:bg-surface-2 focus-visible:outline-accent inline-flex min-h-11 items-center justify-center rounded-md border px-3 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-50 md:min-h-9";
 const primario =
-  "bg-accent text-accent-ink rounded-md px-4 py-2 text-sm font-semibold disabled:opacity-50";
+  "bg-accent text-accent-ink focus-visible:outline-accent inline-flex min-h-11 items-center justify-center rounded-md px-4 py-2 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 disabled:opacity-50 md:min-h-9";
 const moeda = (v: string | number) =>
   new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(
     Number(v),
@@ -228,7 +259,6 @@ export function FinanceiroIntegrado({
   novo?: boolean;
   children?: ReactNode;
 }) {
-  const router = useRouter();
   const [dados, setDados] = useState(inicial);
   const [mensagem, setMensagem] = useState("");
   const [erro, setErro] = useState("");
@@ -240,8 +270,73 @@ export function FinanceiroIntegrado({
   const [edicao, setEdicao] = useState<Record<string, unknown> | null>(null);
   const [marcadas, setMarcadas] = useState<string[]>([]);
   const [chaveBaixa, setChaveBaixa] = useState(() => crypto.randomUUID());
+  const [grupo, setGrupo] = useState<Grupo | null>(null);
   const detalheRef = useRef<HTMLElement>(null);
+  const avisoRef = useRef<HTMLDivElement>(null);
   const { permissoes: p } = dados;
+  // O detalhe abre À VISTA: no topo no celular, ao lado no computador. Depois
+  // de desenhado, a tela rola até ele e o foco vai junto.
+  const idSelecionado = selecionado?.id;
+  useEffect(() => {
+    if (!idSelecionado) return;
+    detalheRef.current?.scrollIntoView({ block: "nearest" });
+    detalheRef.current?.focus({ preventScroll: true });
+  }, [idSelecionado]);
+  // O aviso de sucesso ou de erro nunca fica fora da tela.
+  useEffect(() => {
+    if (erro || mensagem)
+      avisoRef.current?.scrollIntoView({ block: "nearest" });
+  }, [erro, mensagem]);
+  /** O filtro mora no endereço: dá para voltar, recarregar e compartilhar. */
+  function gravarNoEndereco(filtro: Record<string, unknown>) {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(filtro)) {
+      if (v === undefined || v === "" || v === null) continue;
+      if (k === "pagina" && Number(v) === 1) continue;
+      if (k === "baseData" && v === "vencimento") continue;
+      qs.set(k, String(v));
+    }
+    const texto = qs.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `/financeiro/lancamentos${texto ? `?${texto}` : ""}`,
+    );
+  }
+  async function filtrar(mudanca: Record<string, unknown>) {
+    const filtro = { ...dados.filtro, ...mudanca, pagina: 1 };
+    setSelecionado(null);
+    setErro("");
+    setOcupado(true);
+    try {
+      await carregar(filtro);
+      gravarNoEndereco(filtro);
+    } catch (e) {
+      setErro(e instanceof Error ? e.message : "Não foi possível filtrar.");
+    } finally {
+      setOcupado(false);
+    }
+  }
+  function fecharForm() {
+    setForm("");
+    setEdicao(null);
+    if (novo) window.history.replaceState(null, "", "/financeiro/lancamentos");
+  }
+  const filtrosEspeciais = [
+    dados.filtro.pendencia === "sem-categoria" && "sem categoria",
+    dados.filtro.pendencia === "sem-empresa" && "sem empresa (CNPJ)",
+    dados.filtro.pendencia === "sem-grupo-dre" &&
+      "sem classificação no resultado",
+    dados.filtro.pendencia === "sem-competencia" && "sem competência",
+    dados.filtro.categoriaId &&
+      `categoria ${dados.planos.find((x) => x.id === dados.filtro.categoriaId)?.nome ?? ""}`,
+    dados.filtro.grupoDre &&
+      `grupo do resultado ${dados.filtro.grupoDre.toLowerCase()}`,
+    dados.filtro.dre && "o que compõe o resultado",
+    dados.filtro.baseData === "competencia" &&
+      (dados.filtro.de || dados.filtro.ate) &&
+      `competência de ${formatarDia(dados.filtro.de, "ano")} a ${formatarDia(dados.filtro.ate, "ano")}`,
+  ].filter((x): x is string => !!x);
   async function carregar(filtro: Record<string, unknown> = dados.filtro) {
     const qs = new URLSearchParams(
       Object.entries(filtro)
@@ -308,8 +403,15 @@ export function FinanceiroIntegrado({
       const d = await r.json();
       if (!r.ok) throw new Error(d.erro);
       setSelecionado(d);
+      setGrupo(null);
+      setForm((f) => (f === "baixa" ? f : ""));
       setChaveBaixa(crypto.randomUUID());
-      requestAnimationFrame(() => detalheRef.current?.focus());
+      if (d.grupoParcelas) {
+        const g = await fetch(`/api/financeiro/grupo/${id}`, {
+          cache: "no-store",
+        });
+        if (g.ok) setGrupo(await g.json());
+      }
     } catch (e) {
       setErro(e instanceof Error ? e.message : "Não foi possível abrir.");
     }
@@ -336,13 +438,9 @@ export function FinanceiroIntegrado({
     requestAnimationFrame(() => {
       const el = document.getElementById("financeiro-form");
       el?.scrollIntoView({ block: "start" });
-      el?.focus();
+      el?.focus({ preventScroll: true });
     });
   }
-  const emAberto = (direcao: string) =>
-    dados.grupos
-      .filter((g) => g.status === "ABERTO" && g.direcao === direcao)
-      .reduce((s, g) => s + Number(g.liquido) - Number(g.pago), 0);
   return (
     <div
       className="mx-auto w-full max-w-[1440px] space-y-5"
@@ -351,11 +449,16 @@ export function FinanceiroIntegrado({
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-ink-3 text-sm">Financeiro · {dados.unidade}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">
+          <h1 className="mt-1 text-[24px] leading-[30px] font-semibold tracking-tight md:text-[28px] md:leading-[34px]">
             {titulos[secao] ?? "Financeiro"}
           </h1>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
+          {secao === "lancamentos" && (
+            <Link className={botao} href="/financeiro/compras">
+              Notas de entrada
+            </Link>
+          )}
           {secao === "lancamentos" && p.editar && (
             <button
               className={primario}
@@ -387,236 +490,431 @@ export function FinanceiroIntegrado({
           )}
         </div>
       </header>
-      <nav
-        className="border-line flex flex-wrap gap-1 border-b pb-3"
-        aria-label="Financeiro"
-      >
-        {[
-          ["lancamentos", "Lançamentos"],
-          ["conciliacao", "Conciliação"],
-          ["pessoas", "Pessoas"],
-          ["planos", "Plano de contas"],
-          ["contas", "Contas"],
-          ...(p.diretor ? [["recebimentos-pdv", "Recebimentos do PDV"]] : []),
-          ["transferencias", "Transferências"],
-          ["centros", "Centros de custo"],
-          ...(p.diretor ? [["integracoes", "Inter"]] : []),
-          ...(p.resultado ? [["dre", "Resultado"]] : []),
-        ].map(([id, nome]) => (
-          <Link
-            className={`rounded-md px-3 py-2 text-sm font-semibold ${secao === id ? "bg-accent-sub text-accent" : "hover:bg-surface-2"}`}
-            key={id}
-            href={`/financeiro/${id}`}
-          >
-            {nome}
-          </Link>
-        ))}
-      </nav>
-      <div aria-live="polite">
+      {CADASTROS.includes(secao) && (
+        <Link
+          href="/financeiro/cadastros"
+          className="text-accent focus-visible:outline-accent -mt-2 inline-flex min-h-11 items-center self-start text-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-2 md:min-h-8"
+        >
+          ← Cadastros
+        </Link>
+      )}
+      <div ref={avisoRef} className="scroll-mt-20" aria-live="polite">
         {erro && (
           <p
             role="alert"
-            className="bg-bad-sub text-bad rounded-lg p-3 text-sm"
+            className="bg-bad-sub text-bad rounded-lg p-3 text-sm font-semibold"
           >
             {erro}
           </p>
         )}
         {mensagem && (
-          <p role="status" className="bg-ok-sub text-ok rounded-lg p-3 text-sm">
+          <p
+            role="status"
+            className="bg-ok-sub text-ok rounded-lg p-3 text-sm font-semibold"
+          >
             {mensagem}
           </p>
         )}
       </div>
+      {form && form !== "baixa" && (
+        <section
+          id="financeiro-form"
+          tabIndex={-1}
+          className="border-line bg-surface scroll-mt-20 rounded-xl border p-4 focus-visible:outline-none md:p-5"
+          aria-label="Formulário financeiro"
+        >
+          <div className="mb-5 flex items-center justify-between gap-4">
+            <h2 className="text-lg font-semibold">
+              {form === "lancamento"
+                ? edicao
+                  ? "Editar lançamento"
+                  : "Novo lançamento"
+                : "Cadastro financeiro"}
+            </h2>
+            <button className={botao} onClick={fecharForm}>
+              Fechar
+            </button>
+          </div>
+          {form === "lancamento" && (
+            <LancamentoRapido
+              key={String(edicao?.id ?? "novo")}
+              dados={{
+                hoje: dados.hoje,
+                empresas: dados.empresas,
+                pessoas: dados.pessoas,
+                planos: dados.planos,
+                centros: dados.centros,
+                regrasDeRateio: dados.regrasDeRateio,
+                diretor: p.diretor,
+              }}
+              edicao={edicao?.id ? { ...edicao, id: String(edicao.id) } : null}
+              aoCancelar={fecharForm}
+              aoSalvar={async ({ mensagem }) => {
+                fecharForm();
+                setErro("");
+                setMensagem(mensagem);
+                try {
+                  await carregar();
+                } catch {
+                  setErro(
+                    "Lançamento salvo. Não foi possível atualizar a lista; atualize a página para conferir.",
+                  );
+                }
+              }}
+            />
+          )}
+          {form === "pessoas" && (
+            <Formulario
+              key={String(edicao?.id ?? "novo")}
+              campos={[
+                {
+                  nome: "nome",
+                  rotulo: "Nome",
+                  valor: String(edicao?.nome ?? ""),
+                },
+                {
+                  nome: "tipoDocumento",
+                  rotulo: "Tipo de documento",
+                  opcoes: [
+                    { id: "cpf", nome: "CPF" },
+                    { id: "cnpj", nome: "CNPJ" },
+                  ],
+                  valor: String(edicao?.tipoDocumento ?? "cnpj"),
+                },
+                {
+                  nome: "documento",
+                  rotulo: "Documento",
+                  opcional: true,
+                  valor: String(edicao?.documento ?? ""),
+                },
+                ...[
+                  "telefone",
+                  "email",
+                  "categoria",
+                  "contato",
+                  "endereco",
+                  "cidade",
+                  "chavePix",
+                  "observacoes",
+                ].map((nome) => ({
+                  nome,
+                  rotulo:
+                    (
+                      {
+                        chavePix: "Chave PIX",
+                        observacoes: "Observações",
+                        endereco: "Endereço",
+                      } as Record<string, string>
+                    )[nome] ?? nome[0].toUpperCase() + nome.slice(1),
+                  opcional: true,
+                  valor: String(edicao?.[nome] ?? ""),
+                })),
+                {
+                  nome: "categoriaId",
+                  rotulo: "Plano de contas padrão",
+                  opcoes: dados.planos,
+                  opcional: true,
+                  valor: String(edicao?.categoriaId ?? ""),
+                },
+                {
+                  nome: "operacaoPadrao",
+                  rotulo: "Operação padrão",
+                  opcoes: operacoes,
+                  valor: String(edicao?.operacaoPadrao ?? "PAGAR"),
+                },
+                {
+                  nome: "prazoDias",
+                  rotulo: "Prazo em dias",
+                  tipo: "number",
+                  valor: Number(edicao?.prazoDias ?? 0),
+                },
+                {
+                  nome: "ehFuncionario",
+                  rotulo: "Funcionário",
+                  tipo: "checkbox",
+                  valor: Boolean(edicao?.ehFuncionario),
+                },
+              ]}
+              enviar={(d) =>
+                salvar("pessoas", { ...d, id: edicao?.id ?? null })
+              }
+            />
+          )}
+          {form === "planos" && (
+            <Formulario
+              key={String(edicao?.id ?? "novo")}
+              campos={[
+                {
+                  nome: "codigo",
+                  rotulo: "Código",
+                  valor: String(edicao?.codigo ?? ""),
+                },
+                {
+                  nome: "nome",
+                  rotulo: "Nome",
+                  valor: String(edicao?.nome ?? ""),
+                },
+                {
+                  nome: "tipo",
+                  rotulo: "Operação",
+                  opcoes: [
+                    { id: "DESPESA", nome: "Despesa" },
+                    { id: "RECEITA", nome: "Receita" },
+                  ],
+                  valor: String(edicao?.tipo ?? "DESPESA"),
+                },
+                {
+                  nome: "paiId",
+                  rotulo: "Plano pai",
+                  opcoes: dados.planos.filter((x) => x.id !== edicao?.id),
+                  opcional: true,
+                  valor: String(edicao?.paiId ?? ""),
+                },
+                {
+                  nome: "entraDre",
+                  rotulo: "Compõe o resultado",
+                  tipo: "checkbox",
+                  valor:
+                    edicao?.entraDre === undefined
+                      ? true
+                      : Boolean(edicao.entraDre),
+                },
+              ]}
+              enviar={(d) => salvar("planos", { ...d, id: edicao?.id ?? null })}
+            />
+          )}
+          {form === "centros" && (
+            <Formulario
+              campos={[{ nome: "nome", rotulo: "Nome" }]}
+              enviar={(d) => salvar("centros", d)}
+            />
+          )}
+          {form === "integracoes" && (
+            <Formulario
+              key={String(edicao?.id ?? "novo")}
+              campos={[
+                {
+                  nome: "empresaId",
+                  rotulo: "Empresa / CNPJ",
+                  opcoes: dados.empresas.map((e) => ({
+                    id: e.id,
+                    nome: `${e.nome} · ${e.cnpj}`,
+                  })),
+                  valor: String(edicao?.empresaId ?? ""),
+                },
+                {
+                  nome: "contaId",
+                  rotulo: "Conta bancária do sistema",
+                  opcoes: dados.contas.filter(
+                    (c) => c.tipo === "BANCO" && c.ativa,
+                  ),
+                  valor: String(edicao?.contaId ?? ""),
+                },
+                {
+                  nome: "envKey",
+                  rotulo: "Identificador das credenciais (ex.: LOJA_CENTRO)",
+                  valor: String(edicao?.envKey ?? ""),
+                },
+                {
+                  nome: "ambiente",
+                  rotulo: "Ambiente",
+                  opcoes: [
+                    { id: "sandbox", nome: "Sandbox — teste" },
+                    { id: "producao", nome: "Produção" },
+                  ],
+                  valor: String(edicao?.ambiente ?? "sandbox"),
+                },
+                {
+                  nome: "ativa",
+                  rotulo: "Integração ativa",
+                  tipo: "checkbox",
+                  valor:
+                    edicao?.ativa === undefined ? true : Boolean(edicao.ativa),
+                },
+              ]}
+              enviar={(d) =>
+                salvar("integracoes", { ...d, id: edicao?.id ?? null })
+              }
+            />
+          )}
+          {form === "transferencias" && (
+            <FormTransferencia
+              dados={dados}
+              salvar={(d) => salvar("transferencias", d)}
+            />
+          )}
+          {form === "vincular" && edicao && (
+            <VincularPendencia
+              pendenciaId={String(edicao.id)}
+              executar={executar}
+              aoSalvar={() => {
+                setForm("");
+                setEdicao(null);
+              }}
+            />
+          )}
+        </section>
+      )}
       {secao === "lancamentos" && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              ["A pagar em aberto", emAberto("PAGAR")],
-              ["A receber em aberto", emAberto("RECEBER")],
-              ["Saldo em aberto", emAberto("RECEBER") - emAberto("PAGAR")],
-            ].map(([titulo, v]) => (
-              <div
-                className="border-line bg-surface rounded-xl border p-4"
-                key={titulo}
+          <nav
+            aria-label="Filtros rápidos"
+            className="flex gap-2 overflow-x-auto pb-1 max-md:-mx-4 max-md:px-4 md:flex-wrap"
+          >
+            {(
+              [
+                ["vencidos", "Vencidos", "vencido"],
+                ["hoje", "Hoje", "hoje"],
+                ["7dias", "7 dias", "seteDias"],
+              ] as const
+            ).map(([id, nome, faixa]) => {
+              const lado =
+                dados.filtro.direcao === "RECEBER"
+                  ? dados.recortes.receber
+                  : dados.recortes.pagar;
+              const ativo = dados.filtro.recorte === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={ativo}
+                  disabled={ocupado}
+                  onClick={() => filtrar({ recorte: ativo ? "" : id })}
+                  className={`${chip} ${ativo ? chipAtivo : chipInativo}`}
+                >
+                  <span className="font-semibold">{nome}</span>
+                  <span
+                    className={`text-xs tabular-nums ${id === "vencidos" && lado[faixa].quantidade && !ativo ? "text-bad font-semibold" : ""}`}
+                  >
+                    {moedaDeCentavos(lado[faixa].centavos)}{" "}
+                    {dados.filtro.direcao === "RECEBER"
+                      ? "a receber"
+                      : "a pagar"}
+                  </span>
+                </button>
+              );
+            })}
+            <span aria-hidden className="bg-line w-px flex-none self-stretch" />
+            {(
+              [
+                ["PAGAR", "A pagar", dados.recortes.pagar.emAberto],
+                ["RECEBER", "A receber", dados.recortes.receber.emAberto],
+              ] as const
+            ).map(([id, nome, total]) => {
+              const ativo = dados.filtro.direcao === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={ativo}
+                  disabled={ocupado}
+                  onClick={() => filtrar({ direcao: ativo ? "" : id })}
+                  className={`${chip} ${ativo ? chipAtivo : chipInativo}`}
+                >
+                  <span className="font-semibold">{nome}</span>
+                  <span className="text-xs tabular-nums">
+                    {moedaDeCentavos(total.centavos)} em aberto
+                  </span>
+                </button>
+              );
+            })}
+          </nav>
+          {filtrosEspeciais.length > 0 && (
+            <p className="bg-info-sub text-info flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2 text-sm">
+              <span>Mostrando só: {filtrosEspeciais.join(" · ")}.</span>
+              <button
+                type="button"
+                className="min-h-11 font-semibold underline underline-offset-2 md:min-h-0"
+                onClick={() =>
+                  filtrar({
+                    pendencia: "",
+                    categoriaId: "",
+                    grupoDre: "",
+                    dre: "",
+                    baseData: "vencimento",
+                    de: undefined,
+                    ate: undefined,
+                  })
+                }
               >
-                <p className="text-ink-3 text-sm">{titulo}</p>
-                <p className="mt-2 text-2xl font-semibold tabular-nums">
-                  {moeda(v)}
-                </p>
-              </div>
-            ))}
-          </div>
+                Limpar
+              </button>
+            </p>
+          )}
           <form
             className="flex flex-wrap items-end gap-3"
-            onSubmit={async (e) => {
+            onSubmit={(e) => {
               e.preventDefault();
-              const d = Object.fromEntries(new FormData(e.currentTarget));
-              setSelecionado(null);
-              setOcupado(true);
-              try {
-                await carregar({ ...dados.filtro, ...d, pagina: 1 });
-              } catch (e) {
-                setErro(
-                  e instanceof Error ? e.message : "Não foi possível filtrar.",
-                );
-              } finally {
-                setOcupado(false);
-              }
+              void filtrar(Object.fromEntries(new FormData(e.currentTarget)));
             }}
           >
-            <label className="min-w-[230px] flex-1 text-sm">
-              Buscar pessoa, complemento, NF, pedido ou valor
+            <label className="min-w-0 flex-1 basis-[220px] text-sm font-semibold">
+              Buscar
               <input
                 className={`${input} mt-1`}
                 name="q"
+                type="search"
                 defaultValue={dados.filtro.q}
-                placeholder="Buscar lançamentos"
+                placeholder="Pessoa, descrição, NF, pedido ou valor"
               />
             </label>
-            <CampoFormulario
-              campo={{
-                nome: "direcao",
-                rotulo: "Operação",
-                opcional: true,
-                opcoes: [
-                  { id: "PAGAR", nome: "A pagar" },
-                  { id: "RECEBER", nome: "A receber" },
-                ],
-                valor: dados.filtro.direcao,
-              }}
-            />
-            <CampoFormulario
-              campo={{
-                nome: "status",
-                rotulo: "Situação",
-                opcional: true,
-                opcoes: [
-                  { id: "ABERTO", nome: "Aberto" },
-                  { id: "QUITADO", nome: "Baixado" },
-                  { id: "CANCELADO", nome: "Cancelado" },
-                ],
-                valor: dados.filtro.status,
-              }}
-            />
-            <CampoFormulario
-              campo={{
-                nome: "empresaId",
-                rotulo: "Empresa",
-                opcional: true,
-                opcoes: dados.empresas,
-                valor: dados.filtro.empresaId,
-              }}
-            />
-            <CampoFormulario
-              campo={{
-                nome: "de",
-                rotulo: "Vence de",
-                tipo: "date",
-                opcional: true,
-                valor: dados.filtro.de,
-              }}
-            />
-            <CampoFormulario
-              campo={{
-                nome: "ate",
-                rotulo: "Até",
-                tipo: "date",
-                opcional: true,
-                valor: dados.filtro.ate,
-              }}
-            />
             <button className={botao} disabled={ocupado}>
-              Filtrar
+              Buscar
             </button>
+            <details className="basis-full">
+              <summary className="text-accent focus-visible:outline-accent inline-flex min-h-11 cursor-pointer items-center text-sm font-semibold focus-visible:outline-2 md:min-h-8">
+                Mais filtros
+              </summary>
+              <div className="mt-2 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <CampoFormulario
+                  campo={{
+                    nome: "status",
+                    rotulo: "Situação",
+                    opcional: true,
+                    opcoes: [
+                      { id: "ABERTO", nome: "Aberto" },
+                      { id: "QUITADO", nome: "Baixado" },
+                      { id: "CANCELADO", nome: "Cancelado" },
+                    ],
+                    valor: dados.filtro.status,
+                  }}
+                />
+                <CampoFormulario
+                  campo={{
+                    nome: "empresaId",
+                    rotulo: "Empresa",
+                    opcional: true,
+                    opcoes: dados.empresas,
+                    valor: dados.filtro.empresaId,
+                  }}
+                />
+                <CampoFormulario
+                  campo={{
+                    nome: "de",
+                    rotulo:
+                      dados.filtro.baseData === "competencia"
+                        ? "Competência de"
+                        : "Vence de",
+                    tipo: "date",
+                    opcional: true,
+                    valor: dados.filtro.de,
+                  }}
+                />
+                <CampoFormulario
+                  campo={{
+                    nome: "ate",
+                    rotulo: "Até",
+                    tipo: "date",
+                    opcional: true,
+                    valor: dados.filtro.ate,
+                  }}
+                />
+              </div>
+            </details>
           </form>
           <div
             className={`grid min-w-0 grid-cols-1 gap-4 ${selecionado ? "xl:grid-cols-[minmax(0,1fr)_400px]" : ""}`}
           >
-            <section className="min-w-0">
-              <Tabela
-                colunas={[
-                  "Vencimento",
-                  "Pessoa / complemento",
-                  "Plano de contas",
-                  "Líquido",
-                  "Em aberto",
-                  "Situação",
-                ]}
-              >
-                {dados.lancamentos.map((l) => (
-                  <tr key={l.id} className="hover:bg-surface-2">
-                    <td>{dia(l.vencimento)}</td>
-                    <td>
-                      <button
-                        className="text-accent text-left font-semibold"
-                        onClick={() => abrir(l.id)}
-                      >
-                        {l.pessoa?.nome ?? l.fornecedor?.nome ?? l.descricao}
-                      </button>
-                      <p className="text-ink-3 mt-1 text-xs">
-                        {l.descricao} ·{" "}
-                        {l.empresa?.nome ?? "CNPJ pendente de revisão"}
-                        {l.restritoMaster ? " · restrito" : ""}
-                      </p>
-                    </td>
-                    <td>{l.categoria?.nome ?? "Sem classificação"}</td>
-                    <td className="tabular-nums">{moeda(l.valorLiquido)}</td>
-                    <td className="tabular-nums">{moeda(l.saldo)}</td>
-                    <td>
-                      <span
-                        className={`rounded-md px-2 py-1 text-xs font-semibold ${l.status === "QUITADO" ? "bg-ok-sub text-ok" : l.status === "CANCELADO" ? "text-ink-3 line-through" : "bg-warn-sub text-warn"}`}
-                      >
-                        {l.status === "QUITADO"
-                          ? "Baixado"
-                          : l.status === "ABERTO"
-                            ? "Aberto"
-                            : "Cancelado"}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </Tabela>
-              {!dados.lancamentos.length && (
-                <Vazio>
-                  Nenhum lançamento encontrado. Cadastre pessoas, plano de
-                  contas e contas bancárias para começar.
-                </Vazio>
-              )}
-              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
-                <span>
-                  {dados.total} lançamentos · página {dados.filtro.pagina} de{" "}
-                  {Math.max(1, Math.ceil(dados.total / 50))}
-                </span>
-                <div className="flex gap-2">
-                  <button
-                    className={botao}
-                    disabled={ocupado || dados.filtro.pagina <= 1}
-                    onClick={() => {
-                      void carregar({
-                        ...dados.filtro,
-                        pagina: dados.filtro.pagina - 1,
-                      }).catch((e) => setErro(String(e)));
-                    }}
-                  >
-                    Anterior
-                  </button>
-                  <button
-                    className={botao}
-                    disabled={
-                      ocupado || dados.filtro.pagina * 50 >= dados.total
-                    }
-                    onClick={() => {
-                      void carregar({
-                        ...dados.filtro,
-                        pagina: dados.filtro.pagina + 1,
-                      }).catch((e) => setErro(String(e)));
-                    }}
-                  >
-                    Próxima
-                  </button>
-                </div>
-              </div>
-            </section>
             {selecionado && (
               <aside
                 ref={detalheRef}
@@ -625,21 +923,29 @@ export function FinanceiroIntegrado({
                 onKeyDown={(e) => {
                   if (e.key === "Escape") setSelecionado(null);
                 }}
-                className="border-line bg-surface self-start rounded-xl border p-5"
+                className="border-line bg-surface scroll-mt-20 self-start rounded-xl border p-4 focus-visible:outline-none xl:sticky xl:top-4 xl:col-start-2 xl:row-start-1 xl:max-h-[calc(100dvh-6rem)] xl:overflow-y-auto"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <h2 className="text-lg font-semibold">
-                    {selecionado.descricao}
-                  </h2>
+                  <div className="min-w-0">
+                    <h2 className="text-lg leading-6 font-semibold break-words">
+                      {selecionado.descricao}
+                    </h2>
+                    {selecionado.parcela && selecionado.totalParcelas && (
+                      <p className="text-ink-2 text-sm tabular-nums">
+                        Parcela {selecionado.parcela} de{" "}
+                        {selecionado.totalParcelas}
+                      </p>
+                    )}
+                  </div>
                   <button
-                    className={botao}
+                    className={`${botao} flex-none`}
                     onClick={() => setSelecionado(null)}
-                    aria-label="Fechar detalhe"
                   >
-                    ×
+                    Fechar
                   </button>
                 </div>
-                <p className="text-ink-3 mt-2 text-sm">
+                <p className="text-ink-3 mt-1 text-sm">
+                  {selecionado.direcao === "PAGAR" ? "A pagar" : "A receber"} ·{" "}
                   {selecionado.empresa?.nome ??
                     "Revise a empresa do lançamento"}{" "}
                   ·{" "}
@@ -647,26 +953,41 @@ export function FinanceiroIntegrado({
                     selecionado.fornecedor?.nome ??
                     "Sem pessoa"}
                 </p>
+                <p className="mt-2">
+                  <Etiqueta
+                    tom={situacaoDoLancamento(selecionado, dados.hoje).tom}
+                  >
+                    {situacaoDoLancamento(selecionado, dados.hoje).texto}
+                  </Etiqueta>
+                </p>
                 <dl className="my-4 grid grid-cols-2 gap-3 text-sm">
                   <div>
-                    <dt>Líquido</dt>
-                    <dd className="text-lg font-semibold">
-                      {moeda(selecionado.valorLiquido)}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt>Em aberto</dt>
-                    <dd className="text-lg font-semibold">
+                    <dt className="text-ink-3">Em aberto</dt>
+                    <dd className="text-lg font-semibold tabular-nums">
                       {moeda(selecionado.saldo)}
                     </dd>
                   </div>
                   <div>
-                    <dt>Competência</dt>
-                    <dd>{dia(selecionado.competencia)}</dd>
+                    <dt className="text-ink-3">Valor</dt>
+                    <dd className="text-lg font-semibold tabular-nums">
+                      {moeda(selecionado.valorLiquido)}
+                    </dd>
                   </div>
                   <div>
-                    <dt>Vencimento</dt>
-                    <dd>{dia(selecionado.vencimento)}</dd>
+                    <dt className="text-ink-3">Vencimento</dt>
+                    <dd className="tabular-nums">
+                      {formatarDia(selecionado.diaVencimento, "ano")}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="text-ink-3">Competência</dt>
+                    <dd className="tabular-nums">
+                      {dia(selecionado.competencia)}
+                    </dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="text-ink-3">Categoria</dt>
+                    <dd>{selecionado.categoria?.nome ?? "Sem categoria"}</dd>
                   </div>
                 </dl>
                 <p className="text-ink-3 text-sm">
@@ -676,6 +997,80 @@ export function FinanceiroIntegrado({
                 </p>
                 {selecionado.observacao && (
                   <p className="mt-3 text-sm">{selecionado.observacao}</p>
+                )}
+                {(selecionado.notaEntradaId || grupo?.notaEntradaId) && (
+                  <p className="mt-3 text-sm">
+                    <Link
+                      className="text-accent inline-flex min-h-11 items-center font-semibold underline-offset-2 hover:underline md:min-h-0"
+                      href={`/financeiro/compras/${selecionado.notaEntradaId ?? grupo?.notaEntradaId}`}
+                    >
+                      Ver a compra: nota, itens e pagamentos →
+                    </Link>
+                  </p>
+                )}
+                {grupo && (
+                  <section className="border-line mt-4 border-t pt-4">
+                    <h3 className="font-semibold">
+                      Parcelamento · {grupo.parcelas.length} parcelas
+                    </h3>
+                    <dl className="mt-2 grid grid-cols-3 gap-2 text-sm">
+                      <div>
+                        <dt className="text-ink-3">Total</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {moedaDeCentavos(grupo.resumo.totalCentavos)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-ink-3">Pago</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {moedaDeCentavos(grupo.resumo.pagoCentavos)}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="text-ink-3">Em aberto</dt>
+                        <dd className="font-semibold tabular-nums">
+                          {moedaDeCentavos(grupo.resumo.abertoCentavos)}
+                        </dd>
+                      </div>
+                    </dl>
+                    <p className="text-ink-2 mt-2 text-sm">
+                      {grupo.resumo.proxima
+                        ? `Próxima: parcela ${grupo.resumo.proxima.parcela ?? "—"}, ${moedaDeCentavos(grupo.resumo.proxima.centavos)} em ${formatarDia(grupo.resumo.proxima.dia, "ano")}.`
+                        : "Nenhuma parcela em aberto."}
+                    </p>
+                    <ol className="divide-line border-line mt-2 divide-y rounded-md border">
+                      {grupo.parcelas.map((x) => (
+                        <li key={x.id}>
+                          <button
+                            type="button"
+                            disabled={x.id === selecionado.id}
+                            onClick={() => abrir(x.id)}
+                            className="hover:bg-surface-2 focus-visible:outline-accent disabled:bg-accent-sub/60 flex min-h-11 w-full items-center justify-between gap-2 px-3 py-1.5 text-left text-sm tabular-nums focus-visible:outline-2 focus-visible:-outline-offset-2"
+                          >
+                            <span>
+                              <span className="font-semibold">
+                                {x.parcela}/{x.totalParcelas}
+                              </span>{" "}
+                              · {formatarDia(x.dia, "ano")}
+                              <span className="text-ink-3 block text-xs">
+                                {x.status === "QUITADO"
+                                  ? "Baixada"
+                                  : x.status === "CANCELADO"
+                                    ? "Cancelada"
+                                    : x.pagoCentavos > 0
+                                      ? `Paga em parte: faltam ${moedaDeCentavos(x.liquidoCentavos - x.pagoCentavos)}`
+                                      : situacaoDoVencimento(x.dia, dados.hoje)
+                                          .texto}
+                              </span>
+                            </span>
+                            <span className="font-semibold">
+                              {moedaDeCentavos(x.liquidoCentavos)}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </section>
                 )}
                 <h3 className="mt-5 font-semibold">Histórico de baixas</h3>
                 {!selecionado.baixas.length && (
@@ -690,7 +1085,7 @@ export function FinanceiroIntegrado({
                     className="border-line mt-2 border-t py-3 text-sm"
                     key={b.id}
                   >
-                    <p>
+                    <p className="tabular-nums">
                       {dia(b.dataPagamento)} · {moeda(b.valor)} ·{" "}
                       {b.origem === "inter" ? "Inter" : "Manual"}
                     </p>
@@ -701,7 +1096,7 @@ export function FinanceiroIntegrado({
                     {p.diretor && (
                       <button
                         disabled={ocupado}
-                        className="text-bad mt-2 font-semibold"
+                        className="text-bad mt-2 min-h-11 font-semibold md:min-h-0"
                         onClick={async () => {
                           if (
                             window.confirm(
@@ -720,6 +1115,14 @@ export function FinanceiroIntegrado({
                 ))}
                 {selecionado.status === "ABERTO" && (
                   <div className="mt-4 flex flex-wrap gap-2">
+                    {p.baixar && (
+                      <button
+                        className={primario}
+                        onClick={() => setForm(form === "baixa" ? "" : "baixa")}
+                      >
+                        Dar baixa
+                      </button>
+                    )}
                     {p.editar && Number(selecionado.totalPago) === 0 && (
                       <>
                         <button
@@ -742,17 +1145,9 @@ export function FinanceiroIntegrado({
                             }
                           }}
                         >
-                          Cancelar
+                          Cancelar lançamento
                         </button>
                       </>
-                    )}
-                    {p.baixar && (
-                      <button
-                        className={primario}
-                        onClick={() => setForm(form === "baixa" ? "" : "baixa")}
-                      >
-                        Dar baixa
-                      </button>
                     )}
                   </div>
                 )}
@@ -774,7 +1169,7 @@ export function FinanceiroIntegrado({
                           nome: "dataPagamento",
                           rotulo: "Data do pagamento",
                           tipo: "date",
-                          valor: hoje(),
+                          valor: dados.hoje,
                         },
                         {
                           nome: "valor",
@@ -811,6 +1206,52 @@ export function FinanceiroIntegrado({
                 )}
               </aside>
             )}
+            <section className="min-w-0 xl:col-start-1 xl:row-start-1">
+              <ListaDeLancamentos
+                lancamentos={dados.lancamentos}
+                hoje={dados.hoje}
+                selecionadoId={selecionado?.id ?? null}
+                aoAbrir={abrir}
+                compacta={!!selecionado}
+              />
+              {!dados.lancamentos.length && (
+                <Vazio>Nenhum lançamento encontrado com estes filtros.</Vazio>
+              )}
+              <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
+                <span>
+                  {dados.total} lançamentos · página {dados.filtro.pagina} de{" "}
+                  {Math.max(1, Math.ceil(dados.total / 50))}
+                </span>
+                <div className="flex gap-2">
+                  <button
+                    className={botao}
+                    disabled={ocupado || dados.filtro.pagina <= 1}
+                    onClick={() => {
+                      void carregar({
+                        ...dados.filtro,
+                        pagina: dados.filtro.pagina - 1,
+                      }).catch((e) => setErro(String(e)));
+                    }}
+                  >
+                    Anterior
+                  </button>
+                  <button
+                    className={botao}
+                    disabled={
+                      ocupado || dados.filtro.pagina * 50 >= dados.total
+                    }
+                    onClick={() => {
+                      void carregar({
+                        ...dados.filtro,
+                        pagina: dados.filtro.pagina + 1,
+                      }).catch((e) => setErro(String(e)));
+                    }}
+                  >
+                    Próxima
+                  </button>
+                </div>
+              </div>
+            </section>
           </div>
         </>
       )}
@@ -1257,490 +1698,10 @@ export function FinanceiroIntegrado({
           </Link>
         </>
       )}
-      {form && form !== "baixa" && (
-        <section
-          id="financeiro-form"
-          tabIndex={-1}
-          className="border-line bg-surface rounded-xl border p-5"
-          aria-label="Formulário financeiro"
-        >
-          <div className="mb-5 flex items-center justify-between gap-4">
-            <h2 className="text-lg font-semibold">
-              {form === "lancamento"
-                ? edicao
-                  ? "Editar lançamento"
-                  : "Novo lançamento"
-                : "Cadastro financeiro"}
-            </h2>
-            <button
-              className={botao}
-              onClick={() => {
-                setForm("");
-                setEdicao(null);
-                if (novo) router.replace("/financeiro/lancamentos");
-              }}
-            >
-              Fechar
-            </button>
-          </div>
-          {form === "lancamento" && (
-            <FormLancamento
-              key={String(edicao?.id ?? "novo")}
-              dados={dados}
-              edicao={edicao}
-              salvar={(d) => salvar("lancamentos", d)}
-            />
-          )}
-          {form === "pessoas" && (
-            <Formulario
-              key={String(edicao?.id ?? "novo")}
-              campos={[
-                {
-                  nome: "nome",
-                  rotulo: "Nome",
-                  valor: String(edicao?.nome ?? ""),
-                },
-                {
-                  nome: "tipoDocumento",
-                  rotulo: "Tipo de documento",
-                  opcoes: [
-                    { id: "cpf", nome: "CPF" },
-                    { id: "cnpj", nome: "CNPJ" },
-                  ],
-                  valor: String(edicao?.tipoDocumento ?? "cnpj"),
-                },
-                {
-                  nome: "documento",
-                  rotulo: "Documento",
-                  opcional: true,
-                  valor: String(edicao?.documento ?? ""),
-                },
-                ...[
-                  "telefone",
-                  "email",
-                  "categoria",
-                  "contato",
-                  "endereco",
-                  "cidade",
-                  "chavePix",
-                  "observacoes",
-                ].map((nome) => ({
-                  nome,
-                  rotulo:
-                    (
-                      {
-                        chavePix: "Chave PIX",
-                        observacoes: "Observações",
-                        endereco: "Endereço",
-                      } as Record<string, string>
-                    )[nome] ?? nome[0].toUpperCase() + nome.slice(1),
-                  opcional: true,
-                  valor: String(edicao?.[nome] ?? ""),
-                })),
-                {
-                  nome: "categoriaId",
-                  rotulo: "Plano de contas padrão",
-                  opcoes: dados.planos,
-                  opcional: true,
-                  valor: String(edicao?.categoriaId ?? ""),
-                },
-                {
-                  nome: "operacaoPadrao",
-                  rotulo: "Operação padrão",
-                  opcoes: operacoes,
-                  valor: String(edicao?.operacaoPadrao ?? "PAGAR"),
-                },
-                {
-                  nome: "prazoDias",
-                  rotulo: "Prazo em dias",
-                  tipo: "number",
-                  valor: Number(edicao?.prazoDias ?? 0),
-                },
-                {
-                  nome: "ehFuncionario",
-                  rotulo: "Funcionário",
-                  tipo: "checkbox",
-                  valor: Boolean(edicao?.ehFuncionario),
-                },
-              ]}
-              enviar={(d) =>
-                salvar("pessoas", { ...d, id: edicao?.id ?? null })
-              }
-            />
-          )}
-          {form === "planos" && (
-            <Formulario
-              key={String(edicao?.id ?? "novo")}
-              campos={[
-                {
-                  nome: "codigo",
-                  rotulo: "Código",
-                  valor: String(edicao?.codigo ?? ""),
-                },
-                {
-                  nome: "nome",
-                  rotulo: "Nome",
-                  valor: String(edicao?.nome ?? ""),
-                },
-                {
-                  nome: "tipo",
-                  rotulo: "Operação",
-                  opcoes: [
-                    { id: "DESPESA", nome: "Despesa" },
-                    { id: "RECEITA", nome: "Receita" },
-                  ],
-                  valor: String(edicao?.tipo ?? "DESPESA"),
-                },
-                {
-                  nome: "paiId",
-                  rotulo: "Plano pai",
-                  opcoes: dados.planos.filter((x) => x.id !== edicao?.id),
-                  opcional: true,
-                  valor: String(edicao?.paiId ?? ""),
-                },
-                {
-                  nome: "entraDre",
-                  rotulo: "Compõe o resultado",
-                  tipo: "checkbox",
-                  valor:
-                    edicao?.entraDre === undefined
-                      ? true
-                      : Boolean(edicao.entraDre),
-                },
-              ]}
-              enviar={(d) => salvar("planos", { ...d, id: edicao?.id ?? null })}
-            />
-          )}
-          {form === "centros" && (
-            <Formulario
-              campos={[{ nome: "nome", rotulo: "Nome" }]}
-              enviar={(d) => salvar("centros", d)}
-            />
-          )}
-          {form === "integracoes" && (
-            <Formulario
-              key={String(edicao?.id ?? "novo")}
-              campos={[
-                {
-                  nome: "empresaId",
-                  rotulo: "Empresa / CNPJ",
-                  opcoes: dados.empresas.map((e) => ({
-                    id: e.id,
-                    nome: `${e.nome} · ${e.cnpj}`,
-                  })),
-                  valor: String(edicao?.empresaId ?? ""),
-                },
-                {
-                  nome: "contaId",
-                  rotulo: "Conta bancária do sistema",
-                  opcoes: dados.contas.filter(
-                    (c) => c.tipo === "BANCO" && c.ativa,
-                  ),
-                  valor: String(edicao?.contaId ?? ""),
-                },
-                {
-                  nome: "envKey",
-                  rotulo: "Identificador das credenciais (ex.: LOJA_CENTRO)",
-                  valor: String(edicao?.envKey ?? ""),
-                },
-                {
-                  nome: "ambiente",
-                  rotulo: "Ambiente",
-                  opcoes: [
-                    { id: "sandbox", nome: "Sandbox — teste" },
-                    { id: "producao", nome: "Produção" },
-                  ],
-                  valor: String(edicao?.ambiente ?? "sandbox"),
-                },
-                {
-                  nome: "ativa",
-                  rotulo: "Integração ativa",
-                  tipo: "checkbox",
-                  valor:
-                    edicao?.ativa === undefined ? true : Boolean(edicao.ativa),
-                },
-              ]}
-              enviar={(d) =>
-                salvar("integracoes", { ...d, id: edicao?.id ?? null })
-              }
-            />
-          )}
-          {form === "transferencias" && (
-            <FormTransferencia
-              dados={dados}
-              salvar={(d) => salvar("transferencias", d)}
-            />
-          )}
-          {form === "vincular" && edicao && (
-            <VincularPendencia
-              pendenciaId={String(edicao.id)}
-              executar={executar}
-              aoSalvar={() => {
-                setForm("");
-                setEdicao(null);
-              }}
-            />
-          )}
-        </section>
-      )}
     </div>
   );
 }
 
-function FormLancamento({
-  dados,
-  edicao,
-  salvar,
-}: {
-  dados: DadosFinanceiroIntegrado;
-  edicao: Record<string, unknown> | null;
-  salvar: (d: Record<string, unknown>) => Promise<boolean>;
-}) {
-  const [chave] = useState(() => crypto.randomUUID());
-  const [pessoaId, setPessoaId] = useState(String(edicao?.pessoaId ?? ""));
-  const [operacao, setOperacao] = useState(String(edicao?.direcao ?? "PAGAR"));
-  const [plano, setPlano] = useState(String(edicao?.categoriaId ?? ""));
-  const [valores, setValores] = useState({
-    valor: String(edicao?.valor ?? "0"),
-    desconto: String(edicao?.desconto ?? "0"),
-    multa: String(edicao?.multa ?? "0"),
-    juros: String(edicao?.juros ?? "0"),
-  });
-  const parse = (v: string) =>
-    Number(v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v) || 0;
-  const liquido =
-    parse(valores.valor) -
-    parse(valores.desconto) +
-    parse(valores.multa) +
-    parse(valores.juros);
-  return (
-    <Formulario
-      campos={[
-        {
-          nome: "empresaId",
-          rotulo: "Estabelecimento / CNPJ",
-          opcoes: dados.empresas,
-          valor: String(edicao?.empresaId ?? ""),
-        },
-        {
-          nome: "centroCustoId",
-          rotulo: "Centro de custo",
-          opcoes: dados.centros,
-          opcional: true,
-          valor: String(edicao?.centroCustoId ?? ""),
-        },
-        {
-          nome: "regraRateioId",
-          rotulo: "Regra de rateio (em vez de centro único)",
-          opcoes: dados.regrasDeRateio,
-          opcional: true,
-          valor: String(edicao?.regraRateioId ?? ""),
-        },
-        {
-          nome: "descricao",
-          rotulo: "Complemento",
-          valor: String(edicao?.descricao ?? ""),
-        },
-        {
-          nome: "vencimento",
-          rotulo: "Vencimento",
-          tipo: "date",
-          valor: String(edicao?.vencimento ?? hoje()).slice(0, 10),
-        },
-        {
-          nome: "competencia",
-          rotulo: "Competência",
-          tipo: "date",
-          valor: String(edicao?.competencia ?? hoje()).slice(0, 10),
-        },
-        {
-          nome: "tipoPagamento",
-          rotulo: "Tipo de pagamento",
-          opcoes: pagamentos,
-          valor: String(edicao?.tipoPagamento ?? "PIX"),
-        },
-        {
-          nome: "historico",
-          rotulo: "Histórico",
-          opcoes: [
-            "Pagamento",
-            "Recebimento",
-            "Sangria",
-            "Transferência",
-            "Suprimento",
-          ].map((id) => ({ id, nome: id })),
-          valor: String(edicao?.historico ?? "Pagamento"),
-        },
-        {
-          nome: "numeroPedido",
-          rotulo: "Número do pedido",
-          opcional: true,
-          valor: String(edicao?.numeroPedido ?? ""),
-        },
-        {
-          nome: "numeroNotaFiscal",
-          rotulo: "Nota fiscal",
-          opcional: true,
-          valor: String(edicao?.numeroNotaFiscal ?? ""),
-        },
-        {
-          nome: "observacao",
-          rotulo: "Informações complementares",
-          opcional: true,
-          valor: String(edicao?.observacao ?? ""),
-        },
-        {
-          nome: "composeDre",
-          rotulo: "Compõe o resultado",
-          tipo: "checkbox",
-          valor:
-            edicao?.composeDre === undefined
-              ? true
-              : Boolean(edicao.composeDre),
-        },
-        ...(dados.permissoes.diretor
-          ? [
-              {
-                nome: "restritoMaster",
-                rotulo: "Restrito ao diretor",
-                tipo: "checkbox",
-                valor: Boolean(edicao?.restritoMaster),
-              },
-            ]
-          : []),
-      ]}
-      enviar={(d) =>
-        salvar({
-          ...d,
-          id: edicao?.id ?? null,
-          ...(!edicao?.id ? { chave } : {}),
-          versao: edicao?.versao ?? 0,
-          pessoaId,
-          categoriaId: plano,
-          direcao: operacao,
-          restritoMaster: !dados.permissoes.diretor ? false : d.restritoMaster,
-        })
-      }
-    >
-      <BuscaPessoa
-        pessoas={dados.pessoas}
-        valor={pessoaId}
-        mudar={(id) => {
-          setPessoaId(id);
-          const p = dados.pessoas.find((x) => x.id === id);
-          if (p) {
-            setOperacao(p.operacaoPadrao);
-            setPlano(p.categoriaId ?? "");
-          }
-        }}
-      />
-      <label className="text-sm font-semibold">
-        Operação
-        <select
-          className={`${input} mt-1`}
-          value={operacao}
-          onChange={(e) => {
-            setOperacao(e.target.value);
-            setPlano("");
-          }}
-        >
-          {operacoes.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.nome}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="text-sm font-semibold">
-        Plano de contas
-        <select
-          className={`${input} mt-1`}
-          required
-          value={plano}
-          onChange={(e) => setPlano(e.target.value)}
-        >
-          <option value="">Selecione</option>
-          {dados.planos
-            .filter(
-              (p) => p.tipo === (operacao === "PAGAR" ? "DESPESA" : "RECEITA"),
-            )
-            .map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.codigo} {p.nome}
-              </option>
-            ))}
-        </select>
-      </label>
-      {Object.entries(valores).map(([nome, valor]) => (
-        <label key={nome} className="text-sm font-semibold">
-          {
-            (
-              {
-                valor: "Valor",
-                desconto: "Desconto",
-                multa: "Multa",
-                juros: "Juros",
-              } as Record<string, string>
-            )[nome]
-          }
-          <input
-            className={`${input} mt-1`}
-            name={nome}
-            inputMode="decimal"
-            required
-            defaultValue={Number(valor).toLocaleString("pt-BR", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-            onChange={(e) =>
-              setValores((v) => ({ ...v, [nome]: e.target.value }))
-            }
-            onBlur={(e) => {
-              e.target.value = dinheiroTexto(e.target.value);
-            }}
-          />
-        </label>
-      ))}
-      <p className="bg-surface-2 rounded-lg p-3 font-semibold md:col-span-2">
-        Valor líquido: {moeda(liquido)}
-      </p>
-    </Formulario>
-  );
-}
-function BuscaPessoa({
-  pessoas,
-  valor,
-  mudar,
-}: {
-  pessoas: LinhaSimples[];
-  valor: string;
-  mudar: (id: string) => void;
-}) {
-  const id = useId();
-  const [busca, setBusca] = useState(
-    pessoas.find((p) => p.id === valor)?.nome ?? "",
-  );
-  return (
-    <label className="text-sm font-semibold">
-      Pessoa (cliente ou fornecedor)
-      <input
-        className={`${input} mt-1`}
-        list={id}
-        value={busca}
-        placeholder="Digite para buscar"
-        onChange={(e) => {
-          setBusca(e.target.value);
-          mudar(pessoas.find((p) => p.nome === e.target.value)?.id ?? "");
-        }}
-      />
-      <datalist id={id}>
-        {pessoas.map((p) => (
-          <option key={p.id} value={p.nome} />
-        ))}
-      </datalist>
-    </label>
-  );
-}
 function FormTransferencia({
   dados,
   salvar,
