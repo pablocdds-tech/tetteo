@@ -129,8 +129,7 @@
   }
 }
 .botaoClaro,
-.botao,
-.botaoQuieto {
+.botao {
   align-items: center;
   border-radius: 0.75rem;
   cursor: pointer;
@@ -157,11 +156,6 @@
 .botao:disabled {
   background: var(--apoio);
   cursor: default;
-}
-.botaoQuieto {
-  background: transparent;
-  border: 1px solid var(--campo);
-  color: var(--texto);
 }
 .valorNoBotao {
   font-variant-numeric: tabular-nums;
@@ -626,55 +620,70 @@
 /* ------------------------------------------------------- acompanhamento */
 .acompanhar {
   display: grid;
-  gap: 1.75rem;
+  gap: 2rem;
   max-width: 34rem;
-  padding-block: 1.5rem 3rem;
+  padding-block: 2.5rem 3rem;
 }
-.acompanhar > header h1 {
-  font-size: clamp(1.75rem, 8vw, 2.5rem);
+.acompanhar > h1 {
+  font-size: clamp(2.5rem, 12vw, 3.75rem);
+  line-height: 1.05;
 }
-.acompanhar > header p {
-  margin-top: 0.5rem;
-}
-.etapas li {
+.tempoRotulo {
   color: var(--apoio);
+  display: block;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: 0;
+}
+.tempo {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.15em;
+  font-size: clamp(5rem, 27vw, 8rem);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+  line-height: 1;
+  /* O algarismo tem folga à esquerda; isto o alinha com a lista. */
+  margin-left: -0.04em;
+}
+.tempo > span {
+  white-space: nowrap;
+}
+.tempo small {
+  font-size: 0.35em;
+  letter-spacing: -0.02em;
+  margin-left: -0.25em;
+}
+.linhas > li {
+  border-top: 1px solid var(--fio);
+}
+.linha {
+  color: inherit;
   display: flex;
   gap: 0.875rem;
-  min-height: 3.25rem;
-  position: relative;
+  min-height: 3.5rem;
+  padding-block: 1rem;
+  text-decoration: none;
 }
-.etapas li::before {
-  background: var(--fundo);
-  border: 2px solid var(--campo);
-  border-radius: 50%;
-  content: "";
-  flex: none;
-  height: 1.25rem;
-  margin-top: 0.125rem;
-  width: 1.25rem;
-  z-index: 1;
+.linha > svg {
+  color: var(--apoio);
+  margin-block: 0.0625rem;
 }
-.etapas li:not(:last-child)::after {
-  background: var(--fio);
-  content: "";
-  height: 100%;
-  left: calc(0.625rem - 1px);
-  position: absolute;
-  top: 0.5rem;
-  width: 2px;
+.linhaNota {
+  color: var(--apoio);
+  font-size: 0.9375rem;
 }
-.etapas li[data-feita]::before {
-  background: var(--pronto);
-  border-color: var(--pronto);
+.sublinhas {
+  display: grid;
+  gap: 0.75rem;
+  /* Alinha com o texto da linha: ícone de 22 px mais o vão. */
+  padding: 0 0 1rem calc(22px + 0.875rem);
 }
-.etapas li[data-feita]:not([aria-current])::after {
-  background: var(--pronto);
-}
-.etapas li[data-feita] {
-  color: var(--texto);
-}
-.etapas li[aria-current] {
-  font-weight: 800;
+.sublinhas li {
+  display: flex;
+  font-variant-numeric: tabular-nums;
+  gap: 1rem;
+  justify-content: space-between;
 }
 .foraDoAr {
   align-content: center;

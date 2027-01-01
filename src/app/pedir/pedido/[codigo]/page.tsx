@@ -17,7 +17,11 @@ export default async function PaginaDoPedido({
   const { codigo } = await params;
   const pedido = await acompanharPedidoOnline(codigo);
   return pedido ? (
-    <AcompanharPedido codigo={codigo} inicial={pedido} />
+    <AcompanharPedido
+      codigo={codigo}
+      inicial={pedido}
+      agoraInicial={new Date().toISOString()}
+    />
   ) : (
     <ForaDoAr
       titulo="Não achamos este pedido"

@@ -25,6 +25,11 @@ Preço, prazo e taxa aparecem antes do botão de enviar. Botão preso diz por qu
 R$ 8,00 para o pedido mínimo"), sabor em falta fica à vista com "Acabou por hoje", e o
 erro aparece no campo. A sacola não se perde se a loja pausar ou a internet cair.
 
+Quem abre o acompanhamento quer saber quanto falta. O tempo é o maior elemento, no topo
+e sem cartão; o resto é uma lista só, do que mais importa ao que menos importa. Sem
+contagem possível, o título diz o que aconteceu, e previsão vencida mostra a hora
+prometida, nunca um número negativo.
+
 No PDV, pedido novo é uma faixa no alto de qualquer tela, com a contagem e **Ver**. Ela
 não mostra nome nem endereço, porque o balcão é visto pelo salão. **Aceitar** é o botão
 principal e **Recusar** sempre pede o motivo, que o cliente lê.
@@ -404,7 +409,7 @@ o `npm run lint` verifica.
 
 | Componente                 | O que resolve                                                    |
 | -------------------------- | ---------------------------------------------------------------- |
-| `Icone`                    | 40 ícones desenhados, grade 24×24, traço 1,6                     |
+| `Icone`                    | 42 ícones desenhados, grade 24×24, traço 1,6                     |
 | `Cartao` / `TituloDeSecao` | superfície e cabeçalho de seção                                  |
 | `CabecalhoDePagina`        | o `h1` da tela, com filtros na mesma linha                       |
 | `Indicador`                | um número com unidade, período e origem                          |
