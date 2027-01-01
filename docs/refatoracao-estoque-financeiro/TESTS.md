@@ -24,7 +24,7 @@ e o teste matemático. Os demais dependem de banco e entram na suíte de integra
 | Com banco — Estoque (contagem, fechamento, produção, perdas, rotinas) + integridade operacional | 66 de 66                                                                                    |
 | Com banco — Financeiro                                                                          | 37 de 37                                                                                    |
 | `npm run test` (projeto inteiro)                                                                | 1.626 passam, 0 falham, 9 cancelados em `src/server/agente/ciclo.test.ts` (fora deste ramo) |
-| Navegador, 22 rotas × 360/390/430/768/1024/1366/1440/1920 px                                    | sem rolagem lateral, sem erro de console                                                    |
+| Navegador, 20 rotas × 360/390/430/768/1024/1366/1440/1920 px                                    | sem rolagem lateral, sem erro de console                                                    |
 
 Banco: PostgreSQL descartável da sessão de nuvem. **Não rodou na VPS.**
 
