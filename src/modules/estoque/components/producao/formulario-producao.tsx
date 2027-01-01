@@ -343,8 +343,7 @@ export function FormularioDeProducao({
   if (locais.length === 0) {
     return (
       <p className="border-line bg-surface text-ink-2 rounded-xl border px-4 py-6 text-sm leading-5">
-        Esta unidade ainda não tem lugares de estoque cadastrados. Cadastre ao
-        menos um (por exemplo, Cozinha) antes de registrar produções.
+        Cadastre um lugar de estoque antes de registrar produções.
       </p>
     );
   }
@@ -362,15 +361,9 @@ export function FormularioDeProducao({
         <p className="text-ink mt-2 text-[18px] leading-6 font-semibold">
           {feita.resumo}
         </p>
-        <p className="text-ink-2 mt-1 text-sm leading-5">
-          O estoque do que entrou já baixou e o do que saiu já subiu, com o
-          custo transferido.
-        </p>
         {feita.alemDoSaldo.length > 0 && (
           <p className="bg-warn-sub text-warn mt-3 rounded-md px-3 py-2 text-sm leading-5">
-            Atenção: o sistema tinha menos do que foi usado de{" "}
-            {feita.alemDoSaldo.join(", ")}. O saldo ficou negativo — vale
-            conferir na próxima contagem.
+            Saldo ficou negativo: {feita.alemDoSaldo.join(", ")}.
           </p>
         )}
         <div className="mt-5 flex flex-wrap gap-3">
@@ -422,9 +415,6 @@ export function FormularioDeProducao({
               </option>
             ))}
           </select>
-          <span className="text-ink-3 text-xs leading-[18px]">
-            O que entrou sai deste lugar, e o que saiu fica nele.
-          </span>
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -454,9 +444,6 @@ export function FormularioDeProducao({
         >
           O que entrou
         </h2>
-        <p className="text-ink-3 mt-1 text-sm leading-5">
-          O insumo cru e quanto dele foi usado.
-        </p>
 
         <ul className="mt-3 flex flex-col gap-3">
           {entradas.map((linha, indice) => {
@@ -515,13 +502,13 @@ export function FormularioDeProducao({
                 {insumo && (
                   <p className="text-ink-3 mt-2 text-xs leading-[18px]">
                     {saldo === undefined
-                      ? "Sem saldo registrado neste lugar."
-                      : `No sistema, neste lugar: ${qtd(saldo, insumo.rotulo)}.`}
+                      ? "Sem saldo neste lugar."
+                      : `Saldo: ${qtd(saldo, insumo.rotulo)}.`}
                     {verCustos && insumo.custoExato !== null && (
                       <>
                         {" "}
                         {insumo.custoExato > 0
-                          ? `Custo médio: ${formatarMoeda(insumo.custoExato / 10_000)} por ${sigla(insumo.rotulo)}.`
+                          ? `Custo: ${formatarMoeda(insumo.custoExato / 10_000)}/${sigla(insumo.rotulo)}.`
                           : "Sem custo cadastrado."}
                       </>
                     )}
@@ -535,8 +522,7 @@ export function FormularioDeProducao({
                         Perdido fora do normal
                       </span>
                       <br />
-                      Queimou, caiu, estragou. Sai do custo do produto e vira
-                      perda. O que encolhe ao cozinhar não entra aqui.
+                      Queimou, caiu, estragou.
                     </p>
                     <CampoDeQuantidade
                       id={`${idBase}-p-${linha.chave}`}
@@ -597,9 +583,6 @@ export function FormularioDeProducao({
         >
           O que saiu
         </h2>
-        <p className="text-ink-3 mt-1 text-sm leading-5">
-          O que ficou pronto, pesado ou contado depois do preparo.
-        </p>
 
         <ul className="mt-3 flex flex-col gap-3">
           {saidas.map((linha, indice) => {
@@ -714,8 +697,7 @@ export function FormularioDeProducao({
           <div className="mt-2">
             {exigePeso ? (
               <p className="text-ink-2 text-sm leading-5">
-                As saídas se medem em unidades diferentes, então diga que parte
-                do custo vai para cada uma.
+                Informe o percentual do custo de cada saída.
               </p>
             ) : (
               <label className="text-ink flex min-h-11 cursor-pointer items-center gap-3 text-sm leading-5">
@@ -725,13 +707,7 @@ export function FormularioDeProducao({
                   onChange={(e) => setPorPeso(e.target.checked)}
                   className="accent-accent size-5 flex-none"
                 />
-                <span>
-                  Dividir o custo por percentual
-                  <span className="text-ink-3 block text-xs leading-[18px]">
-                    Sem marcar, o custo é dividido pela quantidade de cada
-                    saída.
-                  </span>
-                </span>
+                Dividir o custo por percentual
               </label>
             )}
           </div>
@@ -747,7 +723,7 @@ export function FormularioDeProducao({
           aoMudar={setEsperado}
           sufixo="%"
           invalido={esperadoInvalido}
-          ajuda="Se a ficha diz que 10 kg viram 6 kg, é 60."
+          ajuda="Ex.: 10 kg viram 6 kg = 60"
         />
       </div>
 
@@ -768,7 +744,7 @@ export function FormularioDeProducao({
           <p className="text-ink-3 px-4 py-5 text-sm leading-5">
             {conta && !conta.ok
               ? conta.erro
-              : "Preencha o que entrou e o que saiu para ver o rendimento e o custo."}
+              : "Preencha o que entrou e o que saiu."}
           </p>
         ) : (
           <dl className="divide-line divide-y">
@@ -781,15 +757,15 @@ export function FormularioDeProducao({
               }
               apoio={
                 producao.rendimentoBps === null
-                  ? "O que entrou e o que saiu não se medem igual (peso e unidade), então não há percentual."
+                  ? "Unidades diferentes: sem percentual."
                   : producao.desvioBps === null
-                    ? "Do que foi para o produto, quanto virou saída."
+                    ? undefined
                     : `Esperado ${percentualDe(rendimentoEsperadoBps!)}% · ${
                         producao.desvioBps === 0
-                          ? "exatamente o esperado"
+                          ? "igual"
                           : `${percentualDe(Math.abs(producao.desvioBps))} p.p. ${
                               producao.desvioBps > 0 ? "acima" : "abaixo"
-                            } do esperado`
+                            }`
                       }`
               }
               tom={
@@ -810,7 +786,6 @@ export function FormularioDeProducao({
                   <LinhaDoResultado
                     termo="Perda fora do normal"
                     valor={`− ${formatarMoeda(emReais(producao.custoDaPerdaCentavos))}`}
-                    apoio="Sai do custo do produto e aparece em Perdas."
                     tom="aviso"
                   />
                 )}
@@ -842,20 +817,19 @@ export function FormularioDeProducao({
             {producao.insumosSemCusto
               .map((id) => porId.get(id)?.nome ?? "insumo")
               .join(", ")}
-            . O custo do que saiu está menor do que o real.
+            .
           </p>
         )}
         {alemDoSaldo.length > 0 && (
           <p className="bg-warn-sub text-warn border-line border-t px-4 py-3 text-sm leading-5">
-            O sistema tem menos do que isso neste lugar:{" "}
+            Saldo menor que o usado:{" "}
             {alemDoSaldo
               .map(
                 (e) =>
                   `${e.insumo!.nome} (${qtd(e.insumo!.saldos[localId] ?? 0, e.insumo!.rotulo)})`,
               )
               .join(", ")}
-            . Dá para registrar assim mesmo; o saldo fica negativo até a próxima
-            contagem.
+            . O saldo ficará negativo.
           </p>
         )}
       </section>

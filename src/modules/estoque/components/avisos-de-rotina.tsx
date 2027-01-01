@@ -12,12 +12,26 @@ import type { LembreteDeRotina } from "../schemas/lembretes";
  *
  * Aparecem no alto da visão geral e das contagens, só para quem tem a ver
  * com a rotina: quem conta (perto do limite e atrasada) e quem confere
- * (atrasada). Cada aviso é uma frase inteira — "Contagem da praça está
- * atrasada: o limite era 10:00 de hoje" — com o estado escrito numa etiqueta
+ * (atrasada). Cada aviso é uma linha — o nome da rotina e o prazo, "Contagem
+ * da praça · o limite era 10:00 de hoje" — com o estado escrito numa etiqueta
  * além da cor, e o botão que resolve.
  *
  * É um aviso DENTRO do sistema: ninguém recebe mensagem fora dele.
  */
+/**
+ * O prazo, tirado da frase que vem pronta ("<nome> está atrasada: <prazo>.
+ * Quem conta: …"): só o trecho entre os dois-pontos e o primeiro ponto.
+ */
+function prazoDoLembrete(l: LembreteDeRotina): string {
+  const resto = l.texto.startsWith(l.nome)
+    ? l.texto.slice(l.nome.length)
+    : l.texto;
+  const inicio = resto.indexOf(": ");
+  return (inicio === -1 ? resto : resto.slice(inicio + 2))
+    .split(". ")[0]
+    .replace(/\.$/, "");
+}
+
 export function AvisosDeRotina({
   lembretes,
   podeContar,
@@ -54,7 +68,8 @@ export function AvisosDeRotina({
             className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3"
           >
             <p className="text-ink min-w-0 flex-1 basis-56 text-sm leading-5">
-              {l.texto}
+              <span className="font-semibold">{l.nome}</span>
+              {prazoDoLembrete(l) && ` · ${prazoDoLembrete(l)}`}
             </p>
             <Etiqueta tom={l.situacao === "ATRASADA" ? "ruim" : "aviso"}>
               {l.situacao === "ATRASADA" ? "Atrasada" : "Perto do limite"}

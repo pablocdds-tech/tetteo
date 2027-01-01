@@ -20,14 +20,25 @@ import type {
  * e a frase. É o que garante que a tela do Estoque e a do Financeiro não
  * possam discordar — não há conta para divergir.
  *
- * Três regras de desenho valem em todos:
+ * Quatro regras de desenho valem em todos:
  *   · ausência de dado é "—" com o motivo, nunca "0%";
+ *   · a tela mostra o número e o estado; a conta, a origem e o detalhe do
+ *     diagnóstico ficam recolhidos num `<details>`, para quem quer conferir;
  *   · REAL, ESTIMADO e INDISPONÍVEL aparecem por extenso, ao lado do número;
  *   · o estado tem cor E palavra — verde "dentro da meta", âmbar "atenção",
  *     vermelho "acima da meta", cinza "sem dado".
  */
 
 const moeda = (centavos: number) => formatarMoeda(centavos / 100);
+
+/**
+ * Só a primeira frase de um texto que vem pronto do servidor. O motivo
+ * completo continua no dado; a tela mostra uma linha.
+ */
+export function primeiraFrase(texto: string): string {
+  const fim = texto.indexOf(". ");
+  return fim === -1 ? texto : texto.slice(0, fim + 1);
+}
 
 export const ROTULO_DO_TIPO: Record<TipoDeCmv, string> = {
   REAL: "Real",
@@ -43,7 +54,7 @@ const TOM_DO_TIPO: Record<TipoDeCmv, "ok" | "aviso" | "neutro"> = {
 
 const SITUACAO: Record<SituacaoDoCmv, { texto: string; cor: string }> = {
   DENTRO: { texto: "Dentro da meta", cor: "text-ok" },
-  ATENCAO: { texto: "Atenção — acima da meta", cor: "text-warn" },
+  ATENCAO: { texto: "Pouco acima da meta", cor: "text-warn" },
   ACIMA: { texto: "Acima da meta", cor: "text-bad" },
   SEM_DADO: { texto: "Sem dado", cor: "text-ink-3" },
 };
@@ -85,11 +96,11 @@ export function CartaoDoCmv({
       </div>
 
       {indisponivel ? (
-        <div className="mt-3">
-          <p className="text-ink text-[20px] leading-7 font-semibold tracking-tight">
-            CMV indisponível — faltam dados para apuração.
+        <div className="mt-2">
+          <p className="text-ink-3 text-[28px] leading-[34px] font-semibold">
+            —
           </p>
-          <ul className="text-ink-2 mt-2 flex flex-col gap-1 text-sm leading-5">
+          <ul className="text-ink-2 mt-1 flex flex-col gap-1 text-sm leading-5">
             {apuracao.faltas.map((f) => (
               <li key={f.codigo}>
                 {f.texto}{" "}
@@ -117,7 +128,7 @@ export function CartaoDoCmv({
           <p className={`text-sm leading-5 font-semibold ${situacao.cor}`}>
             {indicador.percentualBps === null
               ? receita.centavos === null
-                ? "Sem percentual: não há venda registrada no período"
+                ? "Sem venda no período"
                 : "Sem percentual"
               : situacao.texto}
           </p>
@@ -148,23 +159,22 @@ export function CartaoDoCmv({
                 <strong className="font-semibold tabular-nums">
                   {moeda(indicador.impactoAcimaDaMeta)}
                 </strong>{" "}
-                acima do que a meta permitiria.
+                acima da meta
               </p>
             )}
 
           {apuracao.tipo === "ESTIMADO" && (
             <p className="text-ink-2 mt-3 text-sm leading-5">
               {apuracao.coberturaBps === null || apuracao.coberturaBps === 0
-                ? "Nada foi medido por contagem: o consumo é suposto igual às compras."
+                ? "Sem contagem: consumo igual às compras"
                 : apuracao.consumoEstimado === 0
-                  ? `${apuracao.itens.semContagem} ${apuracao.itens.semContagem === 1 ? "item com saldo ficou" : "itens com saldo ficaram"} sem contagem. Não houve entrada deles, então o número não muda — mas o que saiu deles não foi medido.`
-                  : `${percentualDe(apuracao.coberturaBps, 0)}% do número foi medido por contagem; o resto é suposto igual ao que entrou.`}
+                  ? `${apuracao.itens.semContagem} ${apuracao.itens.semContagem === 1 ? "item" : "itens"} sem contagem`
+                  : `${percentualDe(apuracao.coberturaBps, 0)}% medido por contagem`}
             </p>
           )}
           {fechamento.recalculadoCentavos !== null && (
             <p className="text-warn mt-3 text-sm leading-5">
-              Fechada com este número. Recalculando hoje daria{" "}
-              {moeda(fechamento.recalculadoCentavos)} — algo foi lançado depois.
+              Recalculado hoje: {moeda(fechamento.recalculadoCentavos)}
             </p>
           )}
         </>
@@ -175,7 +185,7 @@ export function CartaoDoCmv({
           href={href}
           className="text-accent mt-3 inline-flex min-h-11 items-center text-sm leading-5 font-semibold underline underline-offset-2"
         >
-          Ver a conta e a origem
+          Ver a conta
         </Link>
       )}
     </section>
@@ -202,13 +212,18 @@ function Par({ rotulo, valor }: { rotulo: string; valor: string }) {
  * escala que sempre inclui a meta; a linha tracejada é a meta. Semana sem
  * percentual aparece vazia, com o motivo na tabela abaixo — que é também a
  * alternativa textual do gráfico.
+ *
+ * `consolidadoBps` é o CMV das semanas completas somando valor a valor (a
+ * divisão dos totais, não a média dos percentuais); aparece no canto do quadro.
  */
 export function HistoricoDoCmv({
   pontos,
   metaBps,
+  consolidadoBps = null,
 }: {
   pontos: PontoDoHistorico[];
   metaBps: number;
+  consolidadoBps?: number | null;
 }) {
   const maior = Math.max(metaBps, ...pontos.map((p) => p.percentualBps ?? 0));
   const teto = Math.ceil((maior * 1.15) / 500) * 500 || 5000;
@@ -217,19 +232,23 @@ export function HistoricoDoCmv({
 
   return (
     <section className="border-line bg-surface min-w-0 rounded-xl border p-4 md:p-5">
-      <h2 className="text-ink text-base leading-6 font-semibold">
-        Últimas 12 semanas
-      </h2>
-      <p className="text-ink-3 text-xs leading-[18px]">
-        CMV sobre a receita de cada semana. A linha tracejada é a meta de{" "}
-        {percentualDe(metaBps)}%.
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 className="text-ink text-base leading-6 font-semibold">
+          Últimas 12 semanas
+        </h2>
+        {consolidadoBps !== null && (
+          <p className="text-ink-2 text-sm leading-5">
+            No acumulado{" "}
+            <strong className="text-ink font-semibold tabular-nums">
+              {percentualDe(consolidadoBps)}%
+            </strong>
+          </p>
+        )}
+      </div>
 
       {comDado === 0 ? (
         <p className="text-ink-2 mt-4 text-sm leading-5">
-          Nenhuma das doze semanas tem CMV e receita para mostrar ainda. O
-          gráfico aparece quando houver contagem aprovada, nota lançada e venda
-          registrada na mesma semana.
+          Nenhuma semana com CMV e receita ainda.
         </p>
       ) : (
         <div
@@ -274,14 +293,15 @@ export function HistoricoDoCmv({
         </div>
       )}
 
-      <p className="text-ink-3 mt-2 text-xs leading-[18px]">
-        Barra cheia: CMV real. Barra clara: estimado. Verde até a meta, vermelho
-        acima dela.
-      </p>
+      {comDado > 0 && (
+        <p className="text-ink-3 mt-2 text-xs leading-[18px]">
+          Tracejado: meta de {percentualDe(metaBps)}% · barra clara: estimado
+        </p>
+      )}
 
-      <details className="mt-3">
+      <details className="mt-2">
         <summary className="text-accent min-h-11 cursor-pointer text-sm leading-[44px] font-semibold">
-          Ver os números de cada semana
+          Ver os números
         </summary>
         <div className="overflow-x-auto">
           <table className="w-full min-w-[520px] text-sm leading-5">
@@ -349,7 +369,12 @@ export function HistoricoDoCmv({
 
 // ---------------------------------------------------------------------------
 
-/** A conta inteira de um período, com a origem de cada parcela. */
+/**
+ * A conta inteira de um período, com a origem de cada parcela.
+ *
+ * Fica recolhida: a memória de cálculo é obrigatória, mas quem abre a tela quer
+ * o número, não a conta. Um toque em "Ver a conta" mostra tudo.
+ */
 export function MemoriaDeCalculo({
   periodo,
   dataHora,
@@ -379,15 +404,20 @@ export function MemoriaDeCalculo({
   );
 
   return (
-    <section className="border-line bg-surface min-w-0 rounded-xl border p-4 md:p-5">
-      <h2 className="text-ink text-base leading-6 font-semibold">A conta</h2>
-      <p className="text-ink-2 mt-1 text-sm leading-5">{a.metodo}</p>
+    <details className="border-line bg-surface group min-w-0 rounded-xl border px-4 md:px-5">
+      <summary className="text-ink flex min-h-12 cursor-pointer items-center justify-between gap-3 text-base leading-6 font-semibold">
+        Ver a conta
+        <span
+          aria-hidden
+          className="text-ink-3 text-sm transition-transform duration-150 group-open:rotate-180"
+        >
+          ▾
+        </span>
+      </summary>
+      <p className="text-ink-2 text-sm leading-5">{a.metodo}</p>
 
       <dl className="mt-3">
-        {linha(
-          "Estoque inicial (itens contados nas duas viradas)",
-          a.estoqueInicial,
-        )}
+        {linha("Estoque inicial", a.estoqueInicial)}
         {linha("Compras recebidas", a.compras, "+")}
         {a.devolucoes > 0 &&
           linha("Devoluções ao fornecedor", a.devolucoes, "−")}
@@ -402,28 +432,20 @@ export function MemoriaDeCalculo({
         </div>
         {a.consumoEstimado > 0 &&
           linha(
-            `Consumo suposto (${a.itens.semContagem} ${a.itens.semContagem === 1 ? "item" : "itens"} sem contagem: o que entrou)`,
+            `Consumo suposto (${a.itens.semContagem} ${a.itens.semContagem === 1 ? "item" : "itens"} sem contagem)`,
             a.consumoEstimado,
             "+",
           )}
         {a.foraDoCmv.embalagens > 0 &&
-          linha(
-            "Embalagens (fora do CMV por configuração)",
-            a.foraDoCmv.embalagens,
-            "−",
-          )}
+          linha("Embalagens (fora do CMV)", a.foraDoCmv.embalagens, "−")}
         {a.foraDoCmv.consumoInterno > 0 &&
           linha(
-            "Consumo interno (fora do CMV por configuração)",
+            "Consumo interno (fora do CMV)",
             a.foraDoCmv.consumoInterno,
             "−",
           )}
         {a.foraDoCmv.doacoes > 0 &&
-          linha(
-            "Doações e cortesias (fora do CMV por configuração)",
-            a.foraDoCmv.doacoes,
-            "−",
-          )}
+          linha("Doações e cortesias (fora do CMV)", a.foraDoCmv.doacoes, "−")}
         <div className="border-line-2 mt-1 flex items-baseline justify-between gap-4 border-t pt-2">
           <dt className="text-ink text-base leading-6 font-semibold">= CMV</dt>
           <dd className="text-ink text-[20px] leading-7 font-semibold tabular-nums">
@@ -441,7 +463,7 @@ export function MemoriaDeCalculo({
                 ? "Nenhuma venda registrada."
                 : `${r.vendas} ${r.vendas === 1 ? "venda" : "vendas"} · ${
                     r.base === "PRODUTOS"
-                      ? "comida e bebida, sem taxa de entrega e de serviço"
+                      ? "sem entrega e serviço"
                       : "total da venda"
                   }${r.porOrigem.length > 0 ? ` · ${r.porOrigem.map((o) => `${o.origem === "SAIPOS" ? "Saipos" : "PDV Tetteo"} ${moeda(o.centavos)}`).join(" + ")}` : ""}${r.canceladas > 0 ? ` · ${r.canceladas} canceladas de fora` : ""}`}
             </span>
@@ -470,11 +492,8 @@ export function MemoriaDeCalculo({
         periodo.ajustes.faltas + periodo.ajustes.sobras > 0) && (
         <div className="border-line mt-4 border-t pt-3">
           <h3 className="text-ink text-sm leading-5 font-semibold">
-            Dentro do consumo, o que está registrado
+            Já dentro do consumo
           </h3>
-          <p className="text-ink-3 text-xs leading-[18px]">
-            Não se somam ao CMV: já fazem parte dele.
-          </p>
           <dl className="mt-1">
             {a.saidas.perdas > 0 && linha("Perdas", a.saidas.perdas)}
             {a.saidas.quebras > 0 && linha("Quebras", a.saidas.quebras)}
@@ -490,13 +509,11 @@ export function MemoriaDeCalculo({
         </div>
       )}
 
-      <div className="border-line mt-4 border-t pt-3">
-        <h3 className="text-ink text-sm leading-5 font-semibold">
-          De onde vêm os números
-        </h3>
+      <div className="border-line mt-4 border-t pt-3 pb-4">
+        <h3 className="text-ink text-sm leading-5 font-semibold">Origem</h3>
         <Origem
           titulo="Inventário inicial"
-          vazio="Nenhuma contagem aprovada na virada inicial."
+          vazio="Sem contagem aprovada."
           itens={periodo.inventarioInicial.contagens.map((c) => ({
             href: `/estoque/contagens/${c.id}`,
             texto: `${c.local ?? "Loja inteira"} · ${dataHora.format(new Date(c.referencia))}`,
@@ -504,7 +521,7 @@ export function MemoriaDeCalculo({
         />
         <Origem
           titulo="Inventário final"
-          vazio="Nenhuma contagem aprovada na virada final."
+          vazio="Sem contagem aprovada."
           itens={periodo.inventarioFinal.contagens.map((c) => ({
             href: `/estoque/contagens/${c.id}`,
             texto: `${c.local ?? "Loja inteira"} · ${dataHora.format(new Date(c.referencia))}`,
@@ -512,7 +529,7 @@ export function MemoriaDeCalculo({
         />
         <Origem
           titulo="Notas de entrada"
-          vazio="Nenhuma nota com chegada no período."
+          vazio="Nenhuma nota no período."
           itens={periodo.notas.slice(0, 12).map((n) => ({
             href: `/estoque/entradas/${n.id}`,
             texto: `${n.fornecedor}${n.numero ? ` · nº ${n.numero}` : ""} · ${n.dia.slice(8, 10)}/${n.dia.slice(5, 7)} · ${moeda(n.centavos)}`,
@@ -520,11 +537,7 @@ export function MemoriaDeCalculo({
           resto={Math.max(0, periodo.notas.length - 12)}
         />
       </div>
-
-      <p className="text-ink-3 mt-4 text-xs leading-[18px]">
-        Atualizado em {dataHora.format(new Date(periodo.atualizadoEm))}.
-      </p>
-    </section>
+    </details>
   );
 }
 
@@ -578,7 +591,12 @@ const GRAU: Record<
   HIPOTESE: { rotulo: "Hipótese", tom: "neutro" },
 };
 
-/** Por que o CMV mudou — com o grau de certeza de cada coisa. */
+/**
+ * Por que o CMV mudou — com o grau de certeza de cada coisa.
+ *
+ * Cada achado é uma linha (título, valor e grau); a explicação e a ação ficam
+ * dentro dela, recolhidas.
+ */
 export function DiagnosticoDoCmv({
   diagnostico,
   titulo,
@@ -593,67 +611,61 @@ export function DiagnosticoDoCmv({
 
       {d.comparavel && d.variacaoBps !== null ? (
         <p className="text-ink-2 mt-1 text-sm leading-5">
-          O percentual{" "}
-          {d.variacaoBps > 0
-            ? "subiu"
-            : d.variacaoBps < 0
-              ? "caiu"
-              : "ficou igual"}{" "}
           <strong className="text-ink font-semibold tabular-nums">
             {pontosPercentuais(d.variacaoBps)} p.p.
           </strong>{" "}
-          em relação ao período anterior
+          sobre o período anterior
           {d.variacaoCentavos !== null && d.variacaoCentavos !== 0 && (
             <>
               {" "}
-              — {moeda(Math.abs(d.variacaoCentavos))}{" "}
-              {d.variacaoCentavos > 0 ? "a mais" : "a menos"} do que custaria
-              com o percentual de antes
+              · {moeda(Math.abs(d.variacaoCentavos))}{" "}
+              {d.variacaoCentavos > 0 ? "a mais" : "a menos"}
             </>
           )}
-          .
         </p>
       ) : (
         <p className="text-ink-2 mt-1 text-sm leading-5">
-          Não há dois períodos com percentual para comparar. O que segue é o que
-          os dados deste período mostram.
+          Sem período anterior para comparar.
         </p>
       )}
 
       {d.achados.length === 0 ? (
         <p className="text-ink-2 mt-3 text-sm leading-5">
-          Nada registrado explica uma variação. Sem contagem aprovada, nota
-          lançada e perda registrada, o sistema não tem de onde tirar a causa.
+          Nada registrado explica a variação.
         </p>
       ) : (
-        <ul className="divide-line mt-3 divide-y">
+        <ul className="divide-line mt-2 divide-y">
           {d.achados.map((a, i) => (
-            <li key={i} className="flex flex-col gap-1 py-3 first:pt-0">
-              <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
-                <p className="text-ink min-w-0 flex-1 basis-56 text-sm leading-5 font-semibold">
-                  {a.titulo}
-                </p>
-                <span className="flex flex-none items-center gap-2">
-                  {a.impactoCentavos !== null && a.impactoCentavos !== 0 && (
-                    <span className="text-ink text-sm leading-5 font-semibold tabular-nums">
-                      {a.impactoCentavos > 0 ? "+" : "−"}
-                      {moeda(Math.abs(a.impactoCentavos))}
-                    </span>
+            <li key={i}>
+              <details>
+                <summary className="flex min-h-11 cursor-pointer flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2">
+                  <span className="text-ink min-w-0 flex-1 basis-56 text-sm leading-5 font-medium">
+                    {a.titulo}
+                  </span>
+                  <span className="flex flex-none items-center gap-2">
+                    {a.impactoCentavos !== null && a.impactoCentavos !== 0 && (
+                      <span className="text-ink text-sm leading-5 font-semibold tabular-nums">
+                        {a.impactoCentavos > 0 ? "+" : "−"}
+                        {moeda(Math.abs(a.impactoCentavos))}
+                      </span>
+                    )}
+                    <Etiqueta tom={GRAU[a.grau].tom}>
+                      {GRAU[a.grau].rotulo}
+                    </Etiqueta>
+                  </span>
+                </summary>
+                <div className="flex flex-col gap-1 pb-3">
+                  <p className="text-ink-2 text-sm leading-5">{a.detalhe}</p>
+                  {a.acao && (
+                    <Link
+                      href={a.acao.rota}
+                      className="text-accent inline-flex min-h-11 items-center self-start text-sm leading-5 font-semibold underline underline-offset-2"
+                    >
+                      {a.acao.rotulo}
+                    </Link>
                   )}
-                  <Etiqueta tom={GRAU[a.grau].tom}>
-                    {GRAU[a.grau].rotulo}
-                  </Etiqueta>
-                </span>
-              </div>
-              <p className="text-ink-2 text-sm leading-5">{a.detalhe}</p>
-              {a.acao && (
-                <Link
-                  href={a.acao.rota}
-                  className="text-accent inline-flex min-h-11 items-center self-start text-sm leading-5 font-semibold underline underline-offset-2"
-                >
-                  {a.acao.rotulo}
-                </Link>
-              )}
+                </div>
+              </details>
             </li>
           ))}
         </ul>
@@ -662,17 +674,11 @@ export function DiagnosticoDoCmv({
       {d.residualCentavos !== null &&
         d.variacaoCentavos !== null &&
         d.variacaoCentavos !== 0 && (
-          <p className="border-line-2 bg-surface-2 text-ink mt-3 rounded-lg border border-dashed px-3 py-2 text-sm leading-5">
-            Os fatos medidos somam{" "}
-            <strong className="font-semibold tabular-nums">
-              {moeda(d.explicadoCentavos)}
-            </strong>
-            . Ficam{" "}
-            <strong className="font-semibold tabular-nums">
+          <p className="border-line text-ink-2 mt-2 flex items-baseline justify-between gap-3 border-t pt-3 text-sm leading-5">
+            Sem explicação nos dados
+            <strong className="text-ink font-semibold tabular-nums">
               {moeda(Math.abs(d.residualCentavos))}
-            </strong>{" "}
-            sem explicação nos dados — o sistema não atribui esse valor a causa
-            nenhuma.
+            </strong>
           </p>
         )}
     </section>
@@ -692,12 +698,8 @@ export function OndeOCustoEsta({ periodo }: { periodo: PeriodoDoPainel }) {
       <h2 className="text-ink text-base leading-6 font-semibold">
         Onde o custo está
       </h2>
-      <p className="text-ink-3 text-xs leading-[18px]">
-        Do maior para o menor. É nos primeiros que negociar preço ou acertar a
-        porção muda o resultado.
-      </p>
 
-      <h3 className="text-ink-2 mt-4 text-sm leading-5 font-semibold">
+      <h3 className="text-ink-2 mt-3 text-sm leading-5 font-semibold">
         Por categoria
       </h3>
       <ul className="mt-2 flex flex-col gap-2">
@@ -707,7 +709,7 @@ export function OndeOCustoEsta({ periodo }: { periodo: PeriodoDoPainel }) {
               <span className="text-ink min-w-0 truncate">
                 {c.categoria}
                 {c.temEstimativa && (
-                  <span className="text-ink-3"> · parte suposta</span>
+                  <span className="text-ink-3"> · estimado</span>
                 )}
               </span>
               <span className="text-ink flex-none tabular-nums">
@@ -736,7 +738,7 @@ export function OndeOCustoEsta({ periodo }: { periodo: PeriodoDoPainel }) {
       </ul>
 
       <h3 className="text-ink-2 mt-5 text-sm leading-5 font-semibold">
-        Os {maiores.length} itens que mais pesaram
+        Maiores itens
       </h3>
       <ul className="divide-line mt-1 divide-y">
         {maiores.map((l) => (
@@ -753,9 +755,9 @@ export function OndeOCustoEsta({ periodo }: { periodo: PeriodoDoPainel }) {
               </Link>
               <span className="text-ink-3 block text-xs leading-[18px]">
                 {l.situacao === "MEDIDO"
-                  ? `${formatarQuantidade((l.consumoMilesimos ?? 0) / 1000)} ${l.unidade.toLowerCase()} consumidos`
-                  : "sem contagem — suposto igual ao que entrou"}
-                {l.negativo && " · consumo negativo: conferir"}
+                  ? `${formatarQuantidade((l.consumoMilesimos ?? 0) / 1000)} ${l.unidade.toLowerCase()}`
+                  : "sem contagem"}
+                {l.negativo && " · consumo negativo"}
               </span>
             </span>
             <span className="text-ink flex-none text-sm leading-5 font-semibold tabular-nums">
@@ -774,19 +776,17 @@ export function RealContraTeorico({ periodo }: { periodo: PeriodoDoPainel }) {
   const real = periodo.indicador.percentualBps;
   return (
     <section className="border-line bg-surface min-w-0 rounded-xl border p-4 md:p-5">
-      <h2 className="text-ink text-base leading-6 font-semibold">
-        Real × teórico
-      </h2>
-      <p className="text-ink-3 text-xs leading-[18px]">
-        O teórico é o que as fichas técnicas dizem que deveria ter saído para o
-        que foi vendido.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <h2 className="text-ink text-base leading-6 font-semibold">
+          Real × teórico
+        </h2>
+        {t.percentualBps === null && (
+          <Etiqueta tom="neutro">{ROTULO_DO_TIPO.INDISPONIVEL}</Etiqueta>
+        )}
+      </div>
       {t.percentualBps === null ? (
-        <p className="text-ink-2 mt-3 text-sm leading-5">
-          <strong className="text-ink font-semibold">
-            CMV teórico indisponível.
-          </strong>{" "}
-          {t.motivo}
+        <p className="text-ink-2 mt-2 text-sm leading-5">
+          {primeiraFrase(t.motivo ?? "")}
         </p>
       ) : (
         <>
@@ -805,13 +805,12 @@ export function RealContraTeorico({ periodo }: { periodo: PeriodoDoPainel }) {
               }
             />
           </dl>
-          <p className="text-ink-2 mt-3 text-sm leading-5">
-            O teórico cobre{" "}
+          <p className="text-ink-3 mt-3 text-xs leading-[18px]">
+            Teórico cobre{" "}
             {t.coberturaBps === null
-              ? "uma parte"
+              ? "parte"
               : `${percentualDe(t.coberturaBps, 0)}%`}{" "}
-            da receita — só as vendas com ficha técnica baixada no estoque. O
-            percentual é sobre essa parte, não sobre o todo.
+            da receita
           </p>
         </>
       )}

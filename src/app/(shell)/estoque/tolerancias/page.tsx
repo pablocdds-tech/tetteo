@@ -35,17 +35,13 @@ export default async function PaginaDeTolerancias() {
           Voltar para Contagens
         </Link>
         <div className="mt-1">
-          <CabecalhoDePagina
-            titulo="Tolerâncias de contagem"
-            contexto="Até quanto a contagem pode diferir do sistema sem pedir justificativa. Vale a regra do insumo; sem ela, a da categoria; sem ela, a da contagem ou da rotina."
-          />
+          <CabecalhoDePagina titulo="Tolerâncias de contagem" />
         </div>
       </div>
 
       {!podeEditar && (
         <p className="border-line bg-surface-2 text-ink-2 rounded-xl border px-4 py-3 text-sm leading-5">
-          Você pode ver as tolerâncias. Mudar exige a permissão de conferir
-          contagens.
+          Seu perfil não altera as tolerâncias.
         </p>
       )}
 
@@ -58,8 +54,7 @@ export default async function PaginaDeTolerancias() {
         </h2>
         {categorias.length === 0 ? (
           <p className="border-line bg-surface text-ink-2 mt-2 rounded-xl border px-4 py-4 text-sm leading-5">
-            Nenhum insumo tem categoria no cadastro. A categoria é definida no
-            cadastro do insumo.
+            Nenhum insumo tem categoria no cadastro.
           </p>
         ) : (
           <ul className="mt-2 flex flex-col gap-3">
@@ -83,7 +78,7 @@ export default async function PaginaDeTolerancias() {
                   alvo={{ categoria: c.categoria }}
                   atual={c.tolerancia}
                   unidade={null}
-                  herdada="Os insumos desta categoria seguem a tolerância da contagem ou da rotina."
+                  herdada=""
                   podeEditar={podeEditar}
                 />
               </li>
@@ -99,9 +94,6 @@ export default async function PaginaDeTolerancias() {
         >
           Insumos com regra própria
         </h2>
-        <p className="text-ink-2 mt-1 text-sm leading-5">
-          A tolerância de um insumo se cadastra na ficha dele, em Insumos.
-        </p>
         {insumos.length === 0 ? (
           <p className="border-line bg-surface text-ink-2 mt-2 rounded-xl border px-4 py-4 text-sm leading-5">
             Nenhum insumo tem tolerância própria.

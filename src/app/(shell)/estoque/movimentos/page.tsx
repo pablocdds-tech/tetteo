@@ -114,11 +114,7 @@ function Cabecalho({ unidade }: { unidade?: string }) {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Movimentos</h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        {unidade
-          ? `Tudo que entrou, saiu e mudou de lugar · ${unidade}`
-          : "Tudo que entrou, saiu e mudou de lugar"}
-      </p>
+      {unidade && <p className="text-ink-3 mt-1 text-sm">{unidade}</p>}
     </div>
   );
 }

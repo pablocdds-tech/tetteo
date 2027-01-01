@@ -4,7 +4,6 @@ import { notFound, redirect } from "next/navigation";
 import { obterContexto, pode } from "@/core/sessao/contexto";
 import { estiloDeBotao } from "@/design-system/botao";
 import { CabecalhoDePagina } from "@/design-system/cabecalho-de-pagina";
-import { percentualDe } from "@/lib/exato";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import {
   CartaoDoCmv,
@@ -25,7 +24,7 @@ import {
  * A tela responde, de cima para baixo, na ordem em que o dono pergunta:
  * quanto está, se está na meta, quanto isso vale em dinheiro, se dá para
  * confiar, o que mudou e por quê — e, para quem quer conferir, a conta
- * inteira com a origem de cada número.
+ * inteira com a origem de cada número, recolhida em "Ver a conta".
  *
  * O recorte vai na URL (`?ver=mes`, `?semana=2027-01-04`, `?de=…&ate=…`):
  * endereço que alguém mandou no WhatsApp abre no mesmo número.
@@ -114,7 +113,6 @@ export default async function PaginaCmv({
       e instanceof Error ? e.message : "Não foi possível apurar esse período.";
   }
 
-  const c12 = painel.consolidado12Semanas;
   const podeFechar = pode(contexto, "estoque.conferir");
   const semanaDoFechamento = painel.semanaAnterior.periodo.primeiroDia;
 
@@ -130,7 +128,7 @@ export default async function PaginaCmv({
     <div className="mx-auto flex w-full max-w-[var(--width-data)] flex-col gap-4">
       <CabecalhoDePagina
         titulo="CMV"
-        contexto={`Custo da mercadoria vendida · ${contexto.unidadeAtiva.nome} · meta de ${percentualDe(painel.configuracao.regras.metaBps)}%${painel.configuracao.ehPadrao ? " (padrão — ainda não configurada)" : ""}`}
+        contexto={contexto.unidadeAtiva.nome}
         controles={
           <Link
             href="/estoque/cmv/configuracao"
@@ -172,20 +170,11 @@ export default async function PaginaCmv({
         />
       </div>
 
-      {c12.percentualBps !== null && (
-        <p className="border-line-2 bg-surface-2 text-ink-2 rounded-lg border border-dashed px-4 py-3 text-sm leading-5">
-          Nas últimas semanas completas, somando valor a valor: CMV de{" "}
-          <strong className="text-ink font-semibold tabular-nums">
-            {percentualDe(c12.percentualBps)}%
-          </strong>
-          . É a divisão dos totais — não a média dos percentuais de cada semana.
-        </p>
-      )}
-
       <div className="desk:grid-cols-[3fr_2fr] grid min-w-0 grid-cols-1 items-start gap-4">
         <HistoricoDoCmv
           pontos={painel.historico}
           metaBps={painel.configuracao.regras.metaBps}
+          consolidadoBps={painel.consolidado12Semanas.percentualBps}
         />
         <RealContraTeorico periodo={detalhe} />
       </div>
@@ -265,11 +254,11 @@ export default async function PaginaCmv({
 
       {detalhe.apuracao.faltas.length > 0 &&
         detalhe.apuracao.tipo !== "INDISPONIVEL" && (
-          <section className="border-warn/30 bg-warn-sub rounded-xl border p-4">
-            <h3 className="text-warn text-sm leading-5 font-semibold">
-              O que falta para este número ser melhor
-            </h3>
-            <ul className="mt-2 flex flex-col gap-2">
+          <section
+            aria-label="O que falta"
+            className="border-warn/30 bg-warn-sub rounded-xl border px-4 py-3"
+          >
+            <ul className="flex flex-col gap-2">
               {detalhe.apuracao.faltas.map((f) => (
                 <li key={f.codigo} className="text-ink text-sm leading-5">
                   {f.texto}{" "}
@@ -292,26 +281,17 @@ export default async function PaginaCmv({
           ) : (
             <MemoriaDeCalculo periodo={detalhe} dataHora={dataHora} />
           )}
-          <DiagnosticoDoCmv
-            diagnostico={diagnostico}
-            titulo="O que mudou, e o que os dados sustentam"
-          />
+          <DiagnosticoDoCmv diagnostico={diagnostico} titulo="O que mudou" />
         </div>
         <OndeOCustoEsta periodo={detalhe} />
       </div>
 
-      <p className="text-ink-3 text-sm leading-5">
-        Precisa comparar duas contagens específicas, de um lugar só?{" "}
-        <Link
-          href="/estoque/cmv/comparar"
-          className="text-accent font-semibold underline underline-offset-2"
-        >
-          Comparar duas contagens
-        </Link>
-        .
-        {painel.saiposAte &&
-          ` Vendas da Saipos sincronizadas até ${dataHora.format(new Date(painel.saiposAte))}.`}
-      </p>
+      <Link
+        href="/estoque/cmv/comparar"
+        className="text-accent inline-flex min-h-11 items-center self-start text-sm leading-5 font-semibold underline underline-offset-2"
+      >
+        Comparar duas contagens
+      </Link>
     </div>
   );
 }

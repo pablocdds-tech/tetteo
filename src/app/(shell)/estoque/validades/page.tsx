@@ -5,7 +5,6 @@ import { obterContexto, pode } from "@/core/sessao/contexto";
 import { CabecalhoDePagina } from "@/design-system/cabecalho-de-pagina";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { PainelDeValidades } from "@/modules/estoque/components/validade/painel-de-validades";
-import { diaPorExtenso } from "@/modules/estoque/schemas/validade";
 import { listarInsumosParaEscolher } from "@/modules/estoque/services/insumos-do-estoque";
 import { listarLocais } from "@/modules/estoque/services/rotinas";
 import { listarValidades } from "@/modules/estoque/services/validades";
@@ -46,7 +45,7 @@ export default async function PaginaDeValidades() {
         <div className="mt-1">
           <CabecalhoDePagina
             titulo="Validades"
-            contexto={`${contexto.unidadeAtiva.nome} · hoje é ${diaPorExtenso(validades.hoje)}`}
+            contexto={contexto.unidadeAtiva.nome}
           />
         </div>
       </div>

@@ -173,8 +173,7 @@ export function FormularioItemNota({
                 name="salvarEmbalagem"
                 className="accent-accent size-4"
               />
-              Guardar esta embalagem no insumo, para a próxima nota já vir
-              pronta
+              Guardar esta embalagem no insumo
             </label>
           )}
           {estado.erros?.embalagemNome && (
@@ -205,7 +204,7 @@ export function FormularioItemNota({
           value={valor}
           onChange={(e) => setValor(e.target.value)}
           erro={estado.erros?.valorTotal}
-          ajuda="Como está no papel, não o preço unitário."
+          ajuda="Não é o preço unitário."
           className="max-md:h-11"
           required
         />
@@ -218,7 +217,7 @@ export function FormularioItemNota({
         name="venceEm"
         type="date"
         erro={estado.erros?.venceEm}
-        ajuda="A data impressa na embalagem. Ao lançar a nota, o Tetteo avisa em Validades quando estiver perto de vencer."
+        ajuda="A data impressa na embalagem."
         className="max-md:h-11 sm:max-w-56"
       />
 

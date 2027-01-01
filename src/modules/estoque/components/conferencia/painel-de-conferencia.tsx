@@ -190,11 +190,6 @@ export function PainelDeConferencia({
           rotulo="Pedem decisão"
           valor={String(c.resumo.pedemDecisao)}
           tom={c.resumo.pedemDecisao > 0 ? "ruim" : "ok"}
-          apoio={
-            c.resumo.pedemDecisao > 0
-              ? "fora da tolerância, sem justificativa"
-              : "nada trava a aprovação"
-          }
         />
         <Numero
           rotulo="Falta"
@@ -202,21 +197,13 @@ export function PainelDeConferencia({
           tom={
             c.podeVerCustos && c.resumo.valorFaltando > 0 ? "ruim" : "neutro"
           }
-          apoio={
-            c.podeVerCustos
-              ? "a menos do que o sistema esperava"
-              : "seu perfil não vê valores"
-          }
+          apoio={c.podeVerCustos ? undefined : "Seu perfil não vê valores"}
         />
         <Numero
           rotulo="Sobra"
           valor={c.podeVerCustos ? moeda(c.resumo.valorSobrando) : "—"}
           tom="neutro"
-          apoio={
-            c.podeVerCustos
-              ? "a mais do que o sistema esperava"
-              : "seu perfil não vê valores"
-          }
+          apoio={c.podeVerCustos ? undefined : "Seu perfil não vê valores"}
         />
         <Numero
           rotulo="Não contados"
@@ -228,30 +215,21 @@ export function PainelDeConferencia({
           }
           apoio={
             c.resumo.naoLocalizados > 0
-              ? `${c.resumo.naoLocalizados} não ${c.resumo.naoLocalizados === 1 ? "localizado" : "localizados"} · ficam de fora`
-              : "ficam de fora — não viram zero"
+              ? `${c.resumo.naoLocalizados} não ${c.resumo.naoLocalizados === 1 ? "localizado" : "localizados"}`
+              : undefined
           }
         />
       </div>
 
-      <p className="border-line-2 bg-surface-2 text-ink-2 mt-3 rounded-lg border border-dashed px-4 py-3 text-sm leading-5">
-        Comparado com o saldo do sistema em{" "}
-        <strong className="text-ink">
-          {dataHora.format(new Date(c.corte))}
-        </strong>
-        , o instante que a contagem representa — o que entrou e saiu depois
-        disso já foi descontado.{" "}
-        {c.ajustaPosicao
-          ? "Divergência não é perda: pode ser consumo sem baixa, nota atrasada ou embalagem contada na unidade errada."
-          : "Esta é uma contagem da loja inteira: entra no CMV, mas não corrige o saldo de cada prateleira."}
+      <p className="text-ink-3 mt-2 text-xs leading-[18px]">
+        Saldo do sistema em {dataHora.format(new Date(c.corte))}
         {c.podeVerCustos && c.resumo.semCusto > 0 && (
-          <>
-            {" "}
+          <span className="text-warn font-semibold">
+            {" · "}
             {c.resumo.semCusto === 1
-              ? "1 item com diferença está sem custo"
-              : `${c.resumo.semCusto} itens com diferença estão sem custo`}{" "}
-            e ficou de fora dos valores acima.
-          </>
+              ? "1 item sem custo fora dos valores"
+              : `${c.resumo.semCusto} itens sem custo fora dos valores`}
+          </span>
         )}
       </p>
 
@@ -259,10 +237,8 @@ export function PainelDeConferencia({
         <div className="border-warn/30 bg-warn-sub mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3">
           <p className="text-ink min-w-0 text-sm leading-5">
             <strong className="text-warn font-semibold">
-              Aguardando recontagem.
-            </strong>{" "}
-            Os itens pedidos voltaram para quem contou. A contagem retorna para
-            cá quando for enviada de novo.
+              Aguardando recontagem
+            </strong>
           </p>
           {c.podeConferir && (
             <Botao
@@ -280,24 +256,11 @@ export function PainelDeConferencia({
         </div>
       )}
 
-      {c.status === "ENVIADA" && !c.podeConferir && (
-        <p className="border-info/25 bg-info-sub text-ink mt-3 rounded-lg border px-4 py-3 text-sm leading-5">
-          <strong className="text-info font-semibold">
-            Enviada para conferência.
-          </strong>{" "}
-          O estoque ainda não mudou. Quem tem a permissão de conferir contagens
-          aprova, pede recontagem ou corrige.
-        </p>
-      )}
-
       {c.status === "FECHADA" && (
         <p className="border-ok/25 bg-ok-sub text-ink mt-3 rounded-lg border px-4 py-3 text-sm leading-5">
-          <strong className="text-ok font-semibold">
-            Aprovada e aplicada ao estoque
-          </strong>
+          <strong className="text-ok font-semibold">Aprovada</strong>
           {c.aprovadaEm ? ` em ${dataHora.format(new Date(c.aprovadaEm))}` : ""}
-          {c.aprovadaPor ? ` por ${c.aprovadaPor}` : ""}. Os números abaixo são
-          os que valeram na aprovação e não mudam mais.
+          {c.aprovadaPor ? ` por ${c.aprovadaPor}` : ""}
         </p>
       )}
 
@@ -359,8 +322,7 @@ export function PainelDeConferencia({
       {/* ---------------- As linhas ---------------- */}
       {visiveis.length === 0 ? (
         <p className="border-line bg-surface text-ink-2 mt-3 rounded-xl border px-4 py-6 text-center text-sm leading-5">
-          Nenhuma divergência para olhar: tudo o que foi contado bate com o
-          sistema.{" "}
+          Nenhuma divergência.{" "}
           <button
             type="button"
             className="text-accent font-semibold underline underline-offset-2"
@@ -438,13 +400,12 @@ export function PainelDeConferencia({
                     {c.resumo.pedemDecisao}{" "}
                     {c.resumo.pedemDecisao === 1 ? "item pede" : "itens pedem"}{" "}
                     decisão
-                  </strong>{" "}
-                  antes de aprovar: justifique, corrija ou peça recontagem.
+                  </strong>
                 </>
               ) : selecionados.size > 0 ? (
                 `${selecionados.size} ${selecionados.size === 1 ? "item marcado" : "itens marcados"} para recontar.`
               ) : (
-                "Pronta para aprovar. O saldo só muda quando você aprovar."
+                "Pronta para aprovar."
               )}
             </p>
             <div className="grid flex-none grid-cols-2 gap-2 sm:flex">
@@ -491,20 +452,17 @@ export function PainelDeConferencia({
                   <strong className="text-ink">
                     {ajustes} {ajustes === 1 ? "ajuste" : "ajustes"}
                   </strong>{" "}
-                  {ajustes === 1 ? "será lançado" : "serão lançados"} em
-                  Movimentos, e o saldo de{" "}
-                  <strong className="text-ink">{c.local}</strong> passa a
-                  refletir a contagem.
+                  em <strong className="text-ink">{c.local}</strong>.
                 </>
               ) : (
-                "É uma contagem da loja inteira: ela passa a valer para o CMV, mas não altera o saldo de nenhuma prateleira."
+                "Vale para o CMV; não altera o saldo das prateleiras."
               )}
             </li>
             {c.podeVerCustos &&
               (c.resumo.valorFaltando > 0 || c.resumo.valorSobrando > 0) && (
                 <li>
                   Falta {moeda(c.resumo.valorFaltando)} e sobra{" "}
-                  {moeda(c.resumo.valorSobrando)} em relação ao sistema.
+                  {moeda(c.resumo.valorSobrando)}.
                 </li>
               )}
             {c.resumo.naoContados > 0 && (
@@ -512,13 +470,10 @@ export function PainelDeConferencia({
                 {c.resumo.naoContados === 1
                   ? "1 item não contado fica"
                   : `${c.resumo.naoContados} itens não contados ficam`}{" "}
-                de fora: não viram zero e não mexem no saldo.
+                de fora.
               </li>
             )}
-            <li>
-              Depois de aprovada, a contagem não muda mais. O custo de cada item
-              é congelado agora.
-            </li>
+            <li>Depois de aprovada, a contagem não muda mais.</li>
           </ul>
 
           {naoLocalizados.length > 0 && (
@@ -527,8 +482,7 @@ export function PainelDeConferencia({
                 Não localizados — o que fazer?
               </legend>
               <p className="text-ink-2 text-sm leading-5">
-                Sem marcar, o item fica sem contagem. Marque só o que você tem
-                certeza de que acabou.
+                Sem marcar, o item fica sem contagem.
               </p>
               {naoLocalizados.map((l) => (
                 <label
@@ -597,8 +551,7 @@ export function PainelDeConferencia({
             {selecionados.size === 1 ? "item" : "itens"}?
           </h2>
           <p className="text-ink-2 mt-2 text-sm leading-5">
-            Só esses itens voltam para quem contou. O resto da contagem fica
-            como foi enviado, e a primeira resposta de cada item é guardada.
+            Só esses itens voltam para quem contou.
           </p>
           <label
             htmlFor={`${idRecontar}-motivo`}
@@ -665,7 +618,7 @@ function Numero({
 }: {
   rotulo: string;
   valor: string;
-  apoio: string;
+  apoio?: string;
   tom: "ok" | "aviso" | "ruim" | "neutro";
 }) {
   const cor =
@@ -684,7 +637,9 @@ function Numero({
       >
         {valor}
       </p>
-      <p className="text-ink-3 mt-0.5 text-xs leading-[18px]">{apoio}</p>
+      {apoio && (
+        <p className="text-ink-3 mt-0.5 text-xs leading-[18px]">{apoio}</p>
+      )}
     </div>
   );
 }
@@ -761,7 +716,7 @@ function Linha({
           <p className="text-ink-3 text-xs leading-[18px]">
             {linha.categoria ?? "Sem categoria"}
             {linha.contadoPor && linha.contadoEm
-              ? ` · contado por ${linha.contadoPor}, ${dataHora.format(new Date(linha.contadoEm))}`
+              ? ` · ${linha.contadoPor}, ${dataHora.format(new Date(linha.contadoEm))}`
               : ""}
           </p>
           {linha.motivos.length > 0 && (
@@ -796,7 +751,7 @@ function Linha({
             apoio={
               linha.movimentosDepoisDoCorte > 0
                 ? `${linha.movimentosDepoisDoCorte} mov. depois do corte`
-                : "no instante do corte"
+                : undefined
             }
           />
           <Medida
@@ -867,15 +822,9 @@ function Linha({
           {linha.avisoDeConversao && (
             <p className="text-bad font-medium">{linha.avisoDeConversao}</p>
           )}
-          {linha.memoria && (
-            <p className="tabular-nums">
-              <span className="text-ink-3">Como foi contado: </span>
-              {linha.memoria}
-            </p>
-          )}
           {linha.observacao && (
             <p>
-              <span className="text-ink-3">Observação de quem contou: </span>
+              <span className="text-ink-3">Observação: </span>
               {linha.observacao}
             </p>
           )}
@@ -895,12 +844,24 @@ function Linha({
               {linha.justificativa}
             </p>
           )}
-          {linha.ultimaContagem && (
-            <p className="tabular-nums">
-              <span className="text-ink-3">Contagem anterior: </span>
-              {qtd(linha.ultimaContagem.milesimos)} {un} em{" "}
-              {dia.format(new Date(linha.ultimaContagem.em))}
-            </p>
+          {/* A memória da conversão e a contagem anterior ficam recolhidas:
+              servem para conferir, não para ler em toda linha. */}
+          {(linha.memoria || linha.ultimaContagem) && (
+            <details>
+              <summary className="text-accent inline-flex min-h-11 cursor-pointer items-center font-semibold md:min-h-0">
+                Como foi contado
+              </summary>
+              <div className="flex flex-col gap-1 pb-1 tabular-nums">
+                {linha.memoria && <p>{linha.memoria}</p>}
+                {linha.ultimaContagem && (
+                  <p>
+                    <span className="text-ink-3">Contagem anterior: </span>
+                    {qtd(linha.ultimaContagem.milesimos)} {un} em{" "}
+                    {dia.format(new Date(linha.ultimaContagem.em))}
+                  </p>
+                )}
+              </div>
+            </details>
           )}
         </div>
       )}
@@ -984,8 +945,7 @@ function Linha({
           }}
         >
           <p className="text-ink-2 text-sm leading-5">
-            Use só para erro de lançamento — digitou 42, era 24. O número que
-            foi contado fica guardado ao lado do corrigido.
+            Só para erro de digitação.
           </p>
           <div>
             <label

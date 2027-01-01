@@ -161,9 +161,9 @@ export default async function PaginaPerdas({
             <p className="text-ink-2 mt-1 text-sm leading-5">
               {resumo.registros === 0
                 ? "Nenhuma perda registrada no período."
-                : `${resumo.registros} ${resumo.registros === 1 ? "registro" : "registros"}, pelo custo médio do dia de cada um.`}
+                : `${resumo.registros} ${resumo.registros === 1 ? "registro" : "registros"}`}
               {resumo.semCusto > 0 &&
-                ` ${resumo.semCusto} ${resumo.semCusto === 1 ? "é de insumo" : "são de insumos"} sem custo cadastrado e não ${resumo.semCusto === 1 ? "entra" : "entram"} no valor.`}
+                ` · ${resumo.semCusto} sem custo, fora do valor`}
             </p>
           </Cartao>
 
@@ -195,20 +195,12 @@ export default async function PaginaPerdas({
       )}
 
       <Cartao como="section">
-        <TituloDeSecao
-          apoio={
-            verCustos
-              ? undefined
-              : "As quantidades do período. Os valores aparecem para quem pode ver custos."
-          }
-        >
-          Registros do período
-        </TituloDeSecao>
+        <TituloDeSecao>Registros do período</TituloDeSecao>
         {recentes.length === 0 ? (
           <Vazio
             tom="bom"
             titulo="Nada perdido neste período"
-            explicacao="Quando algo vencer, cair ou for consumido pela equipe, registre na hora: leva três toques, e é o que separa perda de sumiço na contagem."
+            explicacao={null}
             acao={
               podeRegistrar ? (
                 <Link

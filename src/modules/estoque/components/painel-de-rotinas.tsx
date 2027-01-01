@@ -96,11 +96,7 @@ export function PainelDeRotinas({
       </div>
 
       {ordenadas.length === 0 ? (
-        <p className="text-ink-3 mt-2 text-sm">
-          Nenhuma rotina ainda. Crie por exemplo &quot;Contagem da praça —
-          diária às 7h&quot; ou &quot;Inventário completo — dia 1º&quot;: a tela
-          passa a cobrar sozinha o que estiver atrasado.
-        </p>
+        <p className="text-ink-3 mt-2 text-sm">Nenhuma rotina ainda.</p>
       ) : (
         <div className="border-line divide-line mt-3 divide-y rounded-xl border">
           {ordenadas.map((r) => (

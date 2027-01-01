@@ -111,9 +111,6 @@ export function ParametrosDeCompra({
             placeholder={`padrão: ${PADROES_DE_COMPRA.prazoEntregaDias}`}
             className={CAMPO}
           />
-          <span className="text-ink-3 text-xs leading-[18px]">
-            Do pedido até a mercadoria chegar.
-          </span>
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
           <label
@@ -134,9 +131,6 @@ export function ParametrosDeCompra({
             placeholder={`padrão: ${PADROES_DE_COMPRA.coberturaDias}`}
             className={CAMPO}
           />
-          <span className="text-ink-3 text-xs leading-[18px]">
-            Para quantos dias de consumo se quer estoque depois que chega.
-          </span>
         </div>
       </div>
 

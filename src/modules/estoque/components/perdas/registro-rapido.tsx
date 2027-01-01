@@ -216,8 +216,7 @@ export function RegistroRapidoDePerda({
   if (locais.length === 0) {
     return (
       <p className="border-line bg-surface text-ink-2 rounded-xl border px-4 py-6 text-sm leading-5">
-        Esta unidade ainda não tem lugares de estoque cadastrados. Cadastre ao
-        menos um antes de registrar perdas.
+        Cadastre um lugar de estoque antes de registrar perdas.
       </p>
     );
   }
@@ -235,10 +234,11 @@ export function RegistroRapidoDePerda({
         <p className="text-ink mt-2 text-[18px] leading-6 font-semibold">
           {feita}
         </p>
-        <p className="text-ink-2 mt-1 text-sm leading-5">
-          O estoque já foi baixado.
-          {seguidas > 1 ? ` ${seguidas} perdas registradas nesta sessão.` : ""}
-        </p>
+        {seguidas > 1 && (
+          <p className="text-ink-2 mt-1 text-sm leading-5">
+            {seguidas} perdas registradas nesta sessão.
+          </p>
+        )}
         <div className="mt-5 flex flex-wrap gap-3">
           <Botao
             tamanho="grande"
@@ -317,10 +317,8 @@ export function RegistroRapidoDePerda({
         >
           {erroDaQuantidade ??
             (valorCentavos !== null
-              ? `Vale ${formatarMoeda(emReais(valorCentavos))} pelo custo médio.`
-              : insumo
-                ? `Na unidade do estoque: ${sigla(insumo.rotulo)}.`
-                : "Escolha o produto para ver a unidade.")}
+              ? `Vale ${formatarMoeda(emReais(valorCentavos))}`
+              : "")}
         </span>
       </div>
 
@@ -396,7 +394,7 @@ export function RegistroRapidoDePerda({
             rotulo: l.nome,
             dica:
               insumo && insumo.saldos[l.id] !== undefined
-                ? `${formatarQuantidade(insumo.saldos[l.id] / 1000)} ${sigla(insumo.rotulo)} no sistema`
+                ? `${formatarQuantidade(insumo.saldos[l.id] / 1000)} ${sigla(insumo.rotulo)}`
                 : undefined,
           }))}
           valor={localId}

@@ -53,11 +53,6 @@ export function ListaContagens({
           📋
         </p>
         <p className="mt-2 font-semibold">Nenhuma contagem ainda</p>
-        <p className="text-ink-3 mx-auto mt-1 max-w-md text-sm">
-          A primeira contagem é o ponto de partida do CMV: sem ela o sistema não
-          tem de onde começar a contar o que foi consumido. Quanto antes ela for
-          feita, antes você tem o primeiro número.
-        </p>
         {podeContar && (
           <Link href="/estoque/contagens/nova" className="mt-4 inline-block">
             <Botao>Abrir a primeira contagem</Botao>

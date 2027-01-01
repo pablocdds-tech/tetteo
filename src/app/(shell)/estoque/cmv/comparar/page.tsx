@@ -55,12 +55,6 @@ export default async function PaginaCmv({
               ? "Ainda não há contagem fechada"
               : "Falta a segunda contagem"}
           </p>
-          <p className="text-ink-3 mx-auto mt-1 max-w-lg text-sm">
-            O CMV nasce da diferença entre duas fotos do estoque. Com{" "}
-            {contagens.length === 0 ? "nenhuma" : "uma"} contagem fechada ele
-            ainda não tem de onde partir — a primeira é o marco zero, e o número
-            aparece quando a segunda fechar.
-          </p>
           <Link href="/estoque/contagens" className="mt-4 inline-block">
             <Botao>Ir para Contagens</Botao>
           </Link>
@@ -176,11 +170,6 @@ export default async function PaginaCmv({
                 negativo
               </p>
               <p className="text-ink-2 mt-1 text-sm">
-                Sobrou mais do que existia. Quase sempre é contagem errada,
-                embalagem convertida errado, ou nota que ainda não foi lançada.
-                Enquanto não for resolvido, o CMV está abaixo do real.
-              </p>
-              <p className="text-ink-2 mt-2 text-sm">
                 {resultado.suspeitas.map((s) => s.nome).join(" · ")}
               </p>
             </div>
@@ -195,11 +184,7 @@ export default async function PaginaCmv({
                   : "itens ficaram"}{" "}
                 de fora
               </p>
-              <p className="text-ink-3 mt-1 text-sm">
-                Só entram no cálculo os insumos contados nas duas pontas. Um
-                item contado só numa delas apareceria como consumo inventado.
-              </p>
-              <details className="mt-2">
+              <details className="mt-1">
                 <summary className="text-ink-2 cursor-pointer text-sm">
                   Ver quais
                 </summary>
@@ -215,11 +200,7 @@ export default async function PaginaCmv({
           )}
 
           <section className="mt-8">
-            <h2 className="mb-1 font-semibold">Onde o custo está</h2>
-            <p className="text-ink-3 mb-3 text-sm">
-              Do maior para o menor. Os primeiros itens costumam responder pela
-              maior parte do CMV — é neles que negociar preço muda o resultado.
-            </p>
+            <h2 className="mb-3 font-semibold">Onde o custo está</h2>
 
             <div className="border-line overflow-x-auto rounded-xl border">
               <table className="w-full min-w-[720px] text-sm">
@@ -316,10 +297,10 @@ function Parcela({ rotulo, valor }: { rotulo: string; valor: number }) {
 function Cabecalho({ unidade }: { unidade: string }) {
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">CMV</h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        Custo da mercadoria vendida · {unidade}
-      </p>
+      <h1 className="text-2xl font-semibold tracking-tight">
+        Comparar contagens
+      </h1>
+      <p className="text-ink-3 mt-1 text-sm">{unidade}</p>
     </div>
   );
 }

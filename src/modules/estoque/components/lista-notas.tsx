@@ -49,11 +49,6 @@ export function ListaNotas({
           🧾
         </p>
         <p className="mt-2 font-semibold">Nenhuma nota lançada ainda</p>
-        <p className="text-ink-3 mx-auto mt-1 max-w-md text-sm">
-          É a segunda metade do CMV. Com as contagens de um lado e as compras do
-          período do outro, o sistema calcula quanto foi consumido de verdade —
-          sem depender de ficha técnica nem do PDV.
-        </p>
         {podeLancar && (
           <Link href="/estoque/entradas/nova" className="mt-4 inline-block">
             <Botao>Lançar a primeira nota</Botao>

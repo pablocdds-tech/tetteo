@@ -194,8 +194,7 @@ export function BuscaDeInsumo({
         >
           {opcoes.length === 0 ? (
             <li className="text-ink-3 px-3 py-3 text-sm leading-5">
-              Nenhum produto com esse nome. Confira a grafia ou cadastre o
-              insumo no Cardápio.
+              Nenhum produto com esse nome.
             </li>
           ) : (
             opcoes.map((opcao, indice) => {

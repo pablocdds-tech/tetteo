@@ -62,8 +62,7 @@ export function SelecaoDeProdutos({
         Produtos escolhidos
       </legend>
       <p className="text-ink-3 mt-0.5 text-sm">
-        Opcional. Marcando produtos, a folha tem exatamente eles — ignora o
-        lugar e as categorias.
+        Opcional. Ignora o lugar e as categorias.
       </p>
 
       {[...escolhidos].map((insumoId) => (
@@ -143,8 +142,7 @@ export function SelecaoDeProdutos({
         )}
         {visiveis.length > MAXIMO && (
           <p className="text-ink-3 px-3 py-2 text-xs leading-[18px]">
-            Mostrando {MAXIMO} de {visiveis.length}. Use a busca para achar os
-            demais.
+            Mostrando {MAXIMO} de {visiveis.length}.
           </p>
         )}
       </div>

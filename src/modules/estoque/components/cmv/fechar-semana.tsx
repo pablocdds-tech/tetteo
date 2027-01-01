@@ -62,7 +62,7 @@ export function FecharSemana({
   if (situacao === "EM_ANDAMENTO") {
     return (
       <p className="text-ink-2 text-sm leading-5">
-        A semana ainda está em andamento. Ela pode ser fechada depois da virada.
+        Fecha depois da virada da semana.
       </p>
     );
   }
@@ -82,7 +82,7 @@ export function FecharSemana({
       </Botao>
       {!fechada && travado && (
         <p className="text-ink-2 mt-2 text-sm leading-5">
-          Resolva as pendências marcadas acima para liberar o fechamento.
+          Resolva as pendências acima.
         </p>
       )}
 
@@ -101,9 +101,7 @@ export function FecharSemana({
           {fechada ? (
             <>
               <p className="text-ink-2 mt-2 text-sm leading-5">
-                O número fechado fica guardado no histórico. A semana volta a
-                mostrar o cálculo de agora, e fecha de novo como uma versão
-                nova.
+                O número fechado fica guardado no histórico.
               </p>
               <label
                 htmlFor={`${id}-motivo`}
@@ -124,9 +122,7 @@ export function FecharSemana({
           ) : (
             <>
               <p className="text-ink-2 mt-2 text-sm leading-5">
-                O CMV desta semana fica registrado como está. O que for lançado
-                depois aparece como diferença, e só entra se a semana for
-                reaberta.
+                O CMV fica registrado como está.
               </p>
               {estimado && (
                 <label className="border-warn/30 bg-warn-sub text-ink mt-4 flex cursor-pointer items-start gap-3 rounded-lg border p-3 text-sm leading-5">
@@ -137,9 +133,8 @@ export function FecharSemana({
                     className="accent-accent mt-0.5 size-5 flex-none"
                   />
                   <span>
-                    Sei que este CMV é <strong>estimado</strong> — falta
-                    contagem de alguns itens — e quero fechar assim. Ele fica
-                    registrado como estimado, não como real.
+                    Sei que este CMV é <strong>estimado</strong> e quero fechar
+                    assim.
                   </span>
                 </label>
               )}

@@ -201,7 +201,7 @@ export default async function PaginaProducoes() {
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
       <CabecalhoDePagina
         titulo="Produções"
-        contexto={`O que mudou de forma na cozinha · ${contexto.unidadeAtiva.nome}`}
+        contexto={contexto.unidadeAtiva.nome}
         acao={
           podeRegistrar ? (
             <Link
@@ -224,7 +224,7 @@ export default async function PaginaProducoes() {
             <Vazio
               icone="caixa-aberta"
               titulo="Nenhuma produção registrada"
-              explicacao="Quando a cozinha transforma um insumo em outro — carne crua em carne preparada, coxão em bifes —, registre aqui. O estoque baixa de um lado, sobe do outro, e o custo acompanha."
+              explicacao="Registre quando um insumo vira outro na cozinha."
               acao={
                 podeRegistrar ? (
                   <Link

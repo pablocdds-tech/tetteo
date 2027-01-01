@@ -55,7 +55,7 @@ export default async function PaginaDeCompras({
         <div className="mt-1">
           <CabecalhoDePagina
             titulo="Sugestão de compra"
-            contexto={`${contexto.unidadeAtiva.nome} · consumo dos últimos ${sugestoes.janelaDias} dias · o sistema sugere, você decide — nada é enviado a fornecedor`}
+            contexto={contexto.unidadeAtiva.nome}
           />
         </div>
       </div>

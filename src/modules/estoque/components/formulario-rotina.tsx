@@ -128,7 +128,7 @@ export function FormularioRotina({
             name="horario"
             type="time"
             erro={estado.erros?.horario}
-            ajuda="Opcional. Só aparece na agenda."
+            ajuda="Opcional"
           />
         )}
       </div>
@@ -139,7 +139,7 @@ export function FormularioRotina({
           name="horario"
           type="time"
           erro={estado.erros?.horario}
-          ajuda="Opcional. Só aparece na agenda — o atraso é cobrado por dia."
+          ajuda="Opcional"
         />
       )}
 
@@ -155,10 +155,6 @@ export function FormularioRotina({
             </option>
           ))}
         </select>
-        <span className="text-ink-3 text-sm">
-          Escolher um lugar faz a folha ter só o que existe nele — é o que deixa
-          a contagem diária rápida.
-        </span>
       </div>
 
       {categorias.length > 0 && (
@@ -166,9 +162,7 @@ export function FormularioRotina({
           <legend className="text-ink-2 text-sm font-semibold">
             Limitar a categorias
           </legend>
-          <p className="text-ink-3 -mt-1 text-sm">
-            Opcional. Não marque nada para contar todas.
-          </p>
+          <p className="text-ink-3 -mt-1 text-sm">Sem marcar, conta todas.</p>
           <div className="border-line divide-line mt-1 max-h-56 divide-y overflow-y-auto rounded-xl border">
             {categorias.map((categoria) => (
               <label
@@ -204,12 +198,7 @@ export function FormularioRotina({
         }
       >
         <summary className="text-ink focus-visible:outline-accent flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm leading-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 [&::-webkit-details-marker]:hidden">
-          <span>
-            Regras da contagem
-            <span className="text-ink-3 block text-xs leading-[18px] font-normal">
-              Quem conta, quem confere, prazo, tolerância e produtos
-            </span>
-          </span>
+          <span>Regras da contagem</span>
           <span
             aria-hidden
             className="text-ink-3 text-xs leading-[18px] font-normal group-open:hidden"
@@ -247,7 +236,7 @@ export function FormularioRotina({
             name="horarioLimite"
             type="time"
             erro={estado.erros?.horarioLimite}
-            ajuda="Opcional. Depois dessa hora a contagem do dia aparece como atrasada."
+            ajuda="Opcional"
           />
 
           <div className="flex flex-col gap-2">
@@ -261,8 +250,7 @@ export function FormularioRotina({
               <span>
                 Contagem cega
                 <span className="text-ink-3 block text-xs leading-[18px]">
-                  Quem conta não vê o saldo do sistema — conta o que há, não o
-                  que devia haver.
+                  Quem conta não vê o saldo do sistema.
                 </span>
               </span>
             </label>
@@ -273,12 +261,7 @@ export function FormularioRotina({
                 defaultChecked
                 className="accent-accent size-5 flex-none"
               />
-              <span>
-                Obrigatória
-                <span className="text-ink-3 block text-xs leading-[18px]">
-                  Sem ela, o dia fica com pendência na lista de cobrança.
-                </span>
-              </span>
+              Obrigatória
             </label>
           </div>
 
@@ -287,8 +270,7 @@ export function FormularioRotina({
               Tolerância de diferença
             </legend>
             <p className="text-ink-3 mt-0.5 text-sm">
-              Opcional. Item com diferença acima disso pede justificativa,
-              correção ou recontagem antes de aprovar. Em branco, nada trava.
+              Opcional. Acima disso, o item pede justificativa.
             </p>
             <div className="mt-2 grid gap-4 sm:grid-cols-2">
               <Campo

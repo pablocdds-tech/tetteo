@@ -87,15 +87,10 @@ export default async function PaginaDoInsumo({
       >
         <h2
           id="tolerancia"
-          className="text-ink text-base leading-6 font-semibold"
+          className="text-ink mb-3 text-base leading-6 font-semibold"
         >
           Tolerância na contagem
         </h2>
-        <p className="text-ink-2 mt-1 mb-3 text-sm leading-5">
-          Até quanto a contagem deste insumo pode diferir do sistema sem pedir
-          justificativa. A regra do insumo passa na frente da regra da
-          categoria, que passa na frente da regra da contagem.
-        </p>
         <FormularioDeTolerancia
           alvo={{ insumoId: insumo.id }}
           atual={tolerancia.propria}
@@ -103,7 +98,7 @@ export default async function PaginaDoInsumo({
           herdada={
             tolerancia.daCategoria
               ? `Vale a da categoria ${insumo.categoria}: ${descreverTolerancia(tolerancia.daCategoria, un)}.`
-              : "Vale a tolerância da contagem ou da rotina, quando houver."
+              : "Sem regra própria."
           }
           podeEditar={pode(contexto, "estoque.conferir")}
         />
@@ -111,7 +106,7 @@ export default async function PaginaDoInsumo({
           href="/estoque/tolerancias"
           className="text-accent focus-visible:outline-accent mt-2 inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
         >
-          Ver as tolerâncias por categoria
+          Tolerâncias por categoria
         </Link>
       </section>
 
@@ -120,13 +115,12 @@ export default async function PaginaDoInsumo({
         aria-labelledby="compra"
         className="border-line bg-surface min-w-0 rounded-xl border p-4 md:p-5"
       >
-        <h2 id="compra" className="text-ink text-base leading-6 font-semibold">
+        <h2
+          id="compra"
+          className="text-ink mb-3 text-base leading-6 font-semibold"
+        >
           Compra
         </h2>
-        <p className="text-ink-2 mt-1 mb-3 text-sm leading-5">
-          O que a sugestão de compra usa para este insumo em{" "}
-          {contexto.unidadeAtiva.nome}.
-        </p>
         <ParametrosDeCompra
           insumoId={insumo.id}
           atual={compra}
@@ -136,7 +130,7 @@ export default async function PaginaDoInsumo({
           href="/estoque/compras"
           className="text-accent focus-visible:outline-accent mt-2 inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
         >
-          Ver a sugestão de compra
+          Sugestão de compra
         </Link>
       </section>
     </div>

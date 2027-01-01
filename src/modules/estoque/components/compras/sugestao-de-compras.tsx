@@ -255,22 +255,9 @@ export function SugestaoDeCompras({
     <div className="flex min-w-0 flex-col gap-4 pb-44 md:pb-0">
       {/* ---------------- O resumo e os controles ---------------- */}
       <div className="border-line bg-surface flex min-w-0 flex-col gap-3 rounded-xl border p-4">
-        <p className="text-ink text-sm leading-5">
-          <strong className="font-semibold tabular-nums">
-            {resumo.comprar}
-          </strong>{" "}
-          para comprar ·{" "}
-          <span className="tabular-nums">{resumo.suficiente}</span> com estoque
-          suficiente ·{" "}
-          <span className="tabular-nums">{resumo.semHistorico}</span> sem
-          histórico de consumo ·{" "}
-          <span className="tabular-nums">{resumo.semSaldo}</span> nunca{" "}
-          {resumo.semSaldo === 1 ? "contado" : "contados"}
-        </p>
-
         <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
           <span className="text-ink-2 text-sm leading-5 font-semibold">
-            Consumo medido nos últimos
+            Consumo dos últimos
           </span>
           <div
             role="group"
@@ -339,7 +326,7 @@ export function SugestaoDeCompras({
       {visiveis.length === 0 ? (
         <p className="border-line bg-surface text-ink-2 rounded-xl border px-4 py-6 text-sm leading-5">
           {recorte === "comprar"
-            ? "Nada para comprar pela conta do sistema. Veja “Sem histórico ou saldo”: ali estão os insumos que o sistema não consegue avaliar."
+            ? "Nada para comprar."
             : "Nenhum insumo neste recorte."}
         </p>
       ) : (
@@ -372,10 +359,6 @@ export function SugestaoDeCompras({
           >
             Lista em texto
           </h2>
-          <p className="text-ink-2 mt-1 text-sm leading-5">
-            Copie e cole onde quiser. O Tetteo não envia esta lista a nenhum
-            fornecedor.
-          </p>
           <textarea
             ref={areaDoTexto}
             readOnly
@@ -410,19 +393,15 @@ export function SugestaoDeCompras({
             {temCusto && prontas.length > 0 && (
               <span className="text-ink-2">
                 {" "}
-                · cerca de {formatarMoeda(emReais(totalEstimado))} pelo último
-                custo
-                {semCustoNaLista > 0
-                  ? ` (${semCustoNaLista} sem custo ${semCustoNaLista === 1 ? "ficou" : "ficaram"} de fora)`
-                  : ""}
+                · cerca de {formatarMoeda(emReais(totalEstimado))}
+                {semCustoNaLista > 0 ? ` (${semCustoNaLista} sem custo)` : ""}
               </span>
             )}
             {invalidas.length > 0 && (
               <span className="text-bad block">
                 {invalidas.length === 1
                   ? "1 item marcado está sem quantidade."
-                  : `${invalidas.length} itens marcados estão sem quantidade.`}{" "}
-                Preencha ou desmarque.
+                  : `${invalidas.length} itens marcados estão sem quantidade.`}
               </span>
             )}
           </p>
@@ -466,12 +445,6 @@ export function SugestaoDeCompras({
             {estado.erro}
           </p>
         )}
-        {podeCotar && acaoDeCotar && (
-          <p className="text-ink-3 mt-2 text-xs leading-[18px] max-md:hidden">
-            “Levar para a requisição” põe os itens na requisição desta loja, em
-            Compras, para revisão. Nada vai a fornecedor por aqui.
-          </p>
-        )}
       </div>
     </div>
   );
@@ -508,12 +481,12 @@ function Linha({
   const sugerido = linha.compraMilesimos;
   const apoio =
     sugerido === null
-      ? "Sem sugestão do sistema: o número, se houver, é seu."
+      ? "Sem sugestão"
       : mudou && lida.ok && lida.milesimos !== sugerido
-        ? `Você mudou. O sistema sugeria ${qtd(sugerido, un)}.`
+        ? `Sugerido: ${qtd(sugerido, un)}`
         : linha.embalagens !== null && linha.embalagem
           ? `Sugerido: ${linha.embalagens} × ${linha.embalagem.nome}`
-          : "Sugerido pelo sistema, sem embalagem cadastrada.";
+          : `Sugerido: ${qtd(sugerido, un)}`;
 
   return (
     <li
@@ -535,21 +508,16 @@ function Linha({
             {linha.categoria ?? "Sem categoria"}
           </p>
 
-          {/* A MEMÓRIA: a conta inteira, com os números que ela usou. */}
-          <p className="bg-surface-2 text-ink mt-2 rounded-md px-3 py-2 text-sm leading-5 break-words">
-            <span className="text-ink-2 font-semibold">Conta: </span>
-            {linha.memoria}
-          </p>
+          {/* O aviso em uma linha: só o fato ("a média é de só 1 dia"), sem
+              a explicação que vem depois do ponto, dos dois-pontos ou do
+              parêntese. */}
           {linha.avisos.map((aviso) => (
             <p
               key={aviso}
-              className="text-warn mt-1.5 flex items-start gap-1.5 text-sm leading-5"
+              className="text-warn mt-1.5 flex items-start gap-1.5 text-sm leading-5 font-semibold"
             >
               <Icone nome="alerta" tamanho={16} className="mt-0.5 flex-none" />
-              <span>
-                <span className="font-semibold">Atenção: </span>
-                {aviso}
-              </span>
+              {aviso.split(/: |\. | \(/)[0]}
             </p>
           ))}
 
@@ -595,10 +563,21 @@ function Linha({
                 linha.parametrosProprios.prazo ||
                 linha.parametrosProprios.cobertura
                   ? "deste insumo"
-                  : "padrão"
+                  : undefined
               }
             />
           </dl>
+
+          {/* A MEMÓRIA: a conta inteira, com os números que ela usou —
+              recolhida, para quem quer conferir. */}
+          <details className="mt-1">
+            <summary className="text-accent inline-flex min-h-11 cursor-pointer items-center text-sm leading-5 font-semibold md:min-h-8">
+              Ver a conta
+            </summary>
+            <p className="bg-surface-2 text-ink rounded-md px-3 py-2 text-sm leading-5 break-words">
+              {linha.memoria}
+            </p>
+          </details>
 
           {podeEditarParametros && <Parametros linha={linha} />}
         </div>
@@ -688,9 +667,9 @@ function Parametros({ linha }: { linha: LinhaDaSugestao }) {
       <button
         type="button"
         onClick={() => setAberto(true)}
-        className="text-accent focus-visible:outline-accent mt-1 inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
+        className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3 md:min-h-8"
       >
-        Mudar prazo e cobertura deste insumo
+        Mudar prazo e cobertura
       </button>
     );
   }
@@ -762,9 +741,7 @@ function Parametros({ linha }: { linha: LinhaDaSugestao }) {
         </div>
       </div>
       <p className="text-ink-3 mt-2 text-xs leading-[18px]">
-        Em branco vale o padrão ({PADROES_DE_COMPRA.prazoEntregaDias} dias de
-        entrega, {PADROES_DE_COMPRA.coberturaDias} de cobertura). Vale para este
-        insumo nesta loja.
+        Em branco vale o padrão.
       </p>
       {erro && (
         <p role="alert" className="text-bad mt-2 text-sm leading-5">

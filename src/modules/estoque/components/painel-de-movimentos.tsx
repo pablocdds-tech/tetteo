@@ -206,7 +206,7 @@ export function PainelDeMovimentos({
                 name="motivo"
                 placeholder="Ex.: câmara fria descongelou no fim de semana"
                 erro={estadoSaida.erros?.motivo}
-                ajuda="Opcional, mas é o que transforma um prejuízo num conserto."
+                ajuda="Opcional"
               />
 
               {estadoSaida.erro && (
@@ -216,7 +216,7 @@ export function PainelDeMovimentos({
               )}
               {estadoSaida.salvos ? (
                 <p className="bg-ok-sub text-ok rounded-md px-3 py-2 text-sm">
-                  Saída registrada e estoque baixado.
+                  Saída registrada.
                 </p>
               ) : null}
 
@@ -304,11 +304,6 @@ export function PainelDeMovimentos({
                 </p>
               ) : null}
 
-              <p className="text-ink-3 text-sm">
-                Transferir não é perda: a mercadoria continua na loja, só muda
-                de prateleira. O total da unidade não se altera.
-              </p>
-
               <div>
                 <Botao
                   type="submit"
@@ -329,7 +324,6 @@ export function PainelDeMovimentos({
         </h2>
         {filtro && (
           <p className="text-ink-2 mt-1 flex flex-wrap items-center gap-x-3 text-sm leading-5">
-            <span>Só os movimentos deste insumo.</span>
             <Link
               href="/estoque/movimentos"
               className="text-accent inline-flex min-h-11 items-center font-semibold underline underline-offset-2 md:min-h-0"
@@ -341,8 +335,8 @@ export function PainelDeMovimentos({
         {movimentos.length === 0 ? (
           <p className="border-line-2 text-ink-3 mt-3 rounded-xl border border-dashed px-4 py-8 text-center text-sm">
             {filtro
-              ? `Nenhum movimento de ${filtro.nome} nesta loja. Notas de entrada não aparecem aqui: elas somam direto ao saldo e ficam em Entradas.`
-              : "Nenhum movimento ainda. Toda entrada, saída, transferência e ajuste de contagem aparece aqui — é o que torna a posição explicável."}
+              ? `Nenhum movimento de ${filtro.nome} nesta loja.`
+              : "Nenhum movimento ainda."}
           </p>
         ) : (
           <div className="border-line divide-line mt-3 divide-y rounded-xl border">

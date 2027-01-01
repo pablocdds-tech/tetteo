@@ -38,10 +38,7 @@ export default async function PaginaNovaRotina() {
       <h1 className="text-2xl font-semibold tracking-tight">
         Nova rotina de contagem
       </h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        {contexto.unidadeAtiva.nome} · a tela de contagens passa a cobrar esta
-        rotina sozinha
-      </p>
+      <p className="text-ink-3 mt-1 text-sm">{contexto.unidadeAtiva.nome}</p>
 
       <div className="mt-6">
         <FormularioRotina

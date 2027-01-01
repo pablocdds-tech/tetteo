@@ -28,9 +28,7 @@ export default async function PaginaDeMotivos() {
           <CabecalhoDePagina
             titulo="Motivos de perda"
             contexto={
-              podeEditar
-                ? "Os botões que aparecem ao registrar uma perda. Vale para toda a organização."
-                : "Os botões que aparecem ao registrar uma perda. Mudar exige a permissão de conferir contagens."
+              podeEditar ? undefined : "Seu perfil não altera os motivos."
             }
           />
         </div>

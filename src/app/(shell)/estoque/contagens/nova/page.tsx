@@ -33,7 +33,7 @@ export default async function PaginaNovaContagem() {
           enquanto a contagem estiver aberta. É um rascunho até ser fechada. */}
       <CabecalhoDePagina
         titulo="Nova contagem"
-        contexto={`${contexto.unidadeAtiva.nome} · abre como rascunho — o saldo só muda quando ela for fechada`}
+        contexto={contexto.unidadeAtiva.nome}
       />
 
       <div>

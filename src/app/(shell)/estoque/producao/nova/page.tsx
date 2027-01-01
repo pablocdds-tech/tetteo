@@ -31,7 +31,7 @@ export default async function PaginaNovaProducao() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
       <CabecalhoDePagina
         titulo="Nova produção"
-        contexto={`${contexto.unidadeAtiva.nome} · o cru baixa, o preparado sobe, e o custo passa de um para o outro`}
+        contexto={contexto.unidadeAtiva.nome}
       />
 
       <FormularioDeProducao

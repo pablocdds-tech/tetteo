@@ -67,10 +67,10 @@ export default async function PaginaContagem({
       (emRecontagem && (!podeConferir || contar === "1")));
 
   const ESTADO: Record<typeof folha.status, string> = {
-    ABERTA: "em andamento — o estoque ainda não mudou",
-    ENVIADA: "enviada para conferência — o estoque ainda não mudou",
+    ABERTA: "em andamento",
+    ENVIADA: "enviada para conferência",
     RECONTAGEM: "em recontagem",
-    FECHADA: "aprovada e aplicada ao estoque",
+    FECHADA: "aprovada",
   };
 
   const contextoDaTela = [

@@ -31,11 +31,7 @@ export default async function PaginaConfiguracaoDoCmv() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
       <CabecalhoDePagina
         titulo="Configuração do CMV"
-        contexto={
-          c.ehPadrao
-            ? `${contexto.unidadeAtiva.nome} · valendo os padrões — nada foi gravado ainda`
-            : contexto.unidadeAtiva.nome
-        }
+        contexto={contexto.unidadeAtiva.nome}
         controles={
           <Link
             href="/estoque/cmv"

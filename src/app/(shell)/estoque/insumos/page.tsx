@@ -42,13 +42,6 @@ import { criarCotacaoDaDespensa } from "../acoes-da-despensa";
  * agora?" — e manda para cá quem chega com o endereço antigo de reposição.
  */
 
-const dataCurta = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  timeZone: "America/Sao_Paulo",
-});
-
 export default async function PaginaDaDespensa({
   searchParams,
 }: {
@@ -64,11 +57,7 @@ export default async function PaginaDaDespensa({
     <div className="mx-auto flex w-full max-w-[var(--width-data)] flex-col gap-4">
       <CabecalhoDePagina
         titulo="Insumos"
-        contexto={
-          contexto.unidadeAtiva
-            ? `O que existe hoje · ${contexto.unidadeAtiva.nome}`
-            : "O que existe hoje"
-        }
+        contexto={contexto.unidadeAtiva?.nome}
         acao={
           pode(contexto, "estoque.contar") ? (
             <Link
@@ -116,7 +105,7 @@ async function CorpoDaDespensa({
         <Vazio
           icone="cadeado"
           titulo="Sem acesso a esta informação"
-          explicacao="Seu perfil não inclui ver o estoque. Se você precisa acompanhar a despensa, peça a quem administra o Tetteo para revisar o seu papel."
+          explicacao="Seu perfil não inclui ver o estoque."
         />
       </Cartao>
     );
@@ -135,7 +124,7 @@ async function CorpoDaDespensa({
         <Vazio
           icone="caixa"
           titulo="Nenhum insumo cadastrado ainda"
-          explicacao="A despensa mostra o catálogo de insumos da rede com o saldo desta loja. Cadastre os insumos — ou importe a planilha que você já tem — e eles aparecem aqui."
+          explicacao="Cadastre os insumos ou importe a sua planilha."
           acao={
             pode(contexto, "estoque.lancar") ? (
               <Link
@@ -162,57 +151,38 @@ async function CorpoDaDespensa({
           rotulo="Para repor"
           valor={String(despensa.aRepor)}
           tom={despensa.aRepor > 0 ? "atencao" : "positivo"}
-          apoio={
-            despensa.aRepor > 0
-              ? "abaixo do mínimo cadastrado · agora"
-              : "nenhum insumo abaixo do mínimo · agora"
-          }
-          comparacao={
-            despensa.ultimaContagem
-              ? `Última contagem fechada: ${dataCurta.format(despensa.ultimaContagem.referencia)}`
-              : "Nenhuma contagem fechada ainda"
-          }
+          apoio="abaixo do mínimo"
+          comparacao=""
         />
 
         <Indicador
           rotulo="Nunca contados"
           valor={String(despensa.semSaldo)}
           tom={despensa.semSaldo > 0 ? "atencao" : "normal"}
-          apoio="sem nenhuma posição nesta loja"
-          comparacao="Em branco não é zero — estes ficam de fora do valor"
+          apoio="fora do valor em estoque"
+          comparacao=""
         />
 
         <Indicador
           rotulo="Sem mínimo"
           valor={String(despensa.semMinimo)}
-          apoio="não dá para dizer se falta ou sobra"
-          comparacao="Cadastre o mínimo para eles entrarem no “Repor”"
+          apoio="fora do “Para repor”"
+          comparacao=""
         />
 
         {podeVerCustos && (
           <Indicador
             rotulo="Valor em estoque"
             valor={formatarMoeda(despensa.valorTotal)}
-            apoio="custo médio × saldo conhecido"
-            comparacao={
+            apoio={
               despensa.semSaldo > 0
-                ? `${despensa.semSaldo} ${despensa.semSaldo === 1 ? "insumo ficou" : "insumos ficaram"} de fora por não ter saldo`
-                : "Todos os insumos têm saldo conhecido"
+                ? `${despensa.semSaldo} sem saldo de fora`
+                : ""
             }
+            comparacao=""
           />
         )}
       </div>
-
-      {/* A honestidade que a tela precisa ter: sem baixa de saída, este saldo
-          só cresce. Dizer isso evita decisão de compra sobre número falso. */}
-      <p className="border-line-2 bg-surface-2 text-ink-2 rounded-lg border border-dashed px-4 py-3 text-sm leading-5">
-        O saldo considera entradas, contagens, vendas do PDV e saídas
-        registradas. O custo médio é consolidado pela organização. Movimentos
-        físicos precisam ser registrados para que o saldo acompanhe a operação.{" "}
-        {despensa.ultimaContagem
-          ? `A última contagem fechada é de ${dataCurta.format(despensa.ultimaContagem.referencia)}.`
-          : "Nenhuma contagem foi fechada ainda."}
-      </p>
 
       {/* A lista abaixo parte do mínimo cadastrado. Quem quer a conta pelo
           CONSUMO — quanto a loja gasta por dia, prazo e cobertura — vai para
@@ -225,7 +195,7 @@ async function CorpoDaDespensa({
           href="/estoque/compras"
           className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
         >
-          Sugestão de compra pelo consumo
+          Sugestão de compra
         </Link>
         <Link
           href="/estoque/validades"

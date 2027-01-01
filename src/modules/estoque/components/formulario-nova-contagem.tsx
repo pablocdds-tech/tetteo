@@ -36,7 +36,7 @@ export function FormularioNovaContagem({
         type="datetime-local"
         defaultValue={agora}
         erro={estado.erros?.referencia}
-        ajuda="O momento que a contagem representa. Se você conta segunda de manhã o estoque que fechou domingo, coloque domingo à noite."
+        ajuda="O momento que a contagem representa."
         required
       />
 
@@ -45,7 +45,7 @@ export function FormularioNovaContagem({
         name="descricao"
         placeholder="Ex.: Semana 32"
         erro={estado.erros?.descricao}
-        ajuda="Opcional. Serve só para você reconhecer a contagem na lista."
+        ajuda="Opcional"
       />
 
       {locais.length > 0 && (
@@ -65,10 +65,6 @@ export function FormularioNovaContagem({
               </option>
             ))}
           </select>
-          <span className="text-ink-3 text-sm">
-            Escolher um lugar traz só o que existe nele — folha curta, contagem
-            rápida.
-          </span>
         </div>
       )}
 
@@ -77,11 +73,7 @@ export function FormularioNovaContagem({
           <legend className="text-ink-2 text-sm font-semibold">
             O que vai ser contado
           </legend>
-          <p className="text-ink-3 -mt-1 text-sm">
-            Não marque nada para contar tudo. Marcar categorias faz a contagem
-            semanal do que pesa no custo — e o CMV sai só sobre o que foi
-            contado nas duas pontas.
-          </p>
+          <p className="text-ink-3 -mt-1 text-sm">Sem marcar, conta tudo.</p>
 
           <div className="border-line divide-line mt-1 divide-y rounded-xl border">
             {categorias.map((categoria) => (

@@ -163,15 +163,10 @@ export function PainelDeApresentacoes({
         >
           Apresentações
         </h2>
-        <p className="text-ink-3 mt-1 text-sm leading-5">
-          Além de {un} solto, este insumo pode ser comprado e contado assim:
-        </p>
 
         {insumo.apresentacoes.length === 0 ? (
           <p className="border-line-2 text-ink-2 mt-3 rounded-xl border border-dashed px-4 py-6 text-sm leading-5">
-            Nenhuma apresentação cadastrada. Hoje ele só é contado em {un}. Se
-            chega em fardo, caixa ou bisnaga — ou é porcionado —, cadastre
-            abaixo: a contagem passa a aceitar “2 fardos + 5 soltas”.
+            Nenhuma apresentação cadastrada: contado só em {un}.
           </p>
         ) : (
           <ul className="border-line bg-surface divide-line mt-3 divide-y rounded-xl border">
@@ -227,7 +222,7 @@ export function PainelDeApresentacoes({
                                 !a.ativo,
                               ),
                             a.ativo
-                              ? `"${a.nome}" desativada. Ela continua nas notas e contagens antigas.`
+                              ? `"${a.nome}" desativada.`
                               : `"${a.nome}" reativada.`,
                           )
                         }
@@ -328,7 +323,7 @@ export function PainelDeApresentacoes({
                 </strong>
               </>
             ) : (
-              `Diga quantos ${un} cabem em uma. O exemplo da conta aparece aqui.`
+              `Quantos ${un} cabem em uma?`
             )}
           </p>
 
@@ -382,9 +377,6 @@ export function PainelDeApresentacoes({
               autoComplete="off"
               className={`${CAMPO} text-right tabular-nums`}
             />
-            <span className="text-ink-3 text-xs leading-[18px]">
-              Menor aparece primeiro ao contar.
-            </span>
           </div>
 
           {erro && (
@@ -481,7 +473,7 @@ function OrdemNaContagem({
       const resposta = await salvarOrdemNaContagemAcao(insumo.id, lidas);
       if (!resposta.ok) setErro(resposta.erro);
       else {
-        setAviso("Ordem salva. Vale a partir da próxima contagem aberta.");
+        setAviso("Ordem salva.");
         router.refresh();
       }
     } catch {
@@ -498,17 +490,12 @@ function OrdemNaContagem({
         id={`${idBase}-titulo`}
         className="text-ink text-[18px] leading-6 font-semibold"
       >
-        Onde está e em que ordem é contado
+        Ordem na contagem
       </h2>
-      <p className="text-ink-3 mt-1 text-sm leading-5">
-        A folha de contagem segue o caminho de quem conta. O número diz em que
-        posição este insumo aparece em cada lugar; vazio vai para o fim.
-      </p>
 
       {insumo.lugares.length === 0 ? (
         <p className="border-line-2 text-ink-2 mt-3 rounded-xl border border-dashed px-4 py-6 text-sm leading-5">
-          Este insumo ainda não tem posição em nenhum lugar desta loja. Ele
-          ganha uma quando entrar por nota ou aparecer numa contagem aprovada.
+          Sem posição em nenhum lugar desta loja ainda.
         </p>
       ) : (
         <form

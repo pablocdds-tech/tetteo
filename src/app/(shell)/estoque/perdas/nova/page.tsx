@@ -46,7 +46,7 @@ export default async function PaginaNovaPerda({
     <div className="mx-auto flex w-full max-w-xl flex-col gap-6">
       <CabecalhoDePagina
         titulo="Registrar perda"
-        contexto={`${contexto.unidadeAtiva.nome} · o estoque baixa na hora`}
+        contexto={contexto.unidadeAtiva.nome}
       />
       <RegistroRapidoDePerda
         insumos={insumos.map((i) => ({

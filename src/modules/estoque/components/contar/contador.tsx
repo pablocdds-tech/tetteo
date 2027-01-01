@@ -725,8 +725,7 @@ export function Contador({
         </div>
         {filaSoNaTela && (
           <p className="text-warn mt-2 text-xs leading-[18px]">
-            Este aparelho não deixou guardar a contagem que está sem sinal. Não
-            feche esta página até aparecer “Tudo salvo”.
+            Não feche esta página até aparecer “Tudo salvo”.
           </p>
         )}
 
@@ -823,7 +822,7 @@ export function Contador({
             {termo
               ? `Nenhum item com “${busca.trim()}”.`
               : filtro === "pendentes"
-                ? "Nenhum item pendente. Tudo foi contado ou marcado."
+                ? "Nenhum item pendente."
                 : "Nenhum item neste filtro."}
           </p>
         ) : (
@@ -932,10 +931,6 @@ export function Contador({
           <h2 className="text-ink text-[20px] leading-7 font-semibold tracking-tight">
             {emRecontagem ? "Revisar a recontagem" : "Revisar antes de enviar"}
           </h2>
-          <p className="text-ink-2 mt-1 text-sm leading-5">
-            Enviar não muda o estoque. A contagem vai para conferência, e só
-            depois de aprovada o saldo é corrigido.
-          </p>
 
           <dl className="border-line bg-surface divide-line mt-4 divide-y rounded-xl border">
             <LinhaDoResumo rotulo="Contados" valor={resumo.contados} />
@@ -972,8 +967,7 @@ export function Contador({
                   : `${resumo.pendentes} itens ainda não foram contados`}
               </p>
               <p className="text-ink-2 mt-1 text-sm leading-5">
-                Eles <strong className="text-ink">não viram zero</strong>: ficam
-                em branco, fora desta contagem, e aparecem para quem confere.
+                Ficam em branco: não viram zero.
               </p>
               <ul className="mt-3 flex flex-col gap-1">
                 {itens
@@ -1020,7 +1014,7 @@ export function Contador({
               {pendentesNaFila === 1
                 ? "1 item ainda não subiu para o sistema."
                 : `${pendentesNaFila} itens ainda não subiram para o sistema.`}{" "}
-              O envio libera quando aparecer “Tudo salvo”.
+              Aguarde “Tudo salvo”.
             </p>
           )}
           {semResolver > 0 && (
@@ -1032,10 +1026,6 @@ export function Contador({
                 {semResolver === 1
                   ? "1 item não foi gravado"
                   : `${semResolver} itens não foram gravados`}
-              </p>
-              <p className="text-ink-2 mt-1 text-sm leading-5">
-                O sistema recusou a contagem, ou outra pessoa contou o mesmo
-                item. Abra cada um e resolva antes de enviar.
               </p>
               <ul className="mt-2 flex flex-col">
                 {naoResolvidos.map((i) => (
@@ -1288,7 +1278,7 @@ function ItemEmFoco({
 
       {!cega && item.saldoDoSistemaMilesimos !== null && (
         <p className="text-ink-3 mt-1 text-sm leading-5">
-          O sistema tem {qtd(item.saldoDoSistemaMilesimos)} {un}.
+          Sistema: {qtd(item.saldoDoSistemaMilesimos)} {un}
         </p>
       )}
 
@@ -1321,7 +1311,7 @@ function ItemEmFoco({
             {andamento.noServidor.contadoEm
               ? ` às ${hora.format(new Date(andamento.noServidor.contadoEm))}`
               : ""}
-            . Nada foi apagado. Qual número vale?
+            . Qual número vale?
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Botao
@@ -1501,7 +1491,7 @@ function ItemEmFoco({
             </p>
           ) : leitura.vazio ? (
             <p className="text-ink-3 text-sm leading-5">
-              Digite o que você encontrou. Em branco não vira zero.
+              Em branco não vira zero.
             </p>
           ) : (
             <>
@@ -1558,7 +1548,7 @@ function ItemEmFoco({
               Encontrei avariado ({un})
             </label>
             <p className="text-ink-3 text-xs leading-[18px]">
-              Estourado, vencido, amassado. Não entra na quantidade boa.
+              Não entra na quantidade boa.
             </p>
             <input
               id={`${idBase}-avariado`}

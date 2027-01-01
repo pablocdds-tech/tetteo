@@ -164,10 +164,7 @@ export default async function PaginaNota({
             <p className="text-ink text-base font-semibold">Nota lançada</p>
           )}
           <p className="text-ink-3 mt-1 text-sm">
-            Já somado ao saldo
-            {nota.localDestino ? ` de ${nota.localDestino.nome}` : ""} e ao
-            custo médio dos insumos. Cancelar devolve a quantidade, mas o custo
-            médio não se desfaz — a média já misturou.
+            Cancelar devolve a quantidade, mas não desfaz o custo médio.
           </p>
         </div>
       )}
@@ -199,10 +196,7 @@ export default async function PaginaNota({
         </h2>
 
         {nota.itens.length === 0 ? (
-          <p className="text-ink-3 text-sm">
-            Nenhum item ainda. Use o formulário acima, linha por linha, como
-            está no papel.
-          </p>
+          <p className="text-ink-3 text-sm">Nenhum item ainda.</p>
         ) : (
           <div className="border-line overflow-x-auto rounded-xl border">
             <table

@@ -63,11 +63,10 @@ export function CadastroDeMotivos({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      <p className="border-line bg-surface-2 text-ink-2 rounded-xl border px-4 py-3 text-sm leading-5">
+      <p className="text-ink-2 text-sm leading-5 tabular-nums">
         {personalizado
-          ? `${ativos} ${ativos === 1 ? "motivo ativo aparece" : "motivos ativos aparecem"} como botão ao registrar uma perda, nesta ordem.`
-          : "Esta é a lista padrão do Tetteo. Ao mudar qualquer coisa, ela passa a ser a lista da sua organização — nenhum motivo se perde."}{" "}
-        Perdas já registradas não mudam.
+          ? `${ativos} ${ativos === 1 ? "motivo ativo" : "motivos ativos"}`
+          : "Lista padrão do Tetteo"}
       </p>
 
       {erro && (
@@ -190,7 +189,7 @@ function Formulario({
       return;
     }
     if (!/^\d{1,4}$/.test(ordem.trim())) {
-      setErro("A ordem é um número de 0 a 9999. Menor aparece primeiro.");
+      setErro("A ordem é um número de 0 a 9999.");
       return;
     }
     setSalvando(true);
@@ -262,12 +261,7 @@ function Formulario({
           onChange={(e) => setExige(e.target.checked)}
           className="accent-accent mt-0.5 size-5 flex-none"
         />
-        <span>
-          <span className="text-ink font-semibold">Pede explicação</span>
-          <span className="text-ink-2 block">
-            Quem escolher este motivo precisa escrever o que aconteceu.
-          </span>
-        </span>
+        <span className="text-ink font-semibold">Pede explicação</span>
       </label>
 
       {erro && (

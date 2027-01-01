@@ -54,12 +54,11 @@ export default async function PaginaEntradas() {
           </span>
           <span className="min-w-0 flex-1 text-sm">
             <span className="block font-semibold">
-              Nota de {rascunho.fornecedor.nome} ainda em rascunho
+              Nota de {rascunho.fornecedor.nome} em rascunho
             </span>
             <span className="text-ink-3 block">
               {rascunho.totalItens}{" "}
-              {rascunho.totalItens === 1 ? "item" : "itens"} · não entrou no
-              estoque ainda
+              {rascunho.totalItens === 1 ? "item" : "itens"}
             </span>
           </span>
           <span className="text-ink-3 flex-none text-sm">Continuar →</span>
@@ -92,9 +91,7 @@ function Cabecalho({ unidade }: { unidade?: string }) {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Entradas</h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        {unidade ? `Notas de compra · ${unidade}` : "Notas de compra"}
-      </p>
+      {unidade && <p className="text-ink-3 mt-1 text-sm">{unidade}</p>}
     </div>
   );
 }

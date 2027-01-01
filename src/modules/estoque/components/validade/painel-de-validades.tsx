@@ -73,10 +73,8 @@ export function PainelDeValidades({
           valor={vencidos.length}
           apoio={
             validades.valorVencido !== null && vencidos.length > 0
-              ? `${formatarMoeda(emReais(validades.valorVencido))} pelo custo médio`
-              : vencidos.length === 0
-                ? "nenhum lote passou da data"
-                : "a data já passou"
+              ? formatarMoeda(emReais(validades.valorVencido))
+              : undefined
           }
           tom={vencidos.length > 0 ? "ruim" : "neutro"}
         />
@@ -85,19 +83,12 @@ export function PainelDeValidades({
           valor={vencendo.length}
           apoio={
             validades.valorVencendo !== null && vencendo.length > 0
-              ? `${formatarMoeda(emReais(validades.valorVencendo))} pelo custo médio`
-              : vencendo.length === 0
-                ? "nada para esta semana"
-                : "use primeiro"
+              ? formatarMoeda(emReais(validades.valorVencendo))
+              : undefined
           }
           tom={vencendo.length > 0 ? "aviso" : "neutro"}
         />
-        <Numero
-          rotulo="Vencem depois"
-          valor={depois.length}
-          apoio="lotes com data mais distante"
-          tom="neutro"
-        />
+        <Numero rotulo="Vencem depois" valor={depois.length} tom="neutro" />
       </div>
 
       {podeRegistrar &&
@@ -120,41 +111,30 @@ export function PainelDeValidades({
 
       {nenhum ? (
         <p className="border-line bg-surface text-ink-2 rounded-xl border px-4 py-6 text-sm leading-5">
-          Nenhum lote com validade anotado. A data se informa ao lançar o item
-          de uma nota de entrada (campo “Validade”, opcional) ou aqui, em
-          “Anotar validade”. O Tetteo só avisa do que foi anotado.
+          Nenhum lote com validade anotada.
         </p>
       ) : (
         <>
           <Grupo
             titulo="Vencidos"
-            vazio="Nenhum lote vencido."
             lotes={vencidos}
             podeRegistrar={podeRegistrar}
             podeRegistrarPerda={podeRegistrarPerda}
           />
           <Grupo
             titulo={`Vencem em até ${DIAS_DE_ALERTA} dias`}
-            vazio={`Nenhum lote vence nos próximos ${DIAS_DE_ALERTA} dias.`}
             lotes={vencendo}
             podeRegistrar={podeRegistrar}
             podeRegistrarPerda={podeRegistrarPerda}
           />
           <Grupo
             titulo="Vencem depois"
-            vazio="Nenhum lote com data mais distante."
             lotes={depois}
             podeRegistrar={podeRegistrar}
             podeRegistrarPerda={podeRegistrarPerda}
           />
         </>
       )}
-
-      <p className="text-ink-3 text-xs leading-[18px]">
-        O lote é um aviso, não um saldo: o Tetteo não sabe se ele já foi usado.
-        Dê baixa quando o lote acabar. Dar baixa não mexe no estoque — o que foi
-        descartado se registra como perda.
-      </p>
     </div>
   );
 }
@@ -167,7 +147,7 @@ function Numero({
 }: {
   rotulo: string;
   valor: number;
-  apoio: string;
+  apoio?: string;
   tom: "neutro" | "aviso" | "ruim";
 }) {
   return (
@@ -184,25 +164,27 @@ function Numero({
       >
         {valor} {valor === 1 ? "lote" : "lotes"}
       </p>
-      <p className="text-ink-3 mt-0.5 text-xs leading-[18px]">{apoio}</p>
+      {apoio && (
+        <p className="text-ink-3 mt-0.5 text-xs leading-[18px]">{apoio}</p>
+      )}
     </div>
   );
 }
 
+/** Um grupo de lotes. Grupo vazio não aparece: o resumo já mostra o zero. */
 function Grupo({
   titulo,
-  vazio,
   lotes,
   podeRegistrar,
   podeRegistrarPerda,
 }: {
   titulo: string;
-  vazio: string;
   lotes: LoteNaTela[];
   podeRegistrar: boolean;
   podeRegistrarPerda: boolean;
 }) {
   const id = useId();
+  if (lotes.length === 0) return null;
   return (
     <section aria-labelledby={id} className="min-w-0">
       <h2 id={id} className="text-ink text-base leading-6 font-semibold">
@@ -211,20 +193,16 @@ function Grupo({
           {lotes.length}
         </span>
       </h2>
-      {lotes.length === 0 ? (
-        <p className="text-ink-2 mt-1 text-sm leading-5">{vazio}</p>
-      ) : (
-        <ul className="border-line bg-surface divide-line mt-2 divide-y rounded-xl border">
-          {lotes.map((lote) => (
-            <Lote
-              key={lote.id}
-              lote={lote}
-              podeRegistrar={podeRegistrar}
-              podeRegistrarPerda={podeRegistrarPerda}
-            />
-          ))}
-        </ul>
-      )}
+      <ul className="border-line bg-surface divide-line mt-2 divide-y rounded-xl border">
+        {lotes.map((lote) => (
+          <Lote
+            key={lote.id}
+            lote={lote}
+            podeRegistrar={podeRegistrar}
+            podeRegistrarPerda={podeRegistrarPerda}
+          />
+        ))}
+      </ul>
     </section>
   );
 }
@@ -333,7 +311,7 @@ function Lote({
             O que aconteceu com este lote?
           </p>
           <p className="text-ink-2 mt-0.5 text-sm leading-5">
-            A baixa só tira o lote desta lista. O estoque não muda.
+            Dar baixa não muda o estoque.
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <Botao
@@ -376,18 +354,6 @@ function Lote({
               Cancelar
             </button>
           </div>
-          {podeRegistrarPerda ? (
-            <p className="text-ink-3 mt-2 text-xs leading-[18px]">
-              “Foi descartado” dá baixa no lote e abre a tela de perda com{" "}
-              {qtd(lote.milesimos, lote.unidade)} de {lote.insumo} já
-              preenchidos — você confere e registra.
-            </p>
-          ) : (
-            <p className="text-ink-3 mt-2 text-xs leading-[18px]">
-              Se foi descartado, peça a quem registra perdas para lançar a
-              perda: a baixa do lote não tira do estoque.
-            </p>
-          )}
           {erro && (
             <p role="alert" className="text-bad mt-2 text-sm leading-5">
               {erro}

@@ -55,7 +55,7 @@ export default async function PaginaDoEstoque({
           <Vazio
             icone="cadeado"
             titulo="Sem acesso a esta informação"
-            explicacao="Seu perfil não inclui ver o estoque. Peça a quem administra o Tetteo para revisar o seu papel."
+            explicacao="Seu perfil não inclui ver o estoque."
           />
         </Cartao>
       </div>
@@ -99,11 +99,7 @@ export default async function PaginaDoEstoque({
     <div className="mx-auto flex w-full max-w-[var(--width-data)] flex-col gap-4">
       <CabecalhoDePagina
         titulo="Estoque"
-        contexto={`${contexto.unidadeAtiva.nome} · ${
-          v.ultimaContagem
-            ? `última contagem aprovada em ${dataHora.format(new Date(v.ultimaContagem.referencia))}${v.ultimaContagem.local ? `, ${v.ultimaContagem.local}` : ""}`
-            : "nenhuma contagem aprovada ainda"
-        }`}
+        contexto={contexto.unidadeAtiva.nome}
         acao={
           podeContar ? (
             <Link
@@ -117,8 +113,7 @@ export default async function PaginaDoEstoque({
       />
 
       {/* Rotina perto do horário limite ou atrasada: aparece só para quem
-          conta (e, atrasada, para quem confere). Aviso interno — nada é
-          enviado para fora do sistema. */}
+          conta (e, atrasada, para quem confere). */}
       <AvisosDeRotina lembretes={v.lembretes} podeContar={podeContar} />
 
       {/* ---------------- O que há para fazer ---------------- */}
@@ -131,9 +126,7 @@ export default async function PaginaDoEstoque({
           <p className="border-line bg-surface text-ink-2 mt-2 rounded-xl border px-4 py-4 text-sm leading-5">
             <span className="text-ok inline-flex items-center gap-1.5 font-semibold">
               <Icone nome="check" tamanho={16} /> Nada pendente.
-            </span>{" "}
-            Nenhuma contagem em andamento, nenhuma esperando conferência e
-            nenhuma rotina para hoje.
+            </span>
           </p>
         ) : (
           <ul className="border-line bg-surface divide-line mt-2 divide-y rounded-xl border">
@@ -254,8 +247,8 @@ export default async function PaginaDoEstoque({
               valor={moeda(v.dinheiro.valorEmEstoque)}
               apoio={
                 v.dinheiro.itensForaDoValor > 0
-                  ? `custo médio × saldo · ${v.dinheiro.itensForaDoValor} ${v.dinheiro.itensForaDoValor === 1 ? "insumo nunca contado ficou" : "insumos nunca contados ficaram"} de fora`
-                  : "custo médio × saldo conhecido"
+                  ? `${v.dinheiro.itensForaDoValor} ${v.dinheiro.itensForaDoValor === 1 ? "insumo nunca contado" : "insumos nunca contados"} de fora`
+                  : undefined
               }
               href="/estoque/insumos"
             />
@@ -264,8 +257,8 @@ export default async function PaginaDoEstoque({
               valor={moeda(v.dinheiro.perdasDaSemana)}
               apoio={
                 v.dinheiro.perdasRegistros === 0
-                  ? "nenhuma perda registrada"
-                  : `${v.dinheiro.perdasRegistros} ${v.dinheiro.perdasRegistros === 1 ? "registro" : "registros"} de perda e quebra`
+                  ? undefined
+                  : `${v.dinheiro.perdasRegistros} ${v.dinheiro.perdasRegistros === 1 ? "registro" : "registros"}`
               }
               tom={v.dinheiro.perdasDaSemana > 0 ? "aviso" : "neutro"}
               href="/estoque/perdas"
@@ -281,8 +274,8 @@ export default async function PaginaDoEstoque({
               apoio={
                 v.dinheiro.divergenciasDaSemana.faltas === 0 &&
                 v.dinheiro.divergenciasDaSemana.sobras === 0
-                  ? "nenhuma contagem aprovada com diferença"
-                  : `faltas achadas nas contagens · sobras de ${moeda(v.dinheiro.divergenciasDaSemana.sobras)}`
+                  ? "Nenhuma diferença nas contagens"
+                  : `Faltas · sobras de ${moeda(v.dinheiro.divergenciasDaSemana.sobras)}`
               }
               tom={
                 v.dinheiro.divergenciasDaSemana.faltas > 0 ? "aviso" : "neutro"
@@ -313,15 +306,15 @@ export default async function PaginaDoEstoque({
               href="/estoque/insumos?faltando=1"
               className="text-accent inline-flex min-h-11 items-center text-sm leading-5 font-semibold underline underline-offset-2"
             >
-              Ver todos abaixo do mínimo
+              Ver todos
             </Link>
           </div>
         </div>
         {v.aRepor.total === 0 ? (
           <p className="text-ink-2 mt-1 text-sm leading-5">
-            Nenhum insumo abaixo do mínimo cadastrado.
+            Nenhum insumo abaixo do mínimo.
             {v.nuncaContados > 0 &&
-              ` ${v.nuncaContados} ${v.nuncaContados === 1 ? "insumo nunca foi contado" : "insumos nunca foram contados"} — sem saldo, não dá para dizer se falta.`}
+              ` ${v.nuncaContados} ${v.nuncaContados === 1 ? "nunca foi contado" : "nunca foram contados"}.`}
           </p>
         ) : (
           <ul className="divide-line mt-2 divide-y">
@@ -366,8 +359,8 @@ export default async function PaginaDoEstoque({
         {v.validades.itens.length === 0 ? (
           <p className="text-ink-2 mt-1 text-sm leading-5">
             {v.validades.depois > 0
-              ? `Nada vencido nem vencendo nos próximos 7 dias. ${v.validades.depois} ${v.validades.depois === 1 ? "lote tem" : "lotes têm"} data mais distante.`
-              : "Nenhum lote com validade anotado. A data se informa ao lançar o item de uma nota ou em Validades — o Tetteo só avisa do que foi anotado."}
+              ? "Nada vencendo nos próximos 7 dias."
+              : "Nenhum lote com validade anotada."}
           </p>
         ) : (
           <ul className="divide-line mt-2 divide-y">
@@ -459,7 +452,7 @@ function Numero({
 }: {
   rotulo: string;
   valor: string;
-  apoio: string;
+  apoio?: string;
   href: string;
   tom?: "neutro" | "aviso";
 }) {
@@ -476,7 +469,9 @@ function Numero({
       >
         {valor}
       </p>
-      <p className="text-ink-3 mt-0.5 text-xs leading-[18px]">{apoio}</p>
+      {apoio && (
+        <p className="text-ink-3 mt-0.5 text-xs leading-[18px]">{apoio}</p>
+      )}
     </Link>
   );
 }

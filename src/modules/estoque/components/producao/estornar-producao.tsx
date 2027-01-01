@@ -91,9 +91,7 @@ export function EstornarProducao({
               Estornar esta produção?
             </h2>
             <p className="text-ink-2 mt-2 text-sm leading-5">
-              {resumo}. O que entrou volta para o estoque, o que saiu é
-              retirado, e o custo médio é recalculado. A produção continua no
-              histórico, marcada como estornada.
+              {resumo}. O estoque volta ao que era antes da produção.
             </p>
 
             <label

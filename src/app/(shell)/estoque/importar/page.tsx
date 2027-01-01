@@ -19,11 +19,9 @@ export default async function PaginaImportar() {
       <h1 className="text-2xl font-semibold tracking-tight">
         Importar cadastro
       </h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        {contexto.unidadeAtiva
-          ? `Traz a planilha do sistema antigo para o Tetteo · ${contexto.unidadeAtiva.nome}`
-          : "Traz a planilha do sistema antigo para o Tetteo"}
-      </p>
+      {contexto.unidadeAtiva && (
+        <p className="text-ink-3 mt-1 text-sm">{contexto.unidadeAtiva.nome}</p>
+      )}
 
       <div className="mt-6">
         {contexto.unidadeAtiva ? (

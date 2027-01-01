@@ -50,9 +50,8 @@ export function CancelarContagem({
           </h2>
           <p className="text-ink-2 mt-2 text-sm leading-5">
             {aprovada
-              ? "Ela deixa de valer como base do CMV. Os ajustes que ela já lançou no estoque continuam em Movimentos — descartar não os desfaz."
-              : "O que foi contado até aqui é descartado e a contagem sai da lista. O estoque não muda."}{" "}
-            Fica registrado quem cancelou.
+              ? "Deixa de valer para o CMV. Os ajustes já lançados no estoque não são desfeitos."
+              : "O que foi contado é descartado. O estoque não muda."}
           </p>
         </div>
         <form

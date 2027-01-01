@@ -10,7 +10,10 @@ import { percentualDe } from "@/lib/exato";
 import { formatarMoeda } from "@/lib/numero";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { FecharSemana } from "@/modules/estoque/components/cmv/fechar-semana";
-import { ROTULO_DO_TIPO } from "@/modules/estoque/components/cmv/quadros";
+import {
+  primeiraFrase,
+  ROTULO_DO_TIPO,
+} from "@/modules/estoque/components/cmv/quadros";
 import {
   fechamentoDaSemana,
   type SituacaoDaSemana,
@@ -24,7 +27,8 @@ import { somarDias } from "@/server/cmv";
  * Uma lista de conferência, de cima para baixo, na ordem em que as coisas
  * precisam estar certas: vendas, compras, notas, produção, perdas, contagens,
  * custos — e só então o número. Cada linha diz em que pé está e leva até onde
- * se resolve.
+ * se resolve. Passo em ordem mostra só o resumo; o texto inteiro aparece
+ * quando há algo a olhar.
  */
 
 const SITUACAO: Record<
@@ -120,24 +124,24 @@ export default async function PaginaFechamento({
         </div>
         <p className="text-ink mt-3 text-[28px] leading-[34px] font-semibold tracking-tight tabular-nums">
           {a.tipo === "INDISPONIVEL"
-            ? "CMV indisponível — faltam dados para apuração."
+            ? "—"
             : i.percentualBps === null
               ? `${moeda(a.cmv ?? 0)} · sem percentual`
               : `${percentualDe(i.percentualBps)}%`}
         </p>
         {a.cmv !== null && (
           <p className="text-ink-2 text-sm leading-5 tabular-nums">
-            {moeda(a.cmv)} de consumo
+            {moeda(a.cmv)}
             {f.apuracao.receita.centavos !== null &&
-              ` sobre ${moeda(f.apuracao.receita.centavos)} de receita`}
-            {" · "}meta de {percentualDe(i.metaBps)}%
+              ` ÷ ${moeda(f.apuracao.receita.centavos)}`}
+            {" · "}meta {percentualDe(i.metaBps)}%
           </p>
         )}
         <Link
           href={`/estoque/cmv?semana=${f.periodo.primeiroDia}#conta`}
           className="text-accent mt-2 inline-flex min-h-11 items-center text-sm leading-5 font-semibold underline underline-offset-2"
         >
-          Ver a conta e a origem
+          Ver a conta
         </Link>
       </section>
 
@@ -165,11 +169,13 @@ export default async function PaginaFechamento({
                   {p.situacao === "OK"
                     ? "em ordem"
                     : p.situacao === "ATENCAO"
-                      ? "olhe antes de fechar"
+                      ? "atenção"
                       : "pendente"}
                 </span>
               </h2>
-              <p className="text-ink-2 mt-0.5 text-sm leading-5">{p.detalhe}</p>
+              <p className="text-ink-2 mt-0.5 text-sm leading-5">
+                {p.situacao === "OK" ? primeiraFrase(p.detalhe) : p.detalhe}
+              </p>
               {p.acao && p.situacao !== "OK" && (
                 <Link
                   href={p.acao.rota}
@@ -200,15 +206,14 @@ export default async function PaginaFechamento({
         />
       ) : (
         <p className="text-ink-2 text-sm leading-5">
-          Fechar a semana é de quem confere contagens. Seu perfil vê a lista,
-          mas não aprova o fechamento.
+          Seu perfil não aprova o fechamento.
         </p>
       )}
 
       {f.revisoes.length > 0 && (
         <section className="border-line rounded-xl border">
           <h2 className="text-ink border-line border-b px-4 py-3 text-sm leading-5 font-semibold">
-            Histórico deste fechamento
+            Histórico
           </h2>
           <ol className="divide-line divide-y">
             {f.revisoes.map((r, n) => (

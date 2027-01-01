@@ -89,7 +89,7 @@ export function SeletorDeCmv({
           value={faturado}
           onChange={(e) => setFaturado(e.target.value)}
           placeholder="Ex.: 48.500,00"
-          ajuda="Opcional. Serve para ver o CMV em porcentagem — vem do PDV quando a integração entrar."
+          ajuda="Opcional"
         />
         <Botao type="button" onClick={aplicar} className="mb-6">
           Calcular

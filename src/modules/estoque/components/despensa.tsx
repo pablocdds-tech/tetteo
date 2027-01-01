@@ -300,12 +300,7 @@ export function Despensa({
   return (
     <div className="desk:grid-cols-[7fr_3fr] grid min-w-0 grid-cols-1 items-start gap-4">
       <Cartao como="section" className="min-w-0 overflow-hidden">
-        <TituloDeSecao
-          apoio="Uma linha por insumo, somando todas as prateleiras da loja"
-          acao={seletorDeCategoria}
-        >
-          O que existe
-        </TituloDeSecao>
+        <TituloDeSecao acao={seletorDeCategoria}>O que existe</TituloDeSecao>
 
         <BarraDeFiltros
           busca={busca}
@@ -352,9 +347,7 @@ export function Despensa({
               icone="lupa"
               titulo="Nenhum insumo com esses filtros"
               explicacao={
-                busca.trim()
-                  ? `Nada encontrado para “${busca.trim()}”. Sua busca continua aqui — limpe os filtros para ver os ${itens.length} insumos.`
-                  : `Nenhum insumo nessa combinação de categoria e situação. Limpe os filtros para ver os ${itens.length} insumos.`
+                busca.trim() ? `Nada encontrado para “${busca.trim()}”.` : null
               }
               acao={
                 <Botao peso="secundario" tamanho="pequeno" onClick={limpar}>
@@ -434,9 +427,7 @@ function DetalheDoInsumo({
       <dl className="mt-1">
         <LinhaDeDetalhe rotulo="Disponível">
           {item.disponivel === null ? (
-            <span className="text-ink-3">
-              nunca contado nesta loja — em branco não é zero
-            </span>
+            <span className="text-ink-3">nunca contado</span>
           ) : (
             <span className="font-semibold tabular-nums">
               {comUnidade(item.disponivel, item.unidade)}
@@ -483,9 +474,7 @@ function DetalheDoInsumo({
         </LinhaDeDetalhe>
         <LinhaDeDetalhe rotulo="Compra">
           {item.embalagens.length === 0 ? (
-            <span className="text-ink-3">
-              nenhuma embalagem cadastrada — pede-se na unidade de contagem
-            </span>
+            <span className="text-ink-3">nenhuma embalagem cadastrada</span>
           ) : (
             <ul className="flex flex-col gap-1">
               {item.embalagens.map((e) => (
@@ -538,11 +527,6 @@ function DetalheDoInsumo({
               )}
             </LinhaDeDetalhe>
           </dl>
-          <p className="text-ink-3 mt-2 text-xs leading-[18px]">
-            O médio custeia o que já foi consumido; o da última compra diz por
-            quanto se repõe hoje. Os dois vêm do cadastro do insumo — esta tela
-            não recalcula nenhum.
-          </p>
         </>
       )}
 
@@ -551,8 +535,7 @@ function DetalheDoInsumo({
       </h3>
       {item.porLocal.length === 0 ? (
         <p className="text-ink-3 mt-1 text-sm leading-5">
-          Nenhuma prateleira tem posição deste insumo. Ele entra no saldo assim
-          que aparecer numa contagem fechada ou numa nota lançada.
+          Sem posição em nenhuma prateleira.
         </p>
       ) : (
         <ul className="mt-1">
@@ -579,17 +562,13 @@ function DetalheDoInsumo({
         </ul>
       )}
 
-      <p className="text-ink-3 mt-5 text-xs leading-[18px]">
-        O saldo vem das contagens fechadas mais as notas lançadas depois delas.
-        As saídas ainda não são registradas — então ele fica alto até a próxima
-        contagem corrigir.{" "}
+      <p className="mt-3 text-sm leading-5">
         <Link
           href="/estoque/movimentos"
-          className="text-accent underline underline-offset-2"
+          className="text-accent inline-flex min-h-11 items-center font-semibold underline underline-offset-2 md:min-h-0"
         >
           Ver movimentos
         </Link>
-        .
       </p>
     </>
   );

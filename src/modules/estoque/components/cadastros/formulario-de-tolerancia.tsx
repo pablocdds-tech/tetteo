@@ -141,21 +141,22 @@ export function FormularioDeTolerancia({
         {campo("valor", "Em reais", "R$", valor, setValor)}
       </div>
 
-      <p className="text-ink-2 text-sm leading-5">
-        {!lida.ok ? (
-          <span className="text-bad">{lida.erro}</span>
-        ) : vazia ? (
-          <>Sem regra própria. {herdada}</>
-        ) : (
-          <>
-            Diferença aceita sem justificativa:{" "}
-            <strong className="text-ink font-semibold">
-              {descreverTolerancia(lida.tolerancia, unidade)}
-            </strong>
-            . Precisa caber em todos os limites preenchidos.
-          </>
-        )}
-      </p>
+      {(!lida.ok || !vazia || herdada) && (
+        <p className="text-ink-2 text-sm leading-5">
+          {!lida.ok ? (
+            <span className="text-bad">{lida.erro}</span>
+          ) : vazia ? (
+            herdada
+          ) : (
+            <>
+              Aceita sem justificativa:{" "}
+              <strong className="text-ink font-semibold">
+                {descreverTolerancia(lida.tolerancia, unidade)}
+              </strong>
+            </>
+          )}
+        </p>
+      )}
 
       {erro && (
         <p role="alert" className="text-bad text-sm leading-5">

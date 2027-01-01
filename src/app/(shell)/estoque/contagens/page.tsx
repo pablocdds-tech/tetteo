@@ -71,7 +71,7 @@ export default async function PaginaContagens() {
           href="/estoque/tolerancias"
           className="text-accent focus-visible:outline-accent mt-1 inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
         >
-          Tolerâncias por insumo e categoria
+          Tolerâncias
         </Link>
       </div>
 
@@ -87,7 +87,7 @@ export default async function PaginaContagens() {
           </span>
           <span className="min-w-0 flex-1 text-sm">
             <span className="block font-semibold">
-              Você tem uma contagem em andamento
+              Contagem em andamento
               {aberta.descricao ? `: ${aberta.descricao}` : ""}
             </span>
             <span className="text-ink-3 block">
@@ -114,9 +114,7 @@ function Cabecalho({ unidade }: { unidade?: string }) {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Contagens</h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        {unidade ? `Estoque físico · ${unidade}` : "Estoque físico"}
-      </p>
+      {unidade && <p className="text-ink-3 mt-1 text-sm">{unidade}</p>}
     </div>
   );
 }

@@ -128,7 +128,7 @@ export function ListaDeCompras({
       className="desk:sticky desk:top-[calc(var(--shell-header,4rem)_+_1rem)] desk:flex desk:max-h-[calc(100dvh_-_var(--shell-header,4rem)_-_2rem)] desk:flex-col min-w-0 overflow-hidden"
     >
       <TituloDeSecao
-        apoio="Rascunho — ainda não salvo"
+        apoio="Rascunho"
         acao={
           escolhas.length > 0 ? (
             <Botao peso="fantasma" tamanho="pequeno" onClick={aoLimpar}>
@@ -144,7 +144,7 @@ export function ListaDeCompras({
         <Vazio
           icone="carrinho"
           titulo="Nada na lista ainda"
-          explicacao="Use Adicionar na tabela ao lado. Quem estiver abaixo do mínimo já entra com a quantidade que falta preenchida — e você pode mudar."
+          explicacao="Use Adicionar na tabela ao lado."
         />
       ) : (
         <form onSubmit={enviar} className="flex min-h-0 flex-1 flex-col">
@@ -176,12 +176,6 @@ export function ListaDeCompras({
 
             {podeCotar && acao ? (
               <>
-                <p className="text-ink-3 text-xs leading-[18px]">
-                  Até aqui nada foi gravado. Os itens entram na requisição desta
-                  loja, na rodada de compra aberta — e você confere lá antes de
-                  enviar ao comprador.
-                </p>
-
                 {estado.erro && (
                   <p
                     role="alert"
@@ -198,9 +192,7 @@ export function ListaDeCompras({
               </>
             ) : (
               <p className="text-ink-3 text-xs leading-[18px]">
-                Seu perfil não inclui preparar a requisição da loja. A lista
-                continua aqui para você conferir — para virar compra, peça a
-                quem prepara a requisição.
+                Seu perfil não prepara a requisição da loja.
               </p>
             )}
           </div>
