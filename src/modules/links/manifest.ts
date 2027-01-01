@@ -36,6 +36,7 @@ export const manifestoLinks: ManifestoDoApp = {
       permissao: "links.candidaturas",
     },
     { rota: "/pagina-de-links/sugestoes", nome: "Sugestões" },
+    { rota: "/pagina-de-links/conexoes", nome: "Google e Instagram" },
   ],
   permissaoParaVer: "links.ver",
   permissoes: PERMISSOES_LINKS,

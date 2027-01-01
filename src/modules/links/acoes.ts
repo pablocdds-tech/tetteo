@@ -14,6 +14,13 @@ import type { Nivel } from "./pagina/entrega";
 import { configurarEntrega, escolherEntrega } from "./services/entrega";
 import { criarParceiro, encerrarParceiro } from "./services/numeros";
 import { analisarPagina } from "./services/analise";
+import {
+  conectarInstagram,
+  desconectar,
+  escolherLugar,
+  mostrarInstagram,
+  procurarNoGoogle,
+} from "./services/conexoes";
 import { ErroLinks } from "./services/escopo";
 import { arquivarSugestao } from "./services/sugestoes";
 
@@ -96,6 +103,38 @@ export async function analisarPaginaAcao() {
       ? "Análise pronta."
       : "A IA não respondeu agora. Esta análise veio só das regras do Tetteo.";
   });
+}
+
+export async function conectarInstagramAcao(formulario: FormData) {
+  return executarAcao(async (ctx) => {
+    await conectarInstagram(ctx, texto(formulario, "codigo"));
+  });
+}
+export async function mostrarInstagramAcao(formulario: FormData) {
+  return executarAcao((ctx) =>
+    mostrarInstagram(ctx, texto(formulario, "mostrar") === "sim"),
+  );
+}
+export async function desconectarAcao(formulario: FormData) {
+  return executarAcao((ctx) => desconectar(ctx, texto(formulario, "tipo")));
+}
+export async function procurarNoGoogleAcao(formulario: FormData) {
+  return executarAcao((ctx) =>
+    procurarNoGoogle(
+      ctx,
+      texto(formulario, "chave"),
+      texto(formulario, "busca"),
+    ),
+  );
+}
+export async function escolherLugarAcao(formulario: FormData) {
+  return executarAcao((ctx) =>
+    escolherLugar(
+      ctx,
+      texto(formulario, "lugarId"),
+      texto(formulario, "rotulo"),
+    ),
+  );
 }
 
 export async function enviarImagemAcao(formulario: FormData) {

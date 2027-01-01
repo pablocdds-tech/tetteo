@@ -38,6 +38,8 @@ describe("porta de entrada da página de links", () => {
     for (const [caminho, interno] of [
       ["/?o=bio", "/bio"],
       ["/links", "/bio"],
+      ["/privacidade", "/bio/privacidade"],
+      ["/api/avaliacoes", "/bio/api/avaliacoes"],
       [`/foto/${foto}`, `/bio/foto/${foto}`],
       ["/reservas", "/bio/reservas"],
       ["/trabalhe", "/bio/trabalhe"],

@@ -20,6 +20,7 @@ import { apresentarMetricas, type MetricasDaLoja } from "../../pagina/metricas";
 import type { NomeDoEvento } from "../../pagina/origem";
 import type { ConfiguracaoDoSite, Loja } from "../../pagina/types";
 import { Apoio } from "./apoio";
+import { AvaliacoesDoGoogle } from "./avaliacoes-do-google";
 import { Avaliacoes } from "./avaliacoes";
 import { Cabecalho } from "./cabecalho";
 import { BotoesLivres } from "./botoes-livres";
@@ -42,6 +43,8 @@ type Props = {
   agoraInicial: string;
   metricasIniciais: Record<string, MetricasDaLoja>;
   entregaInicial: EntregaPublica | null;
+  /** Links do lugar no Google Maps, quando a conta está ligada. */
+  google?: { avaliar: string; ver: string } | null;
   /** Vista pela equipe antes de publicar: não conta visita nem envia nada. */
   previa?: boolean;
 };
@@ -51,6 +54,7 @@ export function PaginaDeLinks({
   agoraInicial,
   metricasIniciais,
   entregaInicial,
+  google,
   previa = false,
 }: Props) {
   const [agora, setAgora] = useState(() => new Date(agoraInicial));
@@ -270,6 +274,7 @@ export function PaginaDeLinks({
           nomeDaLoja={nomeDaLoja}
           aoExpandir={() => registrar("review_expand")}
         />
+        {google && <AvaliacoesDoGoogle {...google} />}
         <Instagram
           titulo={cfg.textos.tituloInstagram}
           posts={cfg.instagram}
@@ -277,6 +282,13 @@ export function PaginaDeLinks({
           aoClicar={() => registrar("instagram_click")}
         />
         {contas && <Privacidade contas={contas} comBarra={comBarra} />}
+        {!previa && (
+          <p className="rodape">
+            {/* Carrega de novo de propósito: a medição não segue para as outras páginas. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/privacidade">Privacidade e termos</a>
+          </p>
+        )}
       </main>
       <Mascote
         cfg={cfg}

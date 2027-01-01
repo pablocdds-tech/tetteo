@@ -90,6 +90,21 @@ Pixel da Meta, Google Analytics 4 e Tag Manager, só pelo código público de ca
   cardápio possa registrar.
 - A API de Conversões (envio pelo servidor) não está feita: exige um token secreto.
 
+## Google e Instagram
+
+**Página de links → Google e Instagram**. Os segredos ficam cifrados em
+`links_conexao` e não voltam para a tela.
+
+- **Instagram**: API oficial com login do Instagram, só para a conta da própria casa.
+  A cada 6 horas busca perfil e posts e copia as 5 primeiras fotos, porque o endereço
+  da Meta vence. O acesso (60 dias) é renovado quando faltam menos de 30. Os posts da
+  conta entram no lugar dos colocados à mão, se a opção estiver ligada.
+- **Google Maps**: Places API (New). As regras proíbem guardar ou adiantar nota e
+  avaliações, então a busca acontece quando o cliente toca, no máximo 30 vezes por dia.
+  Passou disso, o botão leva ao Google. Aparecem até 5, na ordem do Google, sem filtro.
+  Só o identificador do lugar fica guardado.
+- `/privacidade` é pública e exigida pelo Google. Diz só o que estiver ligado.
+
 ## Análise
 
 **Página de links → Análise** dá uma nota de 0 a 100 e diz o que fazer primeiro,

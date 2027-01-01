@@ -82,6 +82,29 @@ model LinksParceiro {
   @@map("links_parceiro")
 }
 
+/// Conta de fora ligada à página: o Instagram da casa ou o lugar no Google Maps.
+/// O segredo fica cifrado e nunca volta para a tela.
+model LinksConexao {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  /// INSTAGRAM ou GOOGLE.
+  tipo String
+  segredo String
+  dados Json
+  conectadaPorId String
+  venceEm DateTime?
+  tentadaEm DateTime?
+  lidaEm DateTime?
+  erro String?
+  /// Consultas pagas do dia, para não passar do limite.
+  usoDia String @default("")
+  uso Int @default(0)
+  criadaEm DateTime @default(now())
+  @@unique([organizacaoId, unidadeId, tipo])
+  @@map("links_conexao")
+}
+
 /// Uma análise da página: a nota e os achados das regras, com o texto da IA.
 model LinksAnalise {
   id String @id @default(uuid())

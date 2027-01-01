@@ -53,7 +53,10 @@ export function Privacidade({
         >
           <p>
             Podemos usar cookies do {quem} para saber o que funciona na página e
-            nos anúncios?
+            nos anúncios?{" "}
+            {/* Carrega de novo de propósito: a medição não segue para lá. */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/privacidade">Saiba mais</a>
           </p>
           <div>
             <button type="button" onClick={() => escolher("nao")}>
