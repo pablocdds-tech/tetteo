@@ -95,6 +95,8 @@ export type Avaliacao = {
   atualizadoEm?: string;
 };
 
+export type Rastreamento = { pixel?: string; ga4?: string; gtm?: string };
+
 /** Um item da vitrine: um prato, combo ou promoção com foto. */
 export type Destaque = {
   id: string;
@@ -184,6 +186,8 @@ export type ConfiguracaoDoSite = {
   avaliacoes: Avaliacao[];
   instagram: PostInstagram[];
   /** Conteúdo guardado antes destas partes existirem não as tem. */
+  /** Códigos públicos das contas de medição. Só carregam se o cliente aceitar. */
+  rastreamento?: Rastreamento;
   vitrine?: { titulo: string; itens: Destaque[] };
   botoes?: BotaoLivre[];
   mascote: { nome: string; mensagens: MensagemMascote[] };

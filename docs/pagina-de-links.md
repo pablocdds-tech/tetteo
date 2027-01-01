@@ -76,6 +76,36 @@ onde as visitas vêm e os itens mais tocados, com comparação ao período anter
   conjunto fechado: um texto desconhecido vira "Outros".
 - Cada **parceiro** tem um link `/?o=<código>`. Encerrar guarda os números já feitos.
 
+## Rastreamento
+
+Pixel da Meta, Google Analytics 4 e Tag Manager, só pelo código público de cada um
+(**Conteúdo → Rastreamento**). Passa por rascunho e publicação.
+
+- Nenhum endereço da Meta ou do Google é chamado antes do "Pode" do cliente. A escolha
+  fica no aparelho dele e pode ser trocada no fim da página.
+- Só a página principal é medida. Reservas e vagas ficam em outros endereços, sem script.
+- A coleta automática do Pixel fica desligada. O que o Tag Manager faz depende do que
+  for configurado dentro dele.
+- "Pedir" usa um evento próprio (`TocouEmPedir`), para não somar com a compra que o
+  cardápio possa registrar.
+- A API de Conversões (envio pelo servidor) não está feita: exige um token secreto.
+
+## Análise
+
+**Página de links → Análise** dá uma nota de 0 a 100 e diz o que fazer primeiro,
+pelos últimos 30 dias.
+
+- A nota e os achados saem das regras de `pagina/analise.ts`, iguais para os mesmos
+  números. Os limites são referências do Tetteo, não média de mercado.
+- Com menos de 50 visitas, só a montagem da página é avaliada.
+- A IA (Gemini, `GEMINI_API_KEYS` e `GEMINI_MODELO`) escreve o resumo, o gargalo e
+  como resolver. Trecho com número, achado ou endereço fora dos dados, ou sobre o que
+  a página não mede (venda, pagamento, mercado), é descartado. O filtro não prova que
+  o resto está certo, e por isso a tela diz quem escreveu. Sem achado, ela não é chamada.
+  Sem resposta dela, valem os textos das regras.
+- Vão para a IA só somas e os achados. Nome de parceiro, de cliente ou da equipe, não.
+- No máximo 10 análises por unidade em 24 horas. Pedir exige `links.editar`.
+
 ## Reservas
 
 O cliente escolhe pessoas, dia e horário, recebe um código e, com ele e os quatro últimos

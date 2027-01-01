@@ -33,6 +33,7 @@ import {
   type RegrasDeReserva,
   type Servico,
 } from "./types";
+import { errosDoRastreamento } from "./rastreamento";
 import { urlSegura } from "./url";
 import { lerOpcoes, lerPreco } from "./vitrine";
 
@@ -360,6 +361,15 @@ export function aplicarSecao(
         legenda: opcional(l, "legenda"),
       }));
       break;
+    case "rastreamento": {
+      const codigo = (k: string) => t(c, k).toUpperCase() || undefined;
+      cfg.rastreamento = {
+        pixel: codigo("pixel"),
+        ga4: codigo("ga4"),
+        gtm: codigo("gtm"),
+      };
+      break;
+    }
     case "vitrine": {
       const usados: string[] = [];
       cfg.vitrine = {
@@ -749,6 +759,7 @@ export function validarConfiguracao(cfg: ConfiguracaoDoSite): string[] {
     texto(p.legenda, 300, `${em}: legenda`);
   });
 
+  e.push(...errosDoRastreamento(cfg.rastreamento));
   if (cfg.vitrine) {
     const { titulo, itens } = cfg.vitrine;
     if (itens.length && !titulo) e.push("Vitrine: falta o título.");
@@ -925,6 +936,7 @@ export function resumoDasMudancas(
   mudou("Links de apoio", [noAr.apoio, rascunho.apoio]);
   mudou("Dias fechados", [noAr.diasFechados, rascunho.diasFechados]);
   mudou("Avaliações", [noAr.avaliacoes, rascunho.avaliacoes]);
+  mudou("Rastreamento", [noAr.rastreamento, rascunho.rastreamento]);
   mudou("Vitrine", [noAr.vitrine, rascunho.vitrine]);
   mudou("Botões", [noAr.botoes, rascunho.botoes]);
   mudou("Instagram", [noAr.instagram, rascunho.instagram]);
