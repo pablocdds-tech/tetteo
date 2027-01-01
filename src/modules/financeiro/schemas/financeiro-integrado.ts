@@ -164,4 +164,78 @@ export const filtroIntegrado = z.object({
   centroCustoId: texto(128).default(""),
   de: diaIntegrado.optional(),
   ate: diaIntegrado.optional(),
+  /// Recortes da visão geral: só o que está EM ABERTO, pelo dia do vencimento
+  /// no fuso da unidade. "7dias" e "30dias" começam amanhã. Vazio = sem recorte.
+  recorte: z.enum(["vencidos", "hoje", "7dias", "30dias", ""]).default(""),
+  /// O que falta no cadastro do lançamento (não cancelado).
+  pendencia: z
+    .enum([
+      "sem-categoria",
+      "sem-empresa",
+      "sem-grupo-dre",
+      "sem-competencia",
+      "",
+    ])
+    .default(""),
+  categoriaId: texto(128).default(""),
+  /// A linha do resultado a que a categoria pertence.
+  grupoDre: z
+    .enum([
+      "RECEITA",
+      "DEDUCAO",
+      "MERCADORIA",
+      "PESSOAL",
+      "OCUPACAO",
+      "OPERACIONAL",
+      "FINANCEIRA",
+      "INVESTIMENTO",
+      "",
+    ])
+    .default(""),
+  /// "1": só o que compõe o resultado (não cancelado, lançamento e plano
+  /// marcados para o resultado) — os mesmos lançamentos que formam a DRE.
+  dre: z.enum(["1", ""]).default(""),
 });
+
+/**
+ * Lançamento parcelado: os mesmos campos do lançamento, mais o número de
+ * parcelas. `valor` é o TOTAL da compra; `vencimento` é o da primeira parcela
+ * e as demais vencem no mesmo dia dos meses seguintes. A competência é uma só.
+ * Desconto, multa e juros não se parcelam: nascem na baixa de cada parcela.
+ */
+export const lancamentoParcelado = z
+  .object({
+    chave: z.uuid(),
+    empresaId: id,
+    pessoaId: opcional,
+    categoriaId: id,
+    centroCustoId: opcional,
+    regraRateioId: opcional,
+    direcao: z.enum(["PAGAR", "RECEBER"]),
+    descricao: texto(300).min(2),
+    valor: dinheiroIntegrado,
+    vezes: z.coerce.number().int().min(1).max(60),
+    vencimento: diaIntegrado,
+    competencia: diaIntegrado,
+    tipoPagamento: pagamentoIntegrado,
+    historico: z
+      .enum([
+        "Pagamento",
+        "Recebimento",
+        "Sangria",
+        "Transferência",
+        "Suprimento",
+      ])
+      .default("Pagamento"),
+    numeroPedido: texto(100).default(""),
+    numeroNotaFiscal: texto(100).default(""),
+    observacao: texto(2000).default(""),
+    composeDre: z.boolean().default(true),
+    restritoMaster: z.boolean().default(false),
+    /// Quando a conta nasce de uma nota de entrada do Estoque.
+    notaEntradaId: opcional,
+  })
+  .refine(
+    (v) => centavos(v.valor) >= BigInt(v.vezes),
+    "O valor precisa dar pelo menos um centavo por parcela.",
+  );

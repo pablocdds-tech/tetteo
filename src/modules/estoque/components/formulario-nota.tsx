@@ -49,7 +49,7 @@ export function FormularioNota({
         list="fornecedores"
         placeholder="Ex.: Distribuidora Nordeste"
         erro={estado.erros?.fornecedor}
-        ajuda="Se ainda não existir, é cadastrado na hora."
+        ajuda="Novo nome é cadastrado na hora."
         required
         autoFocus
       />
@@ -96,9 +96,6 @@ export function FormularioNota({
             </option>
           ))}
         </select>
-        <span className="text-ink-3 text-sm">
-          É onde o saldo vai entrar quando a nota for lançada.
-        </span>
       </div>
 
       <Campo rotulo="Observação" name="observacao" />

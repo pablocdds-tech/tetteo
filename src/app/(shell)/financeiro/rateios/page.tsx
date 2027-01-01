@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { obterContexto, pode } from "@/core/sessao/contexto";
@@ -24,6 +25,12 @@ export default async function Pagina() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6">
+      <Link
+        href="/financeiro/cadastros"
+        className="text-accent focus-visible:outline-accent mb-2 inline-flex min-h-11 items-center text-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-2 md:min-h-8"
+      >
+        ← Cadastros
+      </Link>
       <RegrasDeRateio regras={regras} centros={centros} />
     </div>
   );

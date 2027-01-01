@@ -3,22 +3,19 @@ import Link from "next/link";
 import { Botao } from "@/design-system/botao";
 import { formatarMoeda } from "@/lib/numero";
 
+import { formatadorDaLoja, FUSO_PADRAO } from "../schemas/datas";
+
 type Linha = {
   id: string;
   recebidaEm: Date;
   numero: string | null;
   serie: string | null;
   status: string;
-  valorTotal: string;
+  /** `null` para quem não vê valores: a coluna inteira some. */
+  valorTotal: string | null;
   totalItens: number;
   fornecedor: { nome: string };
 };
-
-const data = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 function Selo({ status }: { status: string }) {
   const estilo =
@@ -35,10 +32,16 @@ function Selo({ status }: { status: string }) {
 export function ListaNotas({
   notas,
   podeLancar,
+  fuso = FUSO_PADRAO,
 }: {
   notas: Linha[];
   podeLancar: boolean;
+  /** O fuso da unidade: as datas saem no relógio da loja. */
+  fuso?: string;
 }) {
+  const datas = formatadorDaLoja(fuso);
+  // O serviço devolve o valor de todas ou de nenhuma: depende de quem olha.
+  const comValores = notas.some((n) => n.valorTotal !== null);
   if (notas.length === 0) {
     return (
       <div className="border-line-2 bg-surface-2 rounded-xl border border-dashed px-6 py-10 text-center">
@@ -46,11 +49,6 @@ export function ListaNotas({
           🧾
         </p>
         <p className="mt-2 font-semibold">Nenhuma nota lançada ainda</p>
-        <p className="text-ink-3 mx-auto mt-1 max-w-md text-sm">
-          É a segunda metade do CMV. Com as contagens de um lado e as compras do
-          período do outro, o sistema calcula quanto foi consumido de verdade —
-          sem depender de ficha técnica nem do PDV.
-        </p>
         {podeLancar && (
           <Link href="/estoque/entradas/nova" className="mt-4 inline-block">
             <Botao>Lançar a primeira nota</Botao>
@@ -62,7 +60,9 @@ export function ListaNotas({
 
   return (
     <div className="border-line overflow-x-auto rounded-xl border">
-      <table className="w-full min-w-[620px] text-sm">
+      <table
+        className={`w-full text-sm ${comValores ? "min-w-[620px]" : "min-w-[500px]"}`}
+      >
         <thead>
           <tr className="bg-surface-2 border-line border-b">
             <th className="text-ink-3 px-4 py-2.5 text-left text-xs font-semibold tracking-wider uppercase">
@@ -74,9 +74,11 @@ export function ListaNotas({
             <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold tracking-wider uppercase">
               Itens
             </th>
-            <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold tracking-wider uppercase">
-              Valor
-            </th>
+            {comValores && (
+              <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold tracking-wider uppercase">
+                Valor
+              </th>
+            )}
             <th className="text-ink-3 px-4 py-2.5 text-left text-xs font-semibold tracking-wider uppercase">
               Situação
             </th>
@@ -90,7 +92,7 @@ export function ListaNotas({
               className="border-line hover:bg-surface-2 border-b last:border-b-0"
             >
               <td className="text-ink px-4 py-2.5 font-medium tabular-nums">
-                {data.format(n.recebidaEm)}
+                {datas.diaComAno(n.recebidaEm)}
               </td>
               <td className="px-4 py-2.5">
                 <span className="text-ink block">{n.fornecedor.nome}</span>
@@ -104,15 +106,21 @@ export function ListaNotas({
               <td className="text-ink-2 px-4 py-2.5 text-right tabular-nums">
                 {n.totalItens}
               </td>
-              <td className="text-ink px-4 py-2.5 text-right font-medium tabular-nums">
-                {formatarMoeda(n.valorTotal)}
-              </td>
+              {comValores && (
+                <td className="text-ink px-4 py-2.5 text-right font-medium tabular-nums">
+                  {n.valorTotal === null ? "—" : formatarMoeda(n.valorTotal)}
+                </td>
+              )}
               <td className="px-4 py-2.5">
                 <Selo status={n.status} />
               </td>
               <td className="px-4 py-2.5 text-right">
                 <Link href={`/estoque/entradas/${n.id}`}>
-                  <Botao peso="secundario" tamanho="pequeno">
+                  <Botao
+                    peso="secundario"
+                    tamanho="pequeno"
+                    className="max-md:h-11"
+                  >
                     {n.status === "RASCUNHO" ? "Continuar" : "Ver"}
                   </Botao>
                 </Link>

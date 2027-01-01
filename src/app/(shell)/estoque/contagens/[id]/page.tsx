@@ -1,30 +1,32 @@
+import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { obterContexto, pode } from "@/core/sessao/contexto";
-import { Botao } from "@/design-system/botao";
+import { estiloDeBotao } from "@/design-system/botao";
 import { CabecalhoDePagina } from "@/design-system/cabecalho-de-pagina";
-import { paraCampo } from "@/lib/numero";
-import { cancelarContagemAcao } from "@/modules/estoque/acoes";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
-import { FolhaDeContagem } from "@/modules/estoque/components/folha-de-contagem";
-import { ResumoContagem } from "@/modules/estoque/components/resumo-contagem";
-import { obterContagem } from "@/modules/estoque/services/contagens";
+import { PainelDeConferencia } from "@/modules/estoque/components/conferencia/painel-de-conferencia";
+import { CancelarContagem } from "@/modules/estoque/components/contar/cancelar-contagem";
+import { Contador } from "@/modules/estoque/components/contar/contador";
+import { obterConferencia } from "@/modules/estoque/services/conferencia";
+import { obterFolha } from "@/modules/estoque/services/folha";
+import { fusoDaUnidade } from "@/modules/estoque/services/fuso";
 
-// No fuso da OPERAÇÃO. Um servidor em UTC escreveria "fechada às 01:30" para
-// uma contagem fechada às 22:30 em São Paulo.
-const dataHora = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
-});
-
+/**
+ * UMA CONTAGEM — e a tela muda conforme de quem ela está nas mãos.
+ *
+ *   em andamento, ou em recontagem   → a tela de CONTAR, para quem conta
+ *   enviada, ou aprovada             → a CONFERÊNCIA
+ *
+ * Quem confere e também conta (o gerente sozinho no turno) chega na
+ * conferência de uma recontagem e tem um atalho para contar ele mesmo.
+ */
 export default async function PaginaContagem({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ contar?: string }>;
 }) {
   const contexto = await obterContexto();
   if (!contexto) redirect("/login");
@@ -37,94 +39,105 @@ export default async function PaginaContagem({
       </div>
     );
   }
+  if (!pode(contexto, "estoque.ver")) notFound();
 
   const { id } = await params;
-  const contagem = await obterContagem(contexto, id);
-  if (!contagem || contagem.canceladaEm) notFound();
+  const { contar } = await searchParams;
 
-  const aberta = contagem.status === "ABERTA";
-  const podeContar = pode(contexto, "estoque.contar");
-  const local = contagem.local?.nome ?? null;
+  const folha = await obterFolha(contexto, id);
+  if (!folha || folha.status === "CANCELADA") notFound();
 
-  // A folha segue a ordem em que a pessoa anda pela loja: por prateleira
-  // (categoria) e, dentro dela, por nome.
-  const itens = [...contagem.itens].sort((a, b) => {
-    const ca = a.insumo.categoria ?? "";
-    const cb = b.insumo.categoria ?? "";
-    if (ca !== cb) return ca.localeCompare(cb, "pt-BR");
-    return a.insumo.nome.localeCompare(b.insumo.nome, "pt-BR");
+  const fuso = await fusoDaUnidade(contexto.unidadeAtiva.id);
+  const dataHora = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: fuso,
   });
+
+  const podeContar = pode(contexto, "estoque.contar");
+  const podeConferir = pode(contexto, "estoque.conferir");
+
+  const emRecontagem = folha.status === "RECONTAGEM";
+  const contando =
+    podeContar &&
+    (folha.status === "ABERTA" ||
+      (emRecontagem && (!podeConferir || contar === "1")));
+
+  const ESTADO: Record<typeof folha.status, string> = {
+    ABERTA: "em andamento",
+    ENVIADA: "enviada para conferência",
+    RECONTAGEM: "em recontagem",
+    FECHADA: "aprovada",
+  };
 
   const contextoDaTela = [
     contexto.unidadeAtiva.nome,
-    local ?? "loja inteira",
-    contagem.categorias.length === 0
-      ? "todas as categorias"
-      : contagem.categorias.join(", "),
-    contagem.descricao ? dataHora.format(contagem.referencia) : null,
-    // A palavra que muda o que a pessoa pode esperar da tela.
-    aberta ? "rascunho — o saldo ainda não mudou" : "fechada",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+    folha.local ?? "loja inteira",
+    dataHora.format(new Date(folha.referencia)),
+    ESTADO[folha.status],
+  ].join(" · ");
+
+  const podeCancelar =
+    (folha.status === "ABERTA" && podeContar) || podeConferir;
 
   return (
     <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
       <CabecalhoDePagina
-        titulo={
-          contagem.descricao ||
-          `Contagem de ${dataHora.format(contagem.referencia)}`
-        }
+        titulo={folha.titulo}
         contexto={contextoDaTela}
         controles={
-          // Vale também depois de fechada: uma contagem fechada por engano, ou
-          // com números que não batem com a realidade, ficaria presa na lista
-          // para sempre — e pior, continuaria servindo de base para o CMV.
-          // Cancelar é explícito, fica na auditoria e não apaga nada.
-          podeContar ? (
-            <form action={cancelarContagemAcao}>
-              <input type="hidden" name="contagemId" value={contagem.id} />
-              <Botao peso="fantasma" tamanho="pequeno" type="submit">
-                {aberta ? "Cancelar contagem" : "Descartar esta contagem"}
-              </Botao>
-            </form>
-          ) : undefined
+          <>
+            {emRecontagem && podeConferir && podeContar && (
+              <Link
+                href={
+                  contar === "1"
+                    ? `/estoque/contagens/${folha.id}`
+                    : `/estoque/contagens/${folha.id}?contar=1`
+                }
+                className={`${estiloDeBotao("secundario", "medio")} h-11`}
+              >
+                {contar === "1" ? "Ver a conferência" : "Recontar eu mesmo"}
+              </Link>
+            )}
+            {podeCancelar && (
+              <CancelarContagem
+                contagemId={folha.id}
+                aprovada={folha.status === "FECHADA"}
+              />
+            )}
+          </>
         }
       />
 
-      {aberta ? (
-        <FolhaDeContagem
-          contagemId={contagem.id}
-          podeContar={podeContar}
-          local={local}
-          itens={itens.map((i) => ({
-            insumoId: i.insumoId,
-            nome: i.insumo.nome,
-            categoria: i.insumo.categoria,
-            unidadeMedida: i.insumo.unidadeMedida,
-            // `paraCampo`, nunca `.toString()`: o Decimal devolveria "3.5" e
-            // o ponto solto voltaria do formulário como 35.
-            quantidade:
-              i.quantidade === null ? null : paraCampo(i.quantidade.toString()),
-          }))}
+      {contando ? (
+        <Contador
+          // O status na chave: quando a contagem muda de mãos, a tela nasce de
+          // novo com o que o servidor tem, em vez de reaproveitar o rascunho.
+          key={`${folha.id}:${folha.status}`}
+          folha={folha}
+          fuso={fuso}
+          usuarioNome={contexto.usuario.nome}
         />
       ) : (
-        <ResumoContagem
-          podeVerCustos={pode(contexto, "estoque.custos")}
-          local={local}
-          fechadaEm={
-            contagem.fechadaEm ? dataHora.format(contagem.fechadaEm) : null
-          }
-          itens={itens.map((i) => ({
-            insumoId: i.insumoId,
-            nome: i.insumo.nome,
-            categoria: i.insumo.categoria,
-            unidadeMedida: i.insumo.unidadeMedida,
-            quantidade: i.quantidade === null ? null : i.quantidade.toString(),
-            custoUnitario: i.custoUnitario.toString(),
-          }))}
-        />
+        <Conferencia id={folha.id} fuso={fuso} />
       )}
     </div>
+  );
+}
+
+async function Conferencia({ id, fuso }: { id: string; fuso: string }) {
+  const contexto = await obterContexto();
+  if (!contexto) return null;
+  const conferencia = await obterConferencia(contexto, id);
+  if (!conferencia) notFound();
+  return (
+    <PainelDeConferencia
+      key={`${conferencia.id}:${conferencia.status}`}
+      conferencia={conferencia}
+      fuso={fuso}
+    />
   );
 }

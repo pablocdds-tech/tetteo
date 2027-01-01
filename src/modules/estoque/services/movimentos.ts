@@ -1,6 +1,10 @@
 import { pode, type ContextoSessao } from "@/core/sessao/contexto";
 import { SemPermissao } from "@/lib/erros";
+import { emCustoExato, emMilesimos } from "@/lib/exato";
+import { sigla } from "@/lib/unidades";
+import { diaDeOperacao, type Calendario } from "@/server/cmv/periodo";
 import { db } from "@/server/db";
+import { transacaoSerializavel } from "@/server/transacao-serializavel";
 
 import {
   resumirPerdas,
@@ -8,7 +12,10 @@ import {
   type TipoDeMovimento,
 } from "../schemas/movimentos";
 
+import { agruparPerdas, type ResumoDePerdasDoPeriodo } from "../schemas/perdas";
+
 import { exigirUnidade } from "./contagens";
+import { fusoDaUnidade } from "./fuso";
 
 /**
  * OS MOVIMENTOS.
@@ -29,7 +36,17 @@ export type DadosSaida = {
   quantidade: number;
   motivo: string | null;
   ocorridoEm: Date;
+  /**
+   * Proteção contra o duplo envio. Opcional: quem não manda continua como
+   * sempre foi. Quem manda (a tela de perdas rápidas, que vive no celular e
+   * em sinal ruim) pode repetir a requisição à vontade — a segunda não baixa
+   * nada.
+   */
+  chave?: string;
 };
+
+/** Onde a chave das saídas fica anotada: na trilha de auditoria. */
+const ENTIDADE_DA_SAIDA = "SaidaDeEstoque";
 
 /**
  * Registra uma saída: lixo, quebra, refeição de funcionário, doação.
@@ -41,7 +58,7 @@ export type DadosSaida = {
 export async function registrarSaida(
   contexto: ContextoSessao,
   dados: DadosSaida,
-) {
+): Promise<{ repetida: boolean }> {
   if (!pode(contexto, "estoque.contar")) {
     throw new SemPermissao("registrar saídas de estoque");
   }
@@ -68,8 +85,67 @@ export async function registrarSaida(
     throw new Error("A quantidade precisa ser maior que zero.");
   }
 
-  await db.$transaction([
-    db.movimentoEstoque.create({
+  if (!dados.chave) {
+    await db.$transaction([
+      db.movimentoEstoque.create({
+        data: {
+          unidadeId: unidade.id,
+          insumoId: dados.insumoId,
+          localId: dados.localId,
+          tipo: dados.tipo,
+          quantidade: dados.quantidade,
+          custoUnitario: insumo.custoMedio,
+          motivo: dados.motivo,
+          ocorridoEm: dados.ocorridoEm,
+          registradoPorId: contexto.usuario.id,
+        },
+      }),
+      // `upsert` porque a saída pode acontecer num lugar onde a posição nunca
+      // foi criada — jogar fora o que chegou hoje e ainda não foi contado é
+      // rotina, não exceção.
+      db.posicaoEstoque.upsert({
+        where: {
+          localId_insumoId: {
+            localId: dados.localId,
+            insumoId: dados.insumoId,
+          },
+        },
+        update: { quantidade: { decrement: dados.quantidade } },
+        create: {
+          unidadeId: unidade.id,
+          localId: dados.localId,
+          insumoId: dados.insumoId,
+          quantidade: -dados.quantidade,
+        },
+      }),
+    ]);
+    return { repetida: false };
+  }
+
+  // COM CHAVE. O movimento não tem coluna para guardá-la, e criar uma exigiria
+  // migração; a trilha de auditoria já tem o índice certo (entidade + id) e é
+  // gravada na MESMA transação do movimento. Então a chave mora lá: existe o
+  // registro, a saída já foi feita.
+  //
+  // A trava de aviso (`pg_advisory_xact_lock`) põe em fila duas requisições
+  // com a mesma chave que cheguem juntas — o duplo toque de verdade. A
+  // segunda só anda depois que a primeira gravou, e então encontra o registro.
+  const chave = dados.chave;
+  return transacaoSerializavel(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`estoque:saida:${unidade.id}:${chave}`}))`;
+
+    const jaFeita = await tx.auditoria.findFirst({
+      where: {
+        entidade: ENTIDADE_DA_SAIDA,
+        entidadeId: chave,
+        organizacaoId: contexto.organizacao.id,
+        unidadeId: unidade.id,
+      },
+      select: { id: true },
+    });
+    if (jaFeita) return { repetida: true };
+
+    const movimento = await tx.movimentoEstoque.create({
       data: {
         unidadeId: unidade.id,
         insumoId: dados.insumoId,
@@ -81,16 +157,11 @@ export async function registrarSaida(
         ocorridoEm: dados.ocorridoEm,
         registradoPorId: contexto.usuario.id,
       },
-    }),
-    // `upsert` porque a saída pode acontecer num lugar onde a posição nunca
-    // foi criada — jogar fora o que chegou hoje e ainda não foi contado é
-    // rotina, não exceção.
-    db.posicaoEstoque.upsert({
+      select: { id: true },
+    });
+    await tx.posicaoEstoque.upsert({
       where: {
-        localId_insumoId: {
-          localId: dados.localId,
-          insumoId: dados.insumoId,
-        },
+        localId_insumoId: { localId: dados.localId, insumoId: dados.insumoId },
       },
       update: { quantidade: { decrement: dados.quantidade } },
       create: {
@@ -99,8 +170,27 @@ export async function registrarSaida(
         insumoId: dados.insumoId,
         quantidade: -dados.quantidade,
       },
-    }),
-  ]);
+    });
+    await tx.auditoria.create({
+      data: {
+        organizacaoId: contexto.organizacao.id,
+        unidadeId: unidade.id,
+        usuarioId: contexto.usuario.id,
+        entidade: ENTIDADE_DA_SAIDA,
+        entidadeId: chave,
+        acao: "CRIOU",
+        valoresDepois: {
+          movimentoId: movimento.id,
+          insumoId: dados.insumoId,
+          localId: dados.localId,
+          tipo: dados.tipo,
+          quantidade: dados.quantidade,
+          motivo: dados.motivo,
+        },
+      },
+    });
+    return { repetida: false };
+  });
 }
 
 /**
@@ -196,7 +286,15 @@ export async function transferir(
 
 export async function listarMovimentos(
   contexto: ContextoSessao,
-  filtro: { de?: Date; ate?: Date; tipo?: TipoDeMovimento } = {},
+  filtro: {
+    de?: Date;
+    ate?: Date;
+    tipo?: TipoDeMovimento;
+    /** Só os movimentos deste insumo — "por que o saldo dele é esse?". */
+    insumoId?: string;
+    tipos?: TipoDeMovimento[];
+    limite?: number;
+  } = {},
 ) {
   if (!pode(contexto, "estoque.ver")) throw new SemPermissao("ver o estoque");
   const unidade = exigirUnidade(contexto);
@@ -205,6 +303,8 @@ export async function listarMovimentos(
     where: {
       unidadeId: unidade.id,
       ...(filtro.tipo ? { tipo: filtro.tipo } : {}),
+      ...(filtro.tipos ? { tipo: { in: filtro.tipos } } : {}),
+      ...(filtro.insumoId ? { insumoId: filtro.insumoId } : {}),
       ...(filtro.de || filtro.ate
         ? {
             ocorridoEm: {
@@ -227,12 +327,13 @@ export async function listarMovimentos(
       localDestino: { select: { nome: true } },
     },
     orderBy: { ocorridoEm: "desc" },
-    take: 200,
+    take: filtro.limite ?? 200,
   });
 
   return linhas.map((m) => ({
     id: m.id,
     tipo: m.tipo,
+    insumoId: m.insumoId,
     insumo: m.insumo.nome,
     categoria: m.insumo.categoria,
     unidade: m.insumo.unidadeRotulo ?? m.insumo.unidadeMedida,
@@ -279,4 +380,87 @@ export async function perdasDoPeriodo(
   }));
 
   return resumirPerdas(paraResumo);
+}
+
+// ---------------------------------------------------------------------------
+// O RESUMO DE PERDAS, EM CENTAVOS
+// ---------------------------------------------------------------------------
+
+/**
+ * O calendário da loja: fuso, hora em que o dia vira e primeiro dia da semana.
+ *
+ * Vale o que o dono gravou na configuração do CMV; sem ela, os padrões do
+ * cálculo, com o fuso da unidade. É o mesmo calendário do CMV de propósito: a
+ * perda da madrugada de segunda é do turno de DOMINGO aqui e lá.
+ */
+export async function calendarioDaLoja(unidadeId: string): Promise<Calendario> {
+  const [configuracao, fuso] = await Promise.all([
+    db.configuracaoDeCmv.findUnique({
+      where: { unidadeId },
+      select: { horaDeCorte: true, diaInicialDaSemana: true },
+    }),
+    fusoDaUnidade(unidadeId),
+  ]);
+  return {
+    fuso,
+    horaDeCorte: configuracao?.horaDeCorte ?? "04:00",
+    diaInicialDaSemana: configuracao?.diaInicialDaSemana ?? 1,
+  };
+}
+
+/**
+ * Quanto a loja perdeu entre dois instantes (`de` incluso, `ate` excluso), por
+ * dia, produto, lugar, tipo e motivo.
+ *
+ * A soma é de `schemas/perdas.ts`, em inteiros. Este serviço só lê o razão e
+ * diz a que DIA DE OPERAÇÃO cada perda pertence.
+ *
+ * Exige `estoque.custos`: o resumo é dinheiro do começo ao fim.
+ */
+export async function resumoDePerdas(
+  contexto: ContextoSessao,
+  de: Date,
+  ate: Date,
+): Promise<ResumoDePerdasDoPeriodo> {
+  if (!pode(contexto, "estoque.custos")) {
+    throw new SemPermissao("ver o valor das perdas");
+  }
+  const unidade = exigirUnidade(contexto);
+
+  const [linhas, calendario] = await Promise.all([
+    db.movimentoEstoque.findMany({
+      where: {
+        unidadeId: unidade.id,
+        ocorridoEm: { gte: de, lt: ate },
+        tipo: { in: ["PERDA", "QUEBRA", "CONSUMO_INTERNO", "DOACAO"] },
+      },
+      select: {
+        tipo: true,
+        quantidade: true,
+        custoUnitario: true,
+        motivo: true,
+        ocorridoEm: true,
+        insumoId: true,
+        insumo: {
+          select: { nome: true, unidadeMedida: true, unidadeRotulo: true },
+        },
+        local: { select: { nome: true } },
+      },
+    }),
+    calendarioDaLoja(unidade.id),
+  ]);
+
+  return agruparPerdas(
+    linhas.map((m) => ({
+      tipo: m.tipo,
+      milesimos: emMilesimos(m.quantidade),
+      custoExato: emCustoExato(m.custoUnitario),
+      motivo: m.motivo,
+      insumoId: m.insumoId,
+      insumo: m.insumo.nome,
+      unidade: sigla(m.insumo.unidadeRotulo ?? m.insumo.unidadeMedida),
+      local: m.local.nome,
+      dia: diaDeOperacao(m.ocorridoEm, calendario),
+    })),
+  );
 }

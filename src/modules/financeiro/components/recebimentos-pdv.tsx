@@ -56,11 +56,6 @@ export function RecebimentosPdv({ inicial }: { inicial: Dados }) {
   }
   return (
     <section className="space-y-5" aria-busy={ocupado}>
-      <p className="text-ink-2 text-sm">
-        Configure por unidade. Recebimentos novos do PDV ficam em uma fila
-        durável até você processá-los. Vendas anteriores à implantação desta
-        fila não são importadas automaticamente.
-      </p>
       <p className="text-ink-3 text-sm">
         Cadastre primeiro{" "}
         <Link className="text-accent underline" href="/financeiro/contas">
@@ -70,7 +65,7 @@ export function RecebimentosPdv({ inicial }: { inicial: Dados }) {
         <Link className="text-accent underline" href="/financeiro/planos">
           plano de receita
         </Link>
-        . Você pode salvar um rascunho desativado sem esses cadastros.
+        .
       </p>
       <div aria-live="polite">
         {erro && (
@@ -228,22 +223,17 @@ export function RecebimentosPdv({ inicial }: { inicial: Dados }) {
                     mudar(r.forma, { baixarNoRecebimento: e.target.checked })
                   }
                 />
-                Ao processar, baixar na data confirmada no PDV (exige prazo
-                zero).
+                Baixar ao processar (exige prazo zero)
               </label>
             ) : (
               <p className="text-ink-3 text-sm">
-                Cartão gera conta a receber. A baixa acontece após conferir o
-                crédito pelo banco ou manualmente.
+                Baixa após conferir o crédito.
               </p>
             )}
           </fieldset>
         ))}
         <p className="text-ink-3 text-sm">
-          A taxa reduz o valor a receber e aparece como desconto no lançamento.
-          Não cadastre a mesma taxa novamente como despesa. Mudanças valem para
-          eventos ainda não integrados; lançamentos anteriores preservam sua
-          configuração.
+          A taxa já entra como desconto: não lance de novo como despesa.
         </p>
         <button
           className="bg-accent text-on-accent min-h-11 rounded-md px-4 py-2 font-semibold"
@@ -270,9 +260,7 @@ export function RecebimentosPdv({ inicial }: { inicial: Dados }) {
           </p>
         )}
         <p className="text-ink-3 text-sm">
-          Cada lote processa até 50 eventos. Cancelar uma venda não devolve
-          dinheiro ao cliente. Se houver baixa, confira a devolução e estorne-a
-          no financeiro antes de reprocessar o cancelamento.
+          Venda cancelada com baixa: estorne a baixa antes de reprocessar.
         </p>
         {dados.problemas.length > 0 && (
           <ul className="space-y-2 text-sm">

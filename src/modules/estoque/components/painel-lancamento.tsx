@@ -49,11 +49,16 @@ export function PainelLancamento({
             ? "Falta dizer onde a mercadoria foi guardada."
             : itens === 0
               ? "Acrescente ao menos um item."
-              : `${itens} ${itens === 1 ? "item" : "itens"} · ${formatarMoeda(valorTotal)} entram no saldo de ${local} e no custo médio dos insumos.`}
+              : `${itens} ${itens === 1 ? "item" : "itens"} · ${formatarMoeda(valorTotal)} → ${local}`}
         </p>
       </div>
 
-      <Botao type="submit" disabled={!pronta} carregando={enviando}>
+      <Botao
+        type="submit"
+        disabled={!pronta}
+        carregando={enviando}
+        className="max-md:h-11"
+      >
         Lançar nota
       </Botao>
 

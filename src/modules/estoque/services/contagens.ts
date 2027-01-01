@@ -2,15 +2,22 @@ import { pode, type ContextoSessao } from "@/core/sessao/contexto";
 import { ExigeUnidade, SemPermissao } from "@/lib/erros";
 import { Prisma } from "@prisma/client";
 
+import { emCustoExato, emMilesimos, emQuantidade } from "@/lib/exato";
+import { formatarQuantidade } from "@/lib/numero";
 import { db } from "@/server/db";
 import { transacaoSerializavel } from "@/server/transacao-serializavel";
 
+import { conferir, type Tolerancia } from "../schemas/conferencia";
 import type { DadosNovaContagem } from "../schemas/contagem";
+import { unidadeBase } from "../schemas/conversao";
 import {
   classificarEdicoes,
   type ConflitoNaFolha,
   type EdicaoRecebida,
 } from "../schemas/edicao-de-contagem";
+
+import { saldosNoCorte } from "./saldo-no-corte";
+import { carregarToleranciasProprias } from "./tolerancias";
 
 /**
  * As regras da contagem de estoque.
@@ -22,6 +29,16 @@ import {
  * lógica, auditoria), esta camada carrega uma quarta, própria do Estoque:
  * **contagem fechada não muda**. O CMV de uma semana encerrada é história, e
  * história que se reescreve sozinha não serve para decidir nada.
+ *
+ * O CAMINHO DE UMA CONTAGEM (janeiro de 2027):
+ *
+ *   quem conta   ABERTA ──enviar──▶ ENVIADA
+ *   quem confere            ENVIADA ──aprovar──▶ FECHADA   (mexe no saldo)
+ *                           ENVIADA ──pedir recontagem──▶ RECONTAGEM
+ *   quem conta              RECONTAGEM ──enviar──▶ ENVIADA
+ *
+ * Contar e enviar moram em `folha.ts`; conferir, em `conferencia.ts`. Aqui
+ * ficam abrir, aplicar e cancelar — e `fecharContagem`, que é a aprovação.
  */
 
 /**
@@ -33,7 +50,7 @@ export function exigirUnidade(contexto: ContextoSessao) {
   return contexto.unidadeAtiva;
 }
 
-async function conferirUnidade(
+export async function conferirUnidade(
   tx: Prisma.TransactionClient,
   contexto: ContextoSessao,
   unidadeId: string,
@@ -135,6 +152,16 @@ export async function categoriasDeInsumos(contexto: ContextoSessao) {
   return linhas.map((l) => l.categoria!).filter(Boolean);
 }
 
+/** O que a rotina decide sobre cada contagem que ela gera. */
+export type RegrasDaContagem = {
+  cega: boolean;
+  responsavelId: string | null;
+  conferenteId: string | null;
+  prazoEm: Date | null;
+  toleranciaBps: number | null;
+  toleranciaCentavos: number | null;
+};
+
 /**
  * Abre uma contagem e já monta a folha.
  *
@@ -147,6 +174,10 @@ export async function criarContagem(
   dados: DadosNovaContagem & {
     localId?: string | null;
     rotinaId?: string | null;
+    /** Produtos escolhidos à mão. Quando vêm, a folha é exatamente eles. */
+    insumoIds?: string[];
+    /** As regras da rotina, congeladas na contagem. */
+    regras?: RegrasDaContagem;
   },
 ) {
   if (!pode(contexto, "estoque.contar")) {
@@ -154,12 +185,33 @@ export async function criarContagem(
   }
   const unidade = exigirUnidade(contexto);
 
-  // A folha nasce do escopo. Com LUGAR, entram os insumos que têm posição
-  // naquele lugar — é o que faz a folha da praça ter vinte itens e não
-  // duzentos e trinta. Sem lugar, entra o catálogo, filtrado por categoria.
+  if (dados.localId) {
+    const local = await db.localEstoque.findFirst({
+      where: { id: dados.localId, unidadeId: unidade.id, ativo: true },
+      select: { id: true },
+    });
+    if (!local) throw new Error("Lugar não encontrado nesta unidade.");
+  }
+
+  // A folha nasce do escopo. Com PRODUTOS escolhidos, é exatamente eles — a
+  // rotina dos críticos do dia não pode arrastar a prateleira inteira. Com
+  // LUGAR, entram os insumos que têm posição naquele lugar — é o que faz a
+  // folha da praça ter vinte itens e não duzentos e trinta. Sem lugar, entra
+  // o catálogo, filtrado por categoria.
   let insumoIds: string[];
 
-  if (dados.localId) {
+  if (dados.insumoIds && dados.insumoIds.length > 0) {
+    const insumos = await db.insumo.findMany({
+      where: {
+        id: { in: dados.insumoIds },
+        organizacaoId: contexto.organizacao.id,
+        excluidoEm: null,
+        ativo: true,
+      },
+      select: { id: true },
+    });
+    insumoIds = insumos.map((i) => i.id);
+  } else if (dados.localId) {
     const posicoes = await db.posicaoEstoque.findMany({
       where: {
         localId: dados.localId,
@@ -208,6 +260,12 @@ export async function criarContagem(
       localId: dados.localId ?? null,
       rotinaId: dados.rotinaId ?? null,
       abertaPorId: contexto.usuario.id,
+      cega: dados.regras?.cega ?? true,
+      responsavelId: dados.regras?.responsavelId ?? null,
+      conferenteId: dados.regras?.conferenteId ?? null,
+      prazoEm: dados.regras?.prazoEm ?? null,
+      toleranciaBps: dados.regras?.toleranciaBps ?? null,
+      toleranciaCentavos: dados.regras?.toleranciaCentavos ?? null,
       itens: {
         // Quantidade nasce NULA: ninguém contou ainda. Nascer zero afirmaria
         // que a câmara fria está vazia.
@@ -294,7 +352,7 @@ export async function salvarQuantidades(
             throw new Error(
               "Esta contagem já foi fechada e não aceita alterações.",
             );
-          return Promise.all(
+          const escritas = await Promise.all(
             gravar.map(({ insumoId, valor, base }) =>
               tx.contagemItem.updateMany({
                 // A BASE vai no filtro. Se entre a leitura acima e esta escrita
@@ -310,10 +368,25 @@ export async function salvarQuantidades(
                   quantidade: valor,
                   contadoPorId: valor === null ? null : contexto.usuario.id,
                   contadoEm: valor === null ? null : agora,
+                  // O número veio digitado inteiro: a marcação de "não
+                  // localizado" deixou de ser verdade.
+                  marcacao: null,
                 },
               }),
             ),
           );
+          // O total veio sem parcelas: a memória da conversão anterior não
+          // explica mais este número, e mantê-la mostraria na conferência
+          // uma conta que dá outro resultado.
+          const gravados = gravar
+            .filter((_, i) => escritas[i].count === 1)
+            .map((g) => g.insumoId);
+          if (gravados.length > 0) {
+            await tx.contagemLancamento.deleteMany({
+              where: { item: { contagemId, insumoId: { in: gravados } } },
+            });
+          }
+          return escritas;
         });
 
   const perdidas = gravar.filter((_, i) => resultados[i]?.count === 0);
@@ -375,8 +448,22 @@ export async function salvarQuantidades(
   };
 }
 
+/** O que quem confere decide sobre os casos que a contagem deixou em aberto. */
+export type DecisoesDaAprovacao = {
+  /**
+   * Insumos marcados como NÃO LOCALIZADOS que o gerente decidiu baixar como
+   * zero. Os demais continuam sem contagem — não achar não é prova de que
+   * acabou, e só quem confere pode dizer que foi.
+   */
+  naoLocalizadosComoZero?: string[];
+};
+
 /**
- * Fecha a contagem.
+ * APROVA a contagem e a aplica no saldo.
+ *
+ * O nome `fecharContagem` é o de sempre; o que mudou é quem chama. Antes,
+ * quem contava fechava. Agora quem conta ENVIA, e fechar é o ato de quem
+ * confere — por isso a permissão é `estoque.conferir`.
  *
  * É aqui que o custo é congelado. Se a mussarela subir semana que vem, o CMV
  * desta semana continua o mesmo — senão o passado se reescreveria sozinho a
@@ -384,12 +471,37 @@ export async function salvarQuantidades(
  *
  * Itens sem contagem NÃO viram zero: ficam nulos e simplesmente não entram no
  * CMV. É a diferença entre "não contei" e "acabou".
+ *
+ * ---------------------------------------------------------------------------
+ * TRÊS GARANTIAS, E O QUE CADA UMA EVITA.
+ *
+ * UMA VEZ SÓ. A contagem é travada no banco antes de qualquer leitura, e a
+ * segunda requisição encontra `FECHADA` e sai sem fazer nada. Aprovar duas
+ * vezes — clique duplo, rede ruim, duas pessoas — gera UM ajuste.
+ *
+ * TUDO OU NADA. Ajustes, saldo, custo e status mudam na mesma transação. Uma
+ * falha no meio desfaz tudo: não existe contagem "meio aplicada".
+ *
+ * SÓ A DIFERENÇA. O saldo novo NÃO é o número contado — é o saldo de agora
+ * mais a diferença que a contagem achou no instante do corte. Gravar o
+ * contado por cima apagaria a nota que entrou e as pizzas que saíram entre a
+ * contagem e a conferência:
+ *
+ *     havia 120 no corte, contaram 112  → a contagem achou −8
+ *     depois do corte entraram 10       → o sistema diz 130
+ *     aprovado                          → 130 − 8 = 122   (e não 112)
+ * ---------------------------------------------------------------------------
  */
-export async function fecharContagem(contexto: ContextoSessao, id: string) {
-  if (!pode(contexto, "estoque.contar")) {
-    throw new SemPermissao("fechar contagens");
+export async function fecharContagem(
+  contexto: ContextoSessao,
+  id: string,
+  decisoes: DecisoesDaAprovacao = {},
+) {
+  if (!pode(contexto, "estoque.conferir")) {
+    throw new SemPermissao("aprovar contagens");
   }
   const unidade = exigirUnidade(contexto);
+  const comoZero = new Set(decisoes.naoLocalizadosComoZero ?? []);
 
   return transacaoSerializavel(async (tx) => {
     await conferirUnidade(tx, contexto, unidade.id);
@@ -397,20 +509,32 @@ export async function fecharContagem(contexto: ContextoSessao, id: string) {
     const contagem = await tx.contagem.findFirst({
       where: { id, unidadeId: unidade.id },
       include: {
-        itens: { select: { id: true, insumoId: true, quantidade: true } },
+        itens: {
+          select: {
+            id: true,
+            insumoId: true,
+            quantidade: true,
+            avariado: true,
+            marcacao: true,
+            recontar: true,
+            justificativa: true,
+            insumo: {
+              select: { nome: true, categoria: true, unidadeMedida: true },
+            },
+          },
+        },
       },
     });
     if (!contagem) throw new Error("Contagem não encontrada.");
     if (contagem.status === "FECHADA") return;
-    if (contagem.status !== "ABERTA") {
-      throw new Error("Esta contagem já foi fechada.");
+    if (contagem.status === "CANCELADA") {
+      throw new Error("Esta contagem foi cancelada.");
     }
-
-    const custos = await tx.insumo.findMany({
-      where: { id: { in: contagem.itens.map((i) => i.insumoId) } },
-      select: { id: true, custoMedio: true },
-    });
-    const porInsumo = new Map(custos.map((c) => [c.id, c.custoMedio]));
+    if (contagem.status === "RECONTAGEM") {
+      throw new Error(
+        "Esta contagem aguarda recontagem. Aprove depois que ela voltar, ou desista do pedido de recontagem.",
+      );
+    }
 
     /**
      * A CONTAGEM CORRIGE A POSIÇÃO — mas só quando ela sabe ONDE.
@@ -425,41 +549,132 @@ export async function fecharContagem(contexto: ContextoSessao, id: string) {
      * uma vez. A tela avisa; o CMV, que é o que importa, não depende disso.
      */
     const ajustaPosicao = contagem.localId !== null;
+    const corte = contagem.corteEm ?? contagem.referencia;
 
-    if (ajustaPosicao)
+    if (ajustaPosicao) {
+      // CONTAGEM ANTIGA NÃO É APLICADA COMO SE FOSSE DE AGORA. Se já existe
+      // uma contagem mais nova aplicada neste lugar, o saldo já foi corrigido
+      // por um fato mais recente — aplicar esta por cima desfaria a correção.
+      const maisNova = await tx.contagem.findFirst({
+        where: {
+          unidadeId: unidade.id,
+          localId: contagem.localId,
+          status: "FECHADA",
+          canceladaEm: null,
+          referencia: { gt: contagem.referencia },
+        },
+        select: { referencia: true },
+      });
+      if (maisNova) {
+        throw new Error(
+          "Já existe uma contagem mais nova aplicada neste lugar. Esta ficou antiga: cancele-a em vez de aprovar.",
+        );
+      }
       await tx.$queryRaw`SELECT id FROM posicao_estoque WHERE "localId"=${contagem.localId} ORDER BY "insumoId" FOR UPDATE`;
-    const posicoes = ajustaPosicao
-      ? await tx.posicaoEstoque.findMany({
-          where: {
-            localId: contagem.localId!,
-            insumoId: { in: contagem.itens.map((i) => i.insumoId) },
-          },
-          select: { insumoId: true, quantidade: true },
-        })
-      : [];
-    const saldoAtual = new Map(
-      posicoes.map((p) => [p.insumoId, Number(p.quantidade)]),
+    }
+
+    const insumoIds = contagem.itens.map((i) => i.insumoId);
+
+    const custos = await tx.insumo.findMany({
+      where: { id: { in: insumoIds } },
+      select: { id: true, custoMedio: true },
+    });
+    const porInsumo = new Map(custos.map((c) => [c.id, c.custoMedio]));
+
+    const saldos = await saldosNoCorte(
+      tx,
+      unidade.id,
+      contagem.localId,
+      insumoIds,
+      corte,
     );
+
+    // A quantidade que vale para cada item, já com a decisão de quem confere
+    // sobre os não localizados.
+    const contadoDe = (item: (typeof contagem.itens)[number]) => {
+      if (item.quantidade !== null) return emMilesimos(item.quantidade);
+      if (item.marcacao === "NAO_LOCALIZADO" && comoZero.has(item.insumoId)) {
+        return 0;
+      }
+      return null;
+    };
+
+    // A REGRA DA CONFERÊNCIA VALE NO SERVIDOR. A tela desabilita o botão
+    // enquanto houver item pedindo decisão; aqui a mesma regra recusa a
+    // requisição de quem contornou a tela.
+    const tolerancia: Tolerancia = {
+      bps: contagem.toleranciaBps,
+      centavos: contagem.toleranciaCentavos,
+    };
+    // Insumo > categoria > contagem: as réguas próprias são lidas DENTRO da
+    // transação e passam pela mesma função da tela de conferência.
+    const proprias = await carregarToleranciasProprias(
+      tx,
+      contexto.organizacao.id,
+    );
+    const { resumo } = conferir(
+      contagem.itens.map((item) => ({
+        insumoId: item.insumoId,
+        nome: item.insumo.nome,
+        categoria: item.insumo.categoria,
+        unidade: item.insumo.unidadeMedida,
+        esperadoMilesimos: saldos.get(item.insumoId)?.noCorte ?? null,
+        contadoMilesimos: contadoDe(item),
+        avariadoMilesimos: item.avariado ? emMilesimos(item.avariado) : 0,
+        custoExato: emCustoExato(porInsumo.get(item.insumoId) ?? 0),
+        marcacao: item.marcacao,
+        recontar: item.recontar,
+        justificado: !!item.justificativa?.trim(),
+        apresentacoes: [unidadeBase(item.insumo.unidadeMedida)],
+      })),
+      tolerancia,
+      proprias,
+    );
+    if (resumo.pedemDecisao > 0) {
+      throw new Error(
+        resumo.pedemDecisao === 1
+          ? "Um item está fora da tolerância e ainda não tem justificativa. Justifique, corrija ou peça recontagem antes de aprovar."
+          : `${resumo.pedemDecisao} itens estão fora da tolerância e ainda não têm justificativa. Justifique, corrija ou peça recontagem antes de aprovar.`,
+      );
+    }
 
     const agora = new Date();
 
     for (const item of contagem.itens) {
       const custo = porInsumo.get(item.insumoId) ?? 0;
+      const saldo = saldos.get(item.insumoId);
+      const contado = contadoDe(item);
+      const baixadoComoZero = item.quantidade === null && contado === 0;
 
       await tx.contagemItem.update({
         where: { id: item.id },
-        data: { custoUnitario: custo },
+        data: {
+          custoUnitario: custo,
+          saldoEsperado: saldo ? emQuantidade(saldo.noCorte) : null,
+          ...(baixadoComoZero
+            ? {
+                quantidade: 0,
+                justificativa:
+                  item.justificativa?.trim() ||
+                  "Não localizado na contagem; baixado como zero na conferência.",
+                corrigidoPorId: contexto.usuario.id,
+                corrigidoEm: agora,
+              }
+            : {}),
+        },
       });
 
       // Em branco é "não contei", não "acabou": o item fica de fora do ajuste,
       // exatamente como fica de fora do CMV.
-      if (!ajustaPosicao || item.quantidade === null) continue;
+      if (!ajustaPosicao || contado === null || !saldo) continue;
 
-      const contado = Number(item.quantidade);
-      const esperado = saldoAtual.get(item.insumoId) ?? 0;
-      const diferenca = Math.round((contado - esperado) * 1000) / 1000;
+      const avariado = item.avariado ? emMilesimos(item.avariado) : 0;
+      // O avariado ESTAVA na prateleira no corte: conta para achar a
+      // diferença, e sai em seguida como perda — não como sumiço.
+      const diferenca = contado + avariado - saldo.noCorte;
 
       if (diferenca !== 0) {
+        const tamanho = formatarQuantidade(emQuantidade(Math.abs(diferenca)));
         await tx.movimentoEstoque.create({
           data: {
             unidadeId: unidade.id,
@@ -468,18 +683,40 @@ export async function fecharContagem(contexto: ContextoSessao, id: string) {
             tipo: "AJUSTE",
             // A quantidade é sempre positiva; o sinal do ajuste vive no motivo
             // e na comparação, não num número negativo escondido no banco.
-            quantidade: Math.abs(diferenca),
+            quantidade: emQuantidade(Math.abs(diferenca)),
             custoUnitario: custo,
             motivo:
               diferenca < 0
-                ? `Faltou ${Math.abs(diferenca)} em relação ao sistema`
-                : `Sobrou ${diferenca} em relação ao sistema`,
+                ? `Faltou ${tamanho} em relação ao sistema`
+                : `Sobrou ${tamanho} em relação ao sistema`,
             contagemId: id,
-            ocorridoEm: contagem.referencia,
+            ocorridoEm: corte,
             registradoPorId: contexto.usuario.id,
           },
         });
       }
+
+      if (avariado > 0) {
+        await tx.movimentoEstoque.create({
+          data: {
+            unidadeId: unidade.id,
+            insumoId: item.insumoId,
+            localId: contagem.localId!,
+            tipo: "PERDA",
+            quantidade: emQuantidade(avariado),
+            custoUnitario: custo,
+            motivo: "Avariado encontrado na contagem",
+            contagemId: id,
+            ocorridoEm: corte,
+            registradoPorId: contexto.usuario.id,
+          },
+        });
+      }
+
+      // SÓ A DIFERENÇA. O saldo de agora já carrega o que entrou e saiu
+      // depois do corte; somar a diferença preserva esses movimentos. Sem
+      // movimento posterior, a conta dá exatamente o número contado.
+      const novoSaldo = saldo.agora + diferenca - avariado;
 
       await tx.posicaoEstoque.upsert({
         where: {
@@ -488,14 +725,12 @@ export async function fecharContagem(contexto: ContextoSessao, id: string) {
             insumoId: item.insumoId,
           },
         },
-        // GRAVA o contado, não incrementa: a contagem física é a verdade, e o
-        // que o sistema achava passa a ser história.
-        update: { quantidade: contado },
+        update: { quantidade: emQuantidade(novoSaldo) },
         create: {
           unidadeId: unidade.id,
           localId: contagem.localId!,
           insumoId: item.insumoId,
-          quantidade: contado,
+          quantidade: emQuantidade(novoSaldo),
         },
       });
     }
@@ -506,6 +741,7 @@ export async function fecharContagem(contexto: ContextoSessao, id: string) {
         status: "FECHADA",
         fechadaEm: agora,
         fechadaPorId: contexto.usuario.id,
+        corteEm: corte,
       },
     });
 
@@ -517,8 +753,15 @@ export async function fecharContagem(contexto: ContextoSessao, id: string) {
         entidade: "Contagem",
         entidadeId: id,
         acao: "ALTEROU",
-        valoresAntes: { status: "ABERTA" },
-        valoresDepois: { status: "FECHADA" },
+        valoresAntes: { status: contagem.status },
+        valoresDepois: {
+          status: "FECHADA",
+          corte: corte.toISOString(),
+          // Quem contou e quem aprovou serem a mesma pessoa não é proibido —
+          // numa loja pequena é o turno de domingo —, mas fica escrito.
+          aprovadaPorQuemContou: contagem.enviadaPorId === contexto.usuario.id,
+          naoLocalizadosComoZero: [...comoZero],
+        },
       },
     });
   });
@@ -530,9 +773,15 @@ export async function fecharContagem(contexto: ContextoSessao, id: string) {
  * Não existe reabrir: uma contagem fechada já pode ter servido de base para um
  * CMV que alguém leu e usou para decidir. Cancelar é explícito — o registro
  * continua no banco, sai das telas e deixa rastro na auditoria.
+ *
+ * Quem conta cancela a que ainda está com ele. Depois de enviada ou aprovada,
+ * a contagem já é de quem confere, e só ele a descarta.
  */
 export async function cancelarContagem(contexto: ContextoSessao, id: string) {
-  if (!pode(contexto, "estoque.contar")) {
+  if (
+    !pode(contexto, "estoque.contar") &&
+    !pode(contexto, "estoque.conferir")
+  ) {
     throw new SemPermissao("cancelar contagens");
   }
   const unidade = exigirUnidade(contexto);
@@ -546,6 +795,11 @@ export async function cancelarContagem(contexto: ContextoSessao, id: string) {
     });
     if (!contagem) throw new Error("Contagem não encontrada.");
     if (contagem.status === "CANCELADA") return;
+    if (contagem.status !== "ABERTA" && !pode(contexto, "estoque.conferir")) {
+      throw new SemPermissao(
+        "cancelar uma contagem que já foi enviada para conferência",
+      );
+    }
     await tx.contagem.update({
       where: { id },
       data: { status: "CANCELADA", canceladaEm: new Date() },

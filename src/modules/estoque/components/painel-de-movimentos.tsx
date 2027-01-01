@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useRef, useState } from "react";
 
 import { Botao } from "@/design-system/botao";
@@ -13,18 +14,12 @@ import {
   transferirAcao,
   type EstadoFormulario,
 } from "../acoes";
+import { formatadorDaLoja, FUSO_PADRAO } from "../schemas/datas";
 import { ROTULO_MOVIMENTO, type TipoDeMovimento } from "../schemas/movimentos";
 import { TIPOS_DE_SAIDA } from "../schemas/movimento";
 
 const ESTILO_SELECT =
   "border-line-2 bg-surface text-ink focus:border-accent h-10 w-full rounded-md border px-3 text-base focus:shadow-[0_0_0_3px_var(--accent-sub)] focus:outline-none";
-
-const data = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 const COR: Record<TipoDeMovimento, string> = {
   VENDA: "bg-accent-sub text-accent",
@@ -37,6 +32,10 @@ const COR: Record<TipoDeMovimento, string> = {
   TRANSFERENCIA: "bg-accent-sub text-accent",
   AJUSTE: "bg-surface-3 text-ink-2",
   DEVOLUCAO: "bg-info-sub text-info",
+  // Produção é mudança de forma, não perda nem ganho: o tom neutro dos dois
+  // lados diz que o custo só trocou de prateleira.
+  PRODUCAO_CONSUMO: "bg-surface-3 text-ink-2",
+  PRODUCAO_ENTRADA: "bg-surface-3 text-ink-2",
 };
 
 export type MovimentoNaLista = {
@@ -71,7 +70,16 @@ export function PainelDeMovimentos({
   locais,
   podeRegistrar,
   podeVerValor,
+  fuso = FUSO_PADRAO,
+  filtro = null,
 }: {
+  /** O fuso da unidade: as datas saem no relógio da loja. */
+  fuso?: string;
+  /**
+   * A lista está filtrada por um insumo (`?insumo=…`): a conferência da
+   * contagem liga para cá para responder "por que o saldo dele é esse?".
+   */
+  filtro?: { insumoId: string; nome: string } | null;
   movimentos: MovimentoNaLista[];
   insumos: { id: string; nome: string; unidade: string }[];
   locais: { id: string; nome: string }[];
@@ -88,6 +96,8 @@ export function PainelDeMovimentos({
     FormData
   >(transferirAcao, {});
 
+  const data = formatadorDaLoja(fuso);
+
   const formSaida = useRef<HTMLFormElement>(null);
   const formTransf = useRef<HTMLFormElement>(null);
 
@@ -95,7 +105,7 @@ export function PainelDeMovimentos({
     <div className="flex flex-col gap-8">
       {podeRegistrar && (
         <section>
-          <div className="mb-3 flex items-center gap-1">
+          <div className="mb-3 flex flex-wrap items-center gap-1">
             <Aba ativa={aba === "saida"} onClick={() => setAba("saida")}>
               Registrar saída
             </Aba>
@@ -105,6 +115,19 @@ export function PainelDeMovimentos({
             >
               Transferir entre lugares
             </Aba>
+            {/* O registro de poucos toques, feito para o celular na cozinha. */}
+            <Link
+              href="/estoque/perdas/nova"
+              className="text-accent ml-auto inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2 md:min-h-0"
+            >
+              Perda rápida
+            </Link>
+            <Link
+              href="/estoque/producao"
+              className="text-accent inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-2 md:min-h-0"
+            >
+              Produção
+            </Link>
           </div>
 
           {aba === "saida" ? (
@@ -183,7 +206,7 @@ export function PainelDeMovimentos({
                 name="motivo"
                 placeholder="Ex.: câmara fria descongelou no fim de semana"
                 erro={estadoSaida.erros?.motivo}
-                ajuda="Opcional, mas é o que transforma um prejuízo num conserto."
+                ajuda="Opcional"
               />
 
               {estadoSaida.erro && (
@@ -193,7 +216,7 @@ export function PainelDeMovimentos({
               )}
               {estadoSaida.salvos ? (
                 <p className="bg-ok-sub text-ok rounded-md px-3 py-2 text-sm">
-                  Saída registrada e estoque baixado.
+                  Saída registrada.
                 </p>
               ) : null}
 
@@ -281,11 +304,6 @@ export function PainelDeMovimentos({
                 </p>
               ) : null}
 
-              <p className="text-ink-3 text-sm">
-                Transferir não é perda: a mercadoria continua na loja, só muda
-                de prateleira. O total da unidade não se altera.
-              </p>
-
               <div>
                 <Botao
                   type="submit"
@@ -301,11 +319,24 @@ export function PainelDeMovimentos({
       )}
 
       <section>
-        <h2 className="font-semibold">Histórico</h2>
+        <h2 className="font-semibold">
+          {filtro ? `Histórico de ${filtro.nome}` : "Histórico"}
+        </h2>
+        {filtro && (
+          <p className="text-ink-2 mt-1 flex flex-wrap items-center gap-x-3 text-sm leading-5">
+            <Link
+              href="/estoque/movimentos"
+              className="text-accent inline-flex min-h-11 items-center font-semibold underline underline-offset-2 md:min-h-0"
+            >
+              Ver todos os movimentos
+            </Link>
+          </p>
+        )}
         {movimentos.length === 0 ? (
           <p className="border-line-2 text-ink-3 mt-3 rounded-xl border border-dashed px-4 py-8 text-center text-sm">
-            Nenhum movimento ainda. Toda entrada, saída, transferência e ajuste
-            de contagem aparece aqui — é o que torna a posição explicável.
+            {filtro
+              ? `Nenhum movimento de ${filtro.nome} nesta loja.`
+              : "Nenhum movimento ainda."}
           </p>
         ) : (
           <div className="border-line divide-line mt-3 divide-y rounded-xl border">
@@ -342,7 +373,7 @@ export function PainelDeMovimentos({
                 )}
 
                 <span className="text-ink-3 text-xs tabular-nums">
-                  {data.format(m.ocorridoEm)}
+                  {data.diaEHora(m.ocorridoEm)}
                 </span>
               </div>
             ))}

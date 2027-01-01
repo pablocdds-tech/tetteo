@@ -75,6 +75,7 @@ model ContaFinanceira {
   transferenciasV2Origem  TransferenciaInterna[]       @relation("TransferenciaInternaOrigem")
   transferenciasV2Destino TransferenciaInterna[]       @relation("TransferenciaInternaDestino")
   lancamentos             Lancamento[]
+  cartoes                 CartaoDeCredito[]
   transferenciasEnviadas  TransferenciaFinanceira[]    @relation("TransferenciaOrigem")
   transferenciasRecebidas TransferenciaFinanceira[]    @relation("TransferenciaDestino")
 
@@ -103,6 +104,7 @@ model EmpresaFinanceira {
   lancamentos      Lancamento[]
   transferencias   TransferenciaFinanceira[]
   configuracoesPdv ConfiguracaoRecebimentoPdv[]
+  cartoes          CartaoDeCredito[]
 
   @@unique([unidadeId, id])
   @@unique([unidadeId, cnpj])
@@ -204,6 +206,7 @@ model CategoriaFinanceira {
 
   lancamentos      Lancamento[]
   configuracoesPdv ConfiguracaoRecebimentoPdv[]
+  comprasNoCartao  CompraNoCartao[]
 
   @@unique([organizacaoId, nome])
   @@index([organizacaoId, tipo, ativa])
@@ -279,6 +282,8 @@ model Lancamento {
   chaveCriacao      String?
   assinaturaCriacao String?
   baixas            BaixaFinanceira[]
+  /// Preenchido quando este lançamento É a fatura de um cartão de crédito.
+  faturaDeCartao    FaturaDeCartao?
 
   direcao DirecaoDoLancamento
   status  StatusLancamento    @default(ABERTO)
@@ -521,4 +526,146 @@ model TransferenciaInterna {
 
   @@index([unidadeId, data])
   @@map("transferencia_interna")
+}
+
+// ---------------------------------------------------------------------------
+// CARTÕES DE CRÉDITO E FATURAS
+//
+// A compra no cartão é despesa no dia em que foi feita e sai do caixa no dia
+// em que a FATURA é paga. São dois fatos, e guardá-los no mesmo registro é o
+// que faz a despesa aparecer duas vezes — uma na compra, outra no pagamento.
+//
+// Por isso a compra NÃO é um `Lancamento`: ela mora em `CompraNoCartao`
+// (compõe a DRE pela data da compra) e suas parcelas caem em faturas. Cada
+// fatura tem UM `Lancamento` a pagar, marcado para não compor o resultado,
+// cujo valor é a soma das parcelas. É esse lançamento que a visão geral, a
+// projeção de caixa e a baixa já conhecem: pagar a fatura é uma baixa comum —
+// uma saída na conta, nenhuma despesa nova.
+// ---------------------------------------------------------------------------
+
+/// O cartão: de que empresa é, quando fecha, quando vence e que conta paga.
+model CartaoDeCredito {
+  id            String            @id @default(cuid())
+  organizacaoId String
+  unidadeId     String
+  empresaId     String
+  empresa       EmpresaFinanceira @relation(fields: [unidadeId, empresaId], references: [unidadeId, id])
+  /// A conta de onde a fatura costuma sair. É sugestão na hora de pagar.
+  contaId       String
+  conta         ContaFinanceira   @relation(fields: [unidadeId, empresaId, contaId], references: [unidadeId, empresaId, id])
+  nome          String
+  /// Dia do mês (1–31). Em mês curto vale o último dia.
+  diaFechamento Int
+  diaVencimento Int
+  /// Opcional e só informativo: o sistema mostra o uso, não bloqueia compra.
+  limiteCentavos Int?
+  ativo         Boolean           @default(true)
+  versao        Int               @default(0)
+  /// Chave do formulário: o duplo clique não cria dois cartões.
+  chave         String
+  criadoPorId   String
+  criadoEm      DateTime          @default(now())
+  atualizadoEm  DateTime          @updatedAt
+  faturas       FaturaDeCartao[]
+  compras       CompraNoCartao[]
+
+  @@unique([unidadeId, id])
+  @@unique([unidadeId, nome])
+  @@unique([unidadeId, chave])
+  @@map("cartao_de_credito")
+}
+
+/// A fatura de um cartão num mês. `referencia` é o mês do VENCIMENTO
+/// ("2027-03" = a fatura que vence em março). A situação (aberta, fechada,
+/// paga) não é guardada: sai da data de fechamento e das baixas do lançamento.
+model FaturaDeCartao {
+  id            String            @id @default(cuid())
+  organizacaoId String
+  unidadeId     String
+  cartaoId      String
+  cartao        CartaoDeCredito   @relation(fields: [unidadeId, cartaoId], references: [unidadeId, id])
+  referencia    String            @db.VarChar(7)
+  fechamento    DateTime          @db.Date
+  vencimento    DateTime          @db.Date
+  /// A conta a pagar da fatura — a única coisa que sai do caixa.
+  lancamentoId  String            @unique
+  lancamento    Lancamento        @relation(fields: [unidadeId, lancamentoId], references: [unidadeId, id])
+  criadoEm      DateTime          @default(now())
+  parcelas      ParcelaDeCartao[]
+
+  @@unique([unidadeId, id])
+  @@unique([unidadeId, lancamentoId])
+  @@unique([cartaoId, referencia])
+  @@index([unidadeId, vencimento])
+  @@map("fatura_de_cartao")
+}
+
+/// Uma compra feita no cartão. `data` é o dia da compra e a competência da
+/// despesa; o total é o valor cheio, mesmo parcelada.
+model CompraNoCartao {
+  id             String              @id @default(cuid())
+  organizacaoId  String
+  unidadeId      String
+  cartaoId       String
+  cartao         CartaoDeCredito     @relation(fields: [unidadeId, cartaoId], references: [unidadeId, id])
+  descricao      String
+  data           DateTime            @db.Date
+  totalCentavos  Int
+  vezes          Int
+  categoriaId    String
+  categoria      CategoriaFinanceira @relation(fields: [categoriaId], references: [id])
+  composeDre     Boolean             @default(true)
+  observacao     String?
+  chave          String
+  assinatura     String
+  criadoPorId    String
+  criadoEm       DateTime            @default(now())
+  canceladaEm    DateTime?
+  canceladaPorId String?
+  parcelas       ParcelaDeCartao[]
+
+  @@unique([unidadeId, id])
+  @@unique([unidadeId, chave])
+  @@index([unidadeId, data])
+  @@index([cartaoId])
+  @@map("compra_no_cartao")
+}
+
+/// Uma parcela da compra, na fatura em que ela cai. Cancelar a compra cancela
+/// as parcelas das faturas sem pagamento; as de faturas já pagas ficam.
+model ParcelaDeCartao {
+  id            String         @id @default(cuid())
+  organizacaoId String
+  unidadeId     String
+  compraId      String
+  compra        CompraNoCartao @relation(fields: [unidadeId, compraId], references: [unidadeId, id])
+  faturaId      String
+  fatura        FaturaDeCartao @relation(fields: [unidadeId, faturaId], references: [unidadeId, id])
+  numero        Int
+  centavos      Int
+  canceladaEm   DateTime?
+
+  @@unique([compraId, numero])
+  @@index([unidadeId, faturaId])
+  @@map("parcela_de_cartao")
+}
+
+/// A taxa (comissão) de um canal de venda, com vigência simples: vale a linha
+/// de maior `vigenteDesde` que não passa do dia da venda. Canal sem linha é
+/// "taxa não cadastrada" — nunca 0%. Canal sem comissão se cadastra com 0.
+model TaxaDeCanal {
+  id            String   @id @default(cuid())
+  organizacaoId String
+  unidadeId     String
+  /// A origem da venda, normalizada ("ifood", "salao", "pdv-tetteo").
+  canal         String   @db.VarChar(120)
+  percentualBps Int
+  fixoCentavos  Int      @default(0)
+  vigenteDesde  DateTime @db.Date
+  criadoPorId   String
+  criadoEm      DateTime @default(now())
+  atualizadoEm  DateTime @updatedAt
+
+  @@unique([unidadeId, canal, vigenteDesde])
+  @@map("taxa_de_canal")
 }

@@ -8,6 +8,8 @@ import { Campo } from "@/design-system/campo";
 
 import { criarRotinaAcao, type EstadoFormulario } from "../acoes";
 
+import { SelecaoDeProdutos } from "./selecao-de-produtos";
+
 const DIAS = [
   { valor: 1, nome: "Segunda" },
   { valor: 2, nome: "Terça" },
@@ -19,20 +21,30 @@ const DIAS = [
 ];
 
 const ESTILO_SELECT =
-  "border-line-2 bg-surface text-ink focus:border-accent h-10 w-full rounded-md border px-3 text-base focus:shadow-[0_0_0_3px_var(--accent-sub)] focus:outline-none";
+  "border-line-2 bg-surface text-ink focus:border-accent h-11 w-full rounded-md border px-3 text-base md:h-10 focus:shadow-[0_0_0_3px_var(--accent-sub)] focus:outline-none";
 
 /**
  * Criar uma rotina de contagem.
  *
  * O campo que muda conforme a frequência (dia da semana / dia do mês) troca
  * na hora — mostrar os dois sempre faria metade do formulário ser ruído.
+ *
+ * DIVULGAÇÃO PROGRESSIVA: nome, frequência e lugar bastam para criar uma
+ * rotina. Quem conta, quem confere, prazo, tolerância e produtos escolhidos
+ * ficam em "Regras da contagem", fechado por padrão — os padrões (cega,
+ * obrigatória, sem tolerância) servem à maioria, e um formulário de quinze
+ * campos abertos faz a primeira rotina nunca ser criada.
  */
 export function FormularioRotina({
   locais,
   categorias,
+  pessoas = [],
+  insumos = [],
 }: {
   locais: { id: string; nome: string }[];
   categorias: string[];
+  pessoas?: { id: string; nome: string }[];
+  insumos?: { id: string; nome: string; categoria: string | null }[];
 }) {
   const [estado, acao, enviando] = useActionState<EstadoFormulario, FormData>(
     criarRotinaAcao,
@@ -116,7 +128,7 @@ export function FormularioRotina({
             name="horario"
             type="time"
             erro={estado.erros?.horario}
-            ajuda="Opcional. Só aparece na agenda."
+            ajuda="Opcional"
           />
         )}
       </div>
@@ -127,7 +139,7 @@ export function FormularioRotina({
           name="horario"
           type="time"
           erro={estado.erros?.horario}
-          ajuda="Opcional. Só aparece na agenda — o atraso é cobrado por dia."
+          ajuda="Opcional"
         />
       )}
 
@@ -143,10 +155,6 @@ export function FormularioRotina({
             </option>
           ))}
         </select>
-        <span className="text-ink-3 text-sm">
-          Escolher um lugar faz a folha ter só o que existe nele — é o que deixa
-          a contagem diária rápida.
-        </span>
       </div>
 
       {categorias.length > 0 && (
@@ -154,9 +162,7 @@ export function FormularioRotina({
           <legend className="text-ink-2 text-sm font-semibold">
             Limitar a categorias
           </legend>
-          <p className="text-ink-3 -mt-1 text-sm">
-            Opcional. Não marque nada para contar todas.
-          </p>
+          <p className="text-ink-3 -mt-1 text-sm">Sem marcar, conta todas.</p>
           <div className="border-line divide-line mt-1 max-h-56 divide-y overflow-y-auto rounded-xl border">
             {categorias.map((categoria) => (
               <label
@@ -175,6 +181,123 @@ export function FormularioRotina({
           </div>
         </fieldset>
       )}
+
+      <details
+        className="border-line bg-surface group rounded-xl border"
+        // Um erro num campo daqui de dentro abre o bloco: erro escondido é
+        // formulário que "não salva e não diz por quê".
+        open={
+          estado.erros?.conferenteId ||
+          estado.erros?.responsavelId ||
+          estado.erros?.horarioLimite ||
+          estado.erros?.toleranciaPercentual ||
+          estado.erros?.toleranciaValor ||
+          estado.erros?.insumoIds
+            ? true
+            : undefined
+        }
+      >
+        <summary className="text-ink focus-visible:outline-accent flex min-h-12 cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-sm leading-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-3 [&::-webkit-details-marker]:hidden">
+          <span>Regras da contagem</span>
+          <span
+            aria-hidden
+            className="text-ink-3 text-xs leading-[18px] font-normal group-open:hidden"
+          >
+            Abrir
+          </span>
+          <span
+            aria-hidden
+            className="text-ink-3 hidden text-xs leading-[18px] font-normal group-open:inline"
+          >
+            Fechar
+          </span>
+        </summary>
+
+        <div className="border-line flex flex-col gap-4 border-t p-4">
+          <input type="hidden" name="temRegras" value="1" />
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <SeletorDePessoa
+              id="responsavelId"
+              rotulo="Quem conta"
+              pessoas={pessoas}
+              erro={estado.erros?.responsavelId}
+            />
+            <SeletorDePessoa
+              id="conferenteId"
+              rotulo="Quem confere"
+              pessoas={pessoas}
+              erro={estado.erros?.conferenteId}
+            />
+          </div>
+
+          <Campo
+            rotulo="Enviar até"
+            name="horarioLimite"
+            type="time"
+            erro={estado.erros?.horarioLimite}
+            ajuda="Opcional"
+          />
+
+          <div className="flex flex-col gap-2">
+            <label className="text-ink flex min-h-11 cursor-pointer items-center gap-3 text-sm leading-5">
+              <input
+                type="checkbox"
+                name="cega"
+                defaultChecked
+                className="accent-accent size-5 flex-none"
+              />
+              <span>
+                Contagem cega
+                <span className="text-ink-3 block text-xs leading-[18px]">
+                  Quem conta não vê o saldo do sistema.
+                </span>
+              </span>
+            </label>
+            <label className="text-ink flex min-h-11 cursor-pointer items-center gap-3 text-sm leading-5">
+              <input
+                type="checkbox"
+                name="obrigatoria"
+                defaultChecked
+                className="accent-accent size-5 flex-none"
+              />
+              Obrigatória
+            </label>
+          </div>
+
+          <fieldset>
+            <legend className="text-ink-2 text-sm font-semibold">
+              Tolerância de diferença
+            </legend>
+            <p className="text-ink-3 mt-0.5 text-sm">
+              Opcional. Acima disso, o item pede justificativa.
+            </p>
+            <div className="mt-2 grid gap-4 sm:grid-cols-2">
+              <Campo
+                rotulo="Em percentual (%)"
+                name="toleranciaPercentual"
+                inputMode="decimal"
+                placeholder="Ex.: 5"
+                erro={estado.erros?.toleranciaPercentual}
+              />
+              <Campo
+                rotulo="Em valor (R$)"
+                name="toleranciaValor"
+                inputMode="decimal"
+                placeholder="Ex.: 20,00"
+                erro={estado.erros?.toleranciaValor}
+              />
+            </div>
+          </fieldset>
+
+          {insumos.length > 0 && (
+            <SelecaoDeProdutos
+              insumos={insumos}
+              erro={estado.erros?.insumoIds}
+            />
+          )}
+        </div>
+      </details>
 
       {estado.erro && (
         <p
@@ -196,5 +319,40 @@ export function FormularioRotina({
         </Link>
       </div>
     </form>
+  );
+}
+
+function SeletorDePessoa({
+  id,
+  rotulo,
+  pessoas,
+  erro,
+}: {
+  id: string;
+  rotulo: string;
+  pessoas: { id: string; nome: string }[];
+  erro?: string;
+}) {
+  return (
+    <div className="flex w-full flex-col gap-1.5">
+      <label htmlFor={id} className="text-ink-2 text-sm font-semibold">
+        {rotulo}
+      </label>
+      <select
+        id={id}
+        name={id}
+        defaultValue=""
+        aria-invalid={erro ? true : undefined}
+        className={ESTILO_SELECT}
+      >
+        <option value="">Qualquer pessoa</option>
+        {pessoas.map((p) => (
+          <option key={p.id} value={p.id}>
+            {p.nome}
+          </option>
+        ))}
+      </select>
+      {erro && <span className="text-bad text-sm">{erro}</span>}
+    </div>
   );
 }

@@ -6,7 +6,7 @@ import { Vazio } from "@/design-system/vazio";
  *
  * Não é um erro — é uma pergunta. Estoque é físico: a rede não tem câmara
  * fria, e "contar a rede" não significa nada. Em vez de mostrar uma tela vazia
- * ou um aviso técnico, a tela explica o porquê e diz onde clicar.
+ * ou um aviso técnico, a tela diz onde clicar.
  *
  * O seletor de unidade mora na BARRA LATERAL, logo abaixo da marca — e a
  * gaveta o leva junto no celular. Um texto que aponta para o lugar errado é
@@ -18,7 +18,7 @@ export function AvisoUnidade({ acao }: { acao: string }) {
       <Vazio
         icone="casa"
         titulo="Escolha uma unidade primeiro"
-        explicacao={`${acao} é coisa de loja, não de rede: a farinha que está na câmara fria de uma unidade não vira pizza na outra. Use o seletor de unidade no alto do menu à esquerda.`}
+        explicacao={`${acao} é por loja. Use o seletor de unidade no alto do menu.`}
       />
     </Cartao>
   );

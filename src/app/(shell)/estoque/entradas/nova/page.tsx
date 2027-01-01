@@ -33,9 +33,7 @@ export default async function PaginaNovaNota() {
       <h1 className="text-2xl font-semibold tracking-tight">
         Nova nota de entrada
       </h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        {contexto.unidadeAtiva.nome} · nada entra no estoque até você lançar
-      </p>
+      <p className="text-ink-3 mt-1 text-sm">{contexto.unidadeAtiva.nome}</p>
 
       <div className="mt-6">
         <FormularioNota

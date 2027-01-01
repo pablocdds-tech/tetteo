@@ -2,27 +2,45 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 
 import { obterContexto, pode } from "@/core/sessao/contexto";
-import { Botao } from "@/design-system/botao";
-import { formatarMoeda, formatarQuantidade, lerNumeroBr } from "@/lib/numero";
-import { sigla } from "@/lib/unidades";
+import { estiloDeBotao } from "@/design-system/botao";
+import { CabecalhoDePagina } from "@/design-system/cabecalho-de-pagina";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
-import { SeletorDeCmv } from "@/modules/estoque/components/seletor-de-cmv";
-import { percentualDoCmv } from "@/modules/estoque/schemas/cmv";
 import {
-  calcularCmvDoPeriodo,
-  contagensParaCmv,
-} from "@/modules/estoque/services/cmv";
+  CartaoDoCmv,
+  DiagnosticoDoCmv,
+  HistoricoDoCmv,
+  MemoriaDeCalculo,
+  OndeOCustoEsta,
+  RealContraTeorico,
+} from "@/modules/estoque/components/cmv/quadros";
+import {
+  cmvDeUmPeriodo,
+  painelDeCmvDoEstoque,
+} from "@/modules/estoque/services/fechamento-cmv";
 
-const data = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
+/**
+ * O CMV.
+ *
+ * A tela responde, de cima para baixo, na ordem em que o dono pergunta:
+ * quanto está, se está na meta, quanto isso vale em dinheiro, se dá para
+ * confiar, o que mudou e por quê — e, para quem quer conferir, a conta
+ * inteira com a origem de cada número, recolhida em "Ver a conta".
+ *
+ * O recorte vai na URL (`?ver=mes`, `?semana=2027-01-04`, `?de=…&ate=…`):
+ * endereço que alguém mandou no WhatsApp abre no mesmo número.
+ */
+
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
 
 export default async function PaginaCmv({
   searchParams,
 }: {
-  searchParams: Promise<{ de?: string; ate?: string; faturamento?: string }>;
+  searchParams: Promise<{
+    ver?: string;
+    semana?: string;
+    de?: string;
+    ate?: string;
+  }>;
 }) {
   const contexto = await obterContexto();
   if (!contexto) redirect("/login");
@@ -30,296 +48,250 @@ export default async function PaginaCmv({
 
   if (!contexto.unidadeAtiva) {
     return (
-      <div className="mx-auto w-full max-w-5xl">
-        <h1 className="text-2xl font-semibold tracking-tight">CMV</h1>
-        <div className="mt-6">
-          <AvisoUnidade acao="Calcular CMV" />
-        </div>
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-4">
+        <CabecalhoDePagina titulo="CMV" />
+        <AvisoUnidade acao="Ver o CMV" />
       </div>
     );
   }
 
-  const { de, ate, faturamento } = await searchParams;
-  const contagens = await contagensParaCmv(contexto);
+  const { ver, semana, de, ate } = await searchParams;
+  const painel = await painelDeCmvDoEstoque(contexto);
+  const fuso = painel.configuracao.calendario.fuso;
+  const dataHora = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: fuso,
+  });
 
-  if (contagens.length < 2) {
-    return (
-      <div className="mx-auto w-full max-w-5xl">
-        <Cabecalho unidade={contexto.unidadeAtiva.nome} />
-        <div className="border-line-2 bg-surface-2 mt-6 rounded-xl border border-dashed px-6 py-10 text-center">
-          <p aria-hidden className="text-2xl opacity-50">
-            📉
-          </p>
-          <p className="mt-2 font-semibold">
-            {contagens.length === 0
-              ? "Ainda não há contagem fechada"
-              : "Falta a segunda contagem"}
-          </p>
-          <p className="text-ink-3 mx-auto mt-1 max-w-lg text-sm">
-            O CMV nasce da diferença entre duas fotos do estoque. Com{" "}
-            {contagens.length === 0 ? "nenhuma" : "uma"} contagem fechada ele
-            ainda não tem de onde partir — a primeira é o marco zero, e o número
-            aparece quando a segunda fechar.
-          </p>
-          <Link href="/estoque/contagens" className="mt-4 inline-block">
-            <Botao>Ir para Contagens</Botao>
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
-  // Sem escolha explícita, as duas mais recentes — o caso comum é "como foi a
-  // última semana", e ninguém deveria precisar clicar para ver isso.
-  const finalId = ate ?? contagens[0].id;
-  const pontaFinal = contagens.find((c) => c.id === finalId);
-  const inicialId =
-    de ??
-    contagens.find(
-      (c) =>
-        c.id !== finalId &&
-        c.local?.id === pontaFinal?.local?.id &&
-        pontaFinal &&
-        c.referencia < pontaFinal.referencia,
-    )?.id ??
-    "";
-
-  let resultado: Awaited<ReturnType<typeof calcularCmvDoPeriodo>> | null = null;
+  // ---- Qual período está aberto em detalhe ----
+  let detalhe = painel.semanaAnterior;
+  let diagnostico = painel.diagnosticoDaSemana;
+  let tituloDoDetalhe = "Semana anterior";
+  let recorte = "semana-anterior";
   let erro: string | null = null;
+
   try {
-    resultado = await calcularCmvDoPeriodo(contexto, inicialId, finalId);
+    if (semana && DIA.test(semana)) {
+      const r = await cmvDeUmPeriodo(contexto, { tipo: "SEMANA", dia: semana });
+      detalhe = r.atual;
+      diagnostico = r.diagnostico;
+      tituloDoDetalhe = `Semana de ${r.atual.periodo.rotulo}`;
+      recorte = "semana";
+    } else if (de && ate && DIA.test(de) && DIA.test(ate)) {
+      const r = await cmvDeUmPeriodo(contexto, {
+        tipo: "PERSONALIZADO",
+        de,
+        ate,
+      });
+      detalhe = r.atual;
+      diagnostico = r.diagnostico;
+      tituloDoDetalhe = `Período de ${r.atual.periodo.rotulo}`;
+      recorte = "periodo";
+    } else if (ver === "mes") {
+      detalhe = painel.mesAtual;
+      diagnostico = painel.diagnosticoDoMes;
+      tituloDoDetalhe = "Mês atual";
+      recorte = "mes";
+    } else if (ver === "mes-anterior") {
+      detalhe = painel.mesAnterior;
+      tituloDoDetalhe = "Mês anterior";
+      recorte = "mes-anterior";
+    } else if (ver === "semana-atual") {
+      detalhe = painel.semanaAtual;
+      tituloDoDetalhe = "Semana atual";
+      recorte = "semana-atual";
+    } else if (ver === "ano") {
+      detalhe = painel.ano;
+      tituloDoDetalhe = "Acumulado do ano";
+      recorte = "ano";
+    }
   } catch (e) {
-    erro = e instanceof Error ? e.message : "Não foi possível calcular.";
+    erro =
+      e instanceof Error ? e.message : "Não foi possível apurar esse período.";
   }
 
-  const faturado = faturamento ? (lerNumeroBr(faturamento) ?? 0) : 0;
-  const percentual = resultado
-    ? percentualDoCmv(resultado.cmv, faturado)
-    : null;
+  const podeFechar = pode(contexto, "estoque.conferir");
+  const semanaDoFechamento = painel.semanaAnterior.periodo.primeiroDia;
+
+  const RECORTES = [
+    ["semana-atual", "Semana atual", "/estoque/cmv?ver=semana-atual"],
+    ["semana-anterior", "Semana anterior", "/estoque/cmv"],
+    ["mes", "Mês atual", "/estoque/cmv?ver=mes"],
+    ["mes-anterior", "Mês anterior", "/estoque/cmv?ver=mes-anterior"],
+    ["ano", "Ano", "/estoque/cmv?ver=ano"],
+  ] as const;
 
   return (
-    <div className="mx-auto w-full max-w-5xl">
-      <Cabecalho unidade={contexto.unidadeAtiva.nome} />
+    <div className="mx-auto flex w-full max-w-[var(--width-data)] flex-col gap-4">
+      <CabecalhoDePagina
+        titulo="CMV"
+        contexto={contexto.unidadeAtiva.nome}
+        controles={
+          <Link
+            href="/estoque/cmv/configuracao"
+            className={`${estiloDeBotao("fantasma", "medio")} h-11`}
+          >
+            Configurar
+          </Link>
+        }
+        acao={
+          podeFechar ? (
+            <Link
+              href={`/estoque/cmv/fechamento?semana=${semanaDoFechamento}`}
+              className={`${estiloDeBotao("primario", "medio")} h-11`}
+            >
+              Fechar a semana
+            </Link>
+          ) : undefined
+        }
+      />
 
-      <div className="mt-6">
-        <SeletorDeCmv
-          contagens={contagens.map((c) => ({
-            id: c.id,
-            rotulo: `${data.format(c.referencia)}${c.descricao ? ` · ${c.descricao}` : ""}${c.local ? ` · ${c.local.nome}` : ""} (${c._count.itens} itens)`,
-          }))}
-          de={inicialId}
-          ate={finalId}
-          faturamento={faturamento ?? ""}
+      {/* ---- Em dez segundos: mês, semana e o que está em andamento ---- */}
+      <div className="grid min-w-0 grid-cols-1 gap-4 md:grid-cols-3">
+        <CartaoDoCmv
+          titulo="CMV do mês"
+          periodo={painel.mesAtual}
+          href="/estoque/cmv?ver=mes#conta"
+          destaque
+        />
+        <CartaoDoCmv
+          titulo="CMV da semana anterior"
+          periodo={painel.semanaAnterior}
+          href="/estoque/cmv#conta"
+          destaque
+        />
+        <CartaoDoCmv
+          titulo="Semana atual"
+          periodo={painel.semanaAtual}
+          href="/estoque/cmv?ver=semana-atual#conta"
         />
       </div>
+
+      <div className="desk:grid-cols-[3fr_2fr] grid min-w-0 grid-cols-1 items-start gap-4">
+        <HistoricoDoCmv
+          pontos={painel.historico}
+          metaBps={painel.configuracao.regras.metaBps}
+          consolidadoBps={painel.consolidado12Semanas.percentualBps}
+        />
+        <RealContraTeorico periodo={detalhe} />
+      </div>
+
+      {/* ---- O período em detalhe ---- */}
+      <nav
+        aria-label="Período em detalhe"
+        className="mt-2 flex flex-wrap gap-2"
+      >
+        {RECORTES.map(([valor, rotulo, href]) => (
+          <Link
+            key={valor}
+            href={`${href}#conta`}
+            aria-current={recorte === valor ? "page" : undefined}
+            className={`inline-flex h-11 items-center rounded-full border px-4 text-sm font-semibold transition-colors duration-150 ${
+              recorte === valor
+                ? "border-accent bg-accent-sub text-accent"
+                : "border-line-2 bg-surface text-ink-2"
+            }`}
+          >
+            {rotulo}
+          </Link>
+        ))}
+      </nav>
+
+      <form
+        action="/estoque/cmv"
+        className="flex flex-wrap items-end gap-3"
+        aria-label="Período personalizado"
+      >
+        <label className="text-ink-2 flex flex-col gap-1 text-sm leading-5">
+          De
+          <input
+            type="date"
+            name="de"
+            defaultValue={de ?? ""}
+            required
+            className="border-line-2 bg-surface text-ink h-11 rounded-md border px-3 text-base"
+          />
+        </label>
+        <label className="text-ink-2 flex flex-col gap-1 text-sm leading-5">
+          Até
+          <input
+            type="date"
+            name="ate"
+            defaultValue={ate ?? ""}
+            required
+            className="border-line-2 bg-surface text-ink h-11 rounded-md border px-3 text-base"
+          />
+        </label>
+        <button
+          type="submit"
+          className={`${estiloDeBotao("secundario", "medio")} h-11`}
+        >
+          Ver período
+        </button>
+      </form>
 
       {erro && (
         <p
           role="alert"
-          className="bg-bad-sub text-bad mt-6 rounded-md px-3 py-2 text-sm"
+          className="bg-bad-sub text-bad rounded-md px-3 py-2 text-sm leading-5"
         >
           {erro}
         </p>
       )}
 
-      {resultado && (
-        <>
-          {/* A CONTA, escrita como se faz no papel. Mostrar só o resultado
-              obrigaria a confiar; mostrar as parcelas deixa conferir. */}
-          <div className="border-line bg-surface-2 mt-6 rounded-xl border px-5 py-5">
-            <dl className="mx-auto max-w-md">
-              <Parcela
-                rotulo={`Estoque em ${data.format(resultado.periodo.inicial.referencia)}`}
-                valor={resultado.valorInicial}
-              />
-              <Parcela
-                rotulo={`+ Compras do período (${resultado.periodo.notas} ${resultado.periodo.notas === 1 ? "item" : "itens"} de nota)`}
-                valor={resultado.valorComprado}
-              />
-              <Parcela
-                rotulo={`− Estoque em ${data.format(resultado.periodo.final.referencia)}`}
-                valor={-resultado.valorFinal}
-              />
+      <h2
+        id="conta"
+        className="text-ink scroll-mt-20 text-[20px] leading-7 font-semibold tracking-tight"
+      >
+        {tituloDoDetalhe}
+        <span className="text-ink-3 ml-2 text-sm leading-5 font-normal">
+          {detalhe.periodo.rotulo}
+        </span>
+      </h2>
 
-              <div className="border-line-2 mt-2 flex items-baseline justify-between border-t pt-3">
-                <dt className="font-semibold">
-                  CMV de {resultado.periodo.dias}{" "}
-                  {resultado.periodo.dias === 1 ? "dia" : "dias"}
-                </dt>
-                <dd className="text-2xl font-semibold tabular-nums">
-                  {formatarMoeda(resultado.cmv)}
-                </dd>
-              </div>
-
-              {percentual !== null && (
-                <div className="mt-1 flex items-baseline justify-between">
-                  <dt className="text-ink-3 text-sm">sobre o faturamento</dt>
-                  <dd className="text-ink-2 text-lg font-semibold tabular-nums">
-                    {percentual.toLocaleString("pt-BR", {
-                      minimumFractionDigits: 1,
-                      maximumFractionDigits: 1,
-                    })}
-                    %
-                  </dd>
-                </div>
-              )}
-            </dl>
-          </div>
-
-          {resultado.suspeitas.length > 0 && (
-            <div className="border-bad bg-bad-sub mt-6 rounded-xl border px-5 py-4">
-              <p className="text-bad font-semibold">
-                {resultado.suspeitas.length}{" "}
-                {resultado.suspeitas.length === 1
-                  ? "item saiu"
-                  : "itens saíram"}{" "}
-                negativo
-              </p>
-              <p className="text-ink-2 mt-1 text-sm">
-                Sobrou mais do que existia. Quase sempre é contagem errada,
-                embalagem convertida errado, ou nota que ainda não foi lançada.
-                Enquanto não for resolvido, o CMV está abaixo do real.
-              </p>
-              <p className="text-ink-2 mt-2 text-sm">
-                {resultado.suspeitas.map((s) => s.nome).join(" · ")}
-              </p>
-            </div>
-          )}
-
-          {resultado.foraDoCalculo.length > 0 && (
-            <div className="border-line bg-surface-2 mt-4 rounded-xl border px-5 py-4">
-              <p className="font-semibold">
-                {resultado.foraDoCalculo.length}{" "}
-                {resultado.foraDoCalculo.length === 1
-                  ? "item ficou"
-                  : "itens ficaram"}{" "}
-                de fora
-              </p>
-              <p className="text-ink-3 mt-1 text-sm">
-                Só entram no cálculo os insumos contados nas duas pontas. Um
-                item contado só numa delas apareceria como consumo inventado.
-              </p>
-              <details className="mt-2">
-                <summary className="text-ink-2 cursor-pointer text-sm">
-                  Ver quais
-                </summary>
-                <ul className="text-ink-3 mt-2 space-y-0.5 text-sm">
-                  {resultado.foraDoCalculo.map((f) => (
-                    <li key={f.nome}>
-                      {f.nome} — {f.motivo}
-                    </li>
-                  ))}
-                </ul>
-              </details>
-            </div>
-          )}
-
-          <section className="mt-8">
-            <h2 className="mb-1 font-semibold">Onde o custo está</h2>
-            <p className="text-ink-3 mb-3 text-sm">
-              Do maior para o menor. Os primeiros itens costumam responder pela
-              maior parte do CMV — é neles que negociar preço muda o resultado.
-            </p>
-
-            <div className="border-line overflow-x-auto rounded-xl border">
-              <table className="w-full min-w-[720px] text-sm">
-                <thead>
-                  <tr className="bg-surface-2 border-line border-b">
-                    <th className="text-ink-3 px-4 py-2.5 text-left text-xs font-semibold uppercase">
-                      Insumo
-                    </th>
-                    <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
-                      Inicial
-                    </th>
-                    <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
-                      Comprado
-                    </th>
-                    <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
-                      Final
-                    </th>
-                    <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
-                      Consumo
-                    </th>
-                    <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
-                      CMV
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {resultado.linhas.map((l) => (
-                    <tr
-                      key={l.insumoId}
-                      className={`border-line border-b last:border-b-0 ${l.consumo < 0 ? "bg-bad-sub" : ""}`}
-                    >
-                      <td className="px-4 py-2.5">
-                        <span className="text-ink block font-medium">
-                          {l.nome}
-                        </span>
-                        {l.categoria && (
-                          <span className="text-ink-3 block text-xs">
-                            {l.categoria}
-                          </span>
-                        )}
-                      </td>
-                      <td className="text-ink-3 px-4 py-2.5 text-right tabular-nums">
-                        {formatarQuantidade(l.inicial)}
-                      </td>
-                      <td className="text-ink-3 px-4 py-2.5 text-right tabular-nums">
-                        {l.comprado > 0 ? formatarQuantidade(l.comprado) : "—"}
-                      </td>
-                      <td className="text-ink-3 px-4 py-2.5 text-right tabular-nums">
-                        {formatarQuantidade(l.final)}
-                      </td>
-                      <td
-                        className={`px-4 py-2.5 text-right tabular-nums ${l.consumo < 0 ? "text-bad font-semibold" : "text-ink-2"}`}
-                      >
-                        {formatarQuantidade(l.consumo)}{" "}
-                        <span className="text-ink-3">{sigla(l.unidade)}</span>
-                      </td>
-                      <td className="text-ink px-4 py-2.5 text-right font-medium tabular-nums">
-                        {formatarMoeda(l.cmv)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot>
-                  <tr className="bg-surface-2 border-line border-t">
-                    <td
-                      colSpan={5}
-                      className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase"
-                    >
-                      Total
-                    </td>
-                    <td className="text-ink px-4 py-2.5 text-right font-semibold tabular-nums">
-                      {formatarMoeda(resultado.cmv)}
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
+      {detalhe.apuracao.faltas.length > 0 &&
+        detalhe.apuracao.tipo !== "INDISPONIVEL" && (
+          <section
+            aria-label="O que falta"
+            className="border-warn/30 bg-warn-sub rounded-xl border px-4 py-3"
+          >
+            <ul className="flex flex-col gap-2">
+              {detalhe.apuracao.faltas.map((f) => (
+                <li key={f.codigo} className="text-ink text-sm leading-5">
+                  {f.texto}{" "}
+                  <Link
+                    href={f.acao.rota}
+                    className="text-accent font-semibold underline underline-offset-2"
+                  >
+                    {f.acao.rotulo}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </section>
-        </>
-      )}
-    </div>
-  );
-}
+        )}
 
-function Parcela({ rotulo, valor }: { rotulo: string; valor: number }) {
-  return (
-    <div className="flex items-baseline justify-between gap-4 py-1">
-      <dt className="text-ink-2 min-w-0 text-sm">{rotulo}</dt>
-      <dd className="flex-none tabular-nums">{formatarMoeda(valor)}</dd>
-    </div>
-  );
-}
+      <div className="desk:grid-cols-2 grid min-w-0 grid-cols-1 items-start gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
+          {detalhe.apuracao.tipo === "INDISPONIVEL" ? (
+            <CartaoDoCmv titulo={tituloDoDetalhe} periodo={detalhe} />
+          ) : (
+            <MemoriaDeCalculo periodo={detalhe} dataHora={dataHora} />
+          )}
+          <DiagnosticoDoCmv diagnostico={diagnostico} titulo="O que mudou" />
+        </div>
+        <OndeOCustoEsta periodo={detalhe} />
+      </div>
 
-function Cabecalho({ unidade }: { unidade: string }) {
-  return (
-    <div>
-      <h1 className="text-2xl font-semibold tracking-tight">CMV</h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        Custo da mercadoria vendida · {unidade}
-      </p>
+      <Link
+        href="/estoque/cmv/comparar"
+        className="text-accent inline-flex min-h-11 items-center self-start text-sm leading-5 font-semibold underline underline-offset-2"
+      >
+        Comparar duas contagens
+      </Link>
     </div>
   );
 }

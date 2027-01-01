@@ -4,9 +4,11 @@ import { useActionState, useRef, useState } from "react";
 
 import { Botao } from "@/design-system/botao";
 import { Campo } from "@/design-system/campo";
+import { formatarQuantidade, lerNumeroBr } from "@/lib/numero";
 import { sigla } from "@/lib/unidades";
 
 import { adicionarItemAcao, type EstadoFormulario } from "../acoes";
+import { previaDoItem } from "../schemas/nota";
 
 export type InsumoDaLista = {
   id: string;
@@ -54,14 +56,16 @@ export function FormularioItemNota({
     ? (insumo.unidadeRotulo ?? sigla(insumo.unidadeMedida))
     : "";
 
-  const numero = (t: string) => {
-    const n = Number(t.trim().replace(/\./g, "").replace(",", "."));
-    return Number.isNaN(n) ? 0 : n;
-  };
-
-  const base = numero(quantidade) * (numero(fator) || 1);
-  const unitario = base > 0 ? numero(valor) / base : 0;
-  const emEmbalagem = numero(fator) !== 1 && numero(fator) > 0;
+  // A conta é de `schemas/nota.ts`, com o mesmo leitor de número do servidor:
+  // a prévia e o que é gravado não podem discordar.
+  const previa = previaDoItem(
+    quantidade,
+    fator === "outra" ? "1" : fator,
+    valor,
+  );
+  const fatorLido = lerNumeroBr(fator);
+  const emEmbalagem =
+    typeof fatorLido === "number" && fatorLido > 0 && fatorLido !== 1;
 
   return (
     <form
@@ -96,7 +100,7 @@ export function FormularioItemNota({
             setFator(escolhido?.embalagens[0]?.fator ?? "1");
           }}
           required
-          className="border-line-2 bg-surface text-ink focus:border-accent h-10 w-full rounded-md border px-3 text-base focus:shadow-[0_0_0_3px_var(--accent-sub)] focus:outline-none"
+          className="border-line-2 bg-surface text-ink focus:border-accent h-10 w-full rounded-md border px-3 text-base focus:shadow-[0_0_0_3px_var(--accent-sub)] focus:outline-none max-md:h-11"
         >
           <option value="">Escolha…</option>
           {insumos.map((i) => (
@@ -123,7 +127,7 @@ export function FormularioItemNota({
               id="fatorConversao"
               value={fator}
               onChange={(e) => setFator(e.target.value)}
-              className="border-line-2 bg-surface text-ink focus:border-accent h-10 min-w-[180px] flex-1 rounded-md border px-3 text-base focus:outline-none"
+              className="border-line-2 bg-surface text-ink focus:border-accent h-10 min-w-[180px] flex-1 rounded-md border px-3 text-base focus:outline-none max-md:h-11"
             >
               <option value="1">Direto em {unidade}</option>
               {insumo.embalagens.map((e) => (
@@ -141,7 +145,7 @@ export function FormularioItemNota({
                 <input
                   name="embalagemNome"
                   placeholder="Ex.: Caixa 10kg"
-                  className="border-line-2 bg-surface text-ink focus:border-accent h-10 min-w-0 flex-1 rounded-md border px-3 text-base focus:outline-none"
+                  className="border-line-2 bg-surface text-ink focus:border-accent h-10 min-w-0 flex-1 rounded-md border px-3 text-base focus:outline-none max-md:h-11"
                 />
                 <input
                   inputMode="decimal"
@@ -149,7 +153,7 @@ export function FormularioItemNota({
                   onChange={(e) => setFator(e.target.value)}
                   placeholder="10"
                   aria-label={`Quantos ${unidade} vêm dentro`}
-                  className="border-line-2 bg-surface text-ink focus:border-accent h-10 w-20 rounded-md border px-3 text-right text-base tabular-nums focus:outline-none"
+                  className="border-line-2 bg-surface text-ink focus:border-accent h-10 w-20 rounded-md border px-3 text-right text-base tabular-nums focus:outline-none max-md:h-11"
                 />
                 <span className="text-ink-3 text-sm">{unidade}</span>
               </div>
@@ -169,8 +173,7 @@ export function FormularioItemNota({
                 name="salvarEmbalagem"
                 className="accent-accent size-4"
               />
-              Guardar esta embalagem no insumo, para a próxima nota já vir
-              pronta
+              Guardar esta embalagem no insumo
             </label>
           )}
           {estado.erros?.embalagemNome && (
@@ -191,6 +194,7 @@ export function FormularioItemNota({
           value={quantidade}
           onChange={(e) => setQuantidade(e.target.value)}
           erro={estado.erros?.quantidadeNota}
+          className="max-md:h-11"
           required
         />
         <Campo
@@ -200,25 +204,37 @@ export function FormularioItemNota({
           value={valor}
           onChange={(e) => setValor(e.target.value)}
           erro={estado.erros?.valorTotal}
-          ajuda="Como está no papel, não o preço unitário."
+          ajuda="Não é o preço unitário."
+          className="max-md:h-11"
           required
         />
       </div>
 
+      {/* A validade é da MERCADORIA que chegou, não do cadastro: quem está com
+          a embalagem na mão lê a data. Em branco não cria aviso nenhum. */}
+      <Campo
+        rotulo="Validade (opcional)"
+        name="venceEm"
+        type="date"
+        erro={estado.erros?.venceEm}
+        ajuda="A data impressa na embalagem."
+        className="max-md:h-11 sm:max-w-56"
+      />
+
       {/* A conferência antes de gravar: é aqui que um erro de conversão fica
           visível, enquanto ainda dá para corrigir sem procurar. */}
-      {insumo && base > 0 && (
+      {insumo && previa && (
         <p className="text-ink-2 bg-surface rounded-md px-3 py-2 text-sm tabular-nums">
           Entram{" "}
           <strong>
-            {base.toLocaleString("pt-BR")} {unidade}
+            {formatarQuantidade(previa.baseMilesimos / 1000)} {unidade}
           </strong>
-          {unitario > 0 && (
+          {previa.custoUnitarioExato !== null && (
             <>
               {" "}
               a{" "}
               <strong>
-                {unitario.toLocaleString("pt-BR", {
+                {(previa.custoUnitarioExato / 10_000).toLocaleString("pt-BR", {
                   style: "currency",
                   currency: "BRL",
                   maximumFractionDigits: 4,
@@ -240,7 +256,7 @@ export function FormularioItemNota({
       )}
 
       <div>
-        <Botao type="submit" carregando={enviando}>
+        <Botao type="submit" carregando={enviando} className="max-md:h-11">
           Acrescentar item
         </Botao>
       </div>

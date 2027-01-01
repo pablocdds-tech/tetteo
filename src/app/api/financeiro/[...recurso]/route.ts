@@ -21,6 +21,18 @@ import {
   salvarPessoaIntegrada,
   salvarPlanoIntegrado,
 } from "@/modules/financeiro/services/integrado";
+import {
+  cancelarGrupoDeParcelas,
+  grupoDeParcelas,
+  salvarLancamentoParcelado,
+} from "@/modules/financeiro/services/parcelas";
+import {
+  cancelarCompraNoCartao,
+  lancarCompraNoCartao,
+  pagarFatura,
+  salvarCartao,
+} from "@/modules/financeiro/services/cartoes";
+import { salvarTaxaDeCanal } from "@/modules/financeiro/services/canais";
 
 export const runtime = "nodejs";
 function resposta(dados: unknown, status = 200) {
@@ -48,6 +60,9 @@ export async function GET(
     const { recurso } = await params;
     if (recurso.length === 1 && recurso[0] === "recebimentos-pdv")
       return resposta(await consultarRecebimentosPdv(ctx));
+    // Acréscimo: o grupo de parcelas de um lançamento (somente leitura).
+    if (recurso.length === 2 && recurso[0] === "grupo")
+      return resposta(await grupoDeParcelas(ctx, recurso[1]));
     if (!(
       (recurso.length === 1 && recurso[0] === "base") ||
       (recurso.length === 2 && recurso[0] === "lancamentos")
@@ -137,6 +152,9 @@ export async function POST(
         return resposta(await processarRecebimentosPdv(ctx));
       case "lancamentos":
         return resposta(await salvarLancamentoIntegrado(ctx, d));
+      // Acréscimo: N parcelas (ou a conta de uma nota de entrada) numa transação.
+      case "parcelas":
+        return resposta(await salvarLancamentoParcelado(ctx, d));
       case "pessoas":
         return resposta(await salvarPessoaIntegrada(ctx, d));
       case "planos":
@@ -151,6 +169,27 @@ export async function POST(
         return resposta(await estornarBaixaIntegrada(ctx, id()));
       case "cancelar":
         return resposta(await cancelarIntegrado(ctx, id()));
+      // Acréscimo: cancela de uma vez as parcelas em aberto de um grupo.
+      case "cancelar-grupo": {
+        const r = await cancelarGrupoDeParcelas(ctx, d);
+        return resposta({
+          ...r,
+          mensagem: r.canceladas
+            ? `${r.canceladas} ${r.canceladas === 1 ? "parcela cancelada" : "parcelas canceladas"}${r.preservadas ? `; ${r.preservadas} já ${r.preservadas === 1 ? "baixada ficou" : "baixadas ficaram"} como estava${r.preservadas === 1 ? "" : "m"}` : ""}.`
+            : "Nenhuma parcela em aberto para cancelar.",
+        });
+      }
+      // Acréscimos: cartões de crédito, faturas e taxa por canal.
+      case "cartoes":
+        return resposta(await salvarCartao(ctx, d));
+      case "compras-no-cartao":
+        return resposta(await lancarCompraNoCartao(ctx, d));
+      case "cancelar-compra-no-cartao":
+        return resposta(await cancelarCompraNoCartao(ctx, id()));
+      case "pagar-fatura":
+        return resposta(await pagarFatura(ctx, d));
+      case "taxas-de-canal":
+        return resposta(await salvarTaxaDeCanal(ctx, d));
       case "transferencias":
         return resposta(await criarTransferenciaIntegrada(ctx, d));
       case "pendencias":

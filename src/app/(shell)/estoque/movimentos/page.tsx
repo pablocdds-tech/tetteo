@@ -6,12 +6,18 @@ import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { PainelDeMovimentos } from "@/modules/estoque/components/painel-de-movimentos";
 import { listarInsumos } from "@/modules/cardapio/services/insumos";
 import {
+  calendarioDaLoja,
   listarMovimentos,
   perdasDoPeriodo,
 } from "@/modules/estoque/services/movimentos";
 import { listarLocais } from "@/modules/estoque/services/rotinas";
+import { mesDe } from "@/server/cmv/periodo";
 
-export default async function PaginaMovimentos() {
+export default async function PaginaMovimentos({
+  searchParams,
+}: {
+  searchParams: Promise<{ insumo?: string }>;
+}) {
   const contexto = await obterContexto();
   if (!contexto) redirect("/login");
   if (!pode(contexto, "estoque.ver")) notFound();
@@ -29,16 +35,30 @@ export default async function PaginaMovimentos() {
 
   const podeVerValor = pode(contexto, "estoque.custos");
   const agora = new Date();
-  const inicioDoMes = new Date(agora.getFullYear(), agora.getMonth(), 1);
+  // O mês da LOJA (fuso e hora de corte), não o do servidor: às 22h do dia 31
+  // em Mossoró já é dia 1º em UTC, e as perdas do mês zerariam três horas
+  // antes da virada.
+  const calendario = await calendarioDaLoja(contexto.unidadeAtiva.id);
+  const inicioDoMes = mesDe(agora, calendario).inicio;
+
+  // `?insumo=<id>`: a conferência da contagem liga para cá.
+  const { insumo: insumoPedido } = await searchParams;
+  const insumoId =
+    typeof insumoPedido === "string" && /^[a-z0-9]{1,40}$/i.test(insumoPedido)
+      ? insumoPedido
+      : undefined;
 
   const [movimentos, insumos, locais, perdas] = await Promise.all([
-    listarMovimentos(contexto),
+    listarMovimentos(contexto, insumoId ? { insumoId } : {}),
     listarInsumos(contexto),
     listarLocais(contexto),
     podeVerValor
       ? perdasDoPeriodo(contexto, inicioDoMes, agora)
       : Promise.resolve(null),
   ]);
+  const filtrado = insumoId
+    ? (insumos.find((i) => i.id === insumoId) ?? null)
+    : null;
 
   return (
     <div className="mx-auto w-full max-w-4xl">
@@ -78,6 +98,12 @@ export default async function PaginaMovimentos() {
           locais={locais}
           podeRegistrar={pode(contexto, "estoque.contar")}
           podeVerValor={podeVerValor}
+          fuso={calendario.fuso}
+          filtro={
+            insumoId
+              ? { insumoId, nome: filtrado?.nome ?? "insumo não encontrado" }
+              : null
+          }
         />
       </div>
     </div>
@@ -88,11 +114,7 @@ function Cabecalho({ unidade }: { unidade?: string }) {
   return (
     <div>
       <h1 className="text-2xl font-semibold tracking-tight">Movimentos</h1>
-      <p className="text-ink-3 mt-1 text-sm">
-        {unidade
-          ? `Tudo que entrou, saiu e mudou de lugar · ${unidade}`
-          : "Tudo que entrou, saiu e mudou de lugar"}
-      </p>
+      {unidade && <p className="text-ink-3 mt-1 text-sm">{unidade}</p>}
     </div>
   );
 }

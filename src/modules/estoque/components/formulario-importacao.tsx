@@ -78,11 +78,10 @@ export function FormularioImportacao() {
             Cole a planilha aqui
           </label>
           <p className="text-ink-3 -mt-2 text-sm">
-            Abra a planilha, selecione tudo (Ctrl+A), copie (Ctrl+C) e cole
-            aqui. A primeira linha precisa ser o título das colunas — o sistema
-            procura por <strong>Produto</strong>, <strong>Unidade</strong>,{" "}
-            <strong>Quantidade</strong>, <strong>Preço</strong>,{" "}
-            <strong>Estoque mínimo</strong> e <strong>Categorias</strong>.
+            Com a linha de títulos: <strong>Produto</strong>,{" "}
+            <strong>Unidade</strong>, <strong>Quantidade</strong>,{" "}
+            <strong>Preço</strong>, <strong>Estoque mínimo</strong> e{" "}
+            <strong>Categorias</strong>.
           </p>
 
           <textarea
@@ -132,9 +131,7 @@ export function FormularioImportacao() {
                 {fundidos.length} produtos estavam cadastrados em dobro
               </h2>
               <p className="text-ink-3 mt-1 mb-3 text-sm">
-                Eram linhas separadas por causa do lugar escrito no nome. Viram
-                um produto só, com saldo por lugar — assim &quot;quantas eu
-                tenho?&quot; passa a ter uma resposta.
+                Viram um produto só, com saldo por lugar.
               </p>
               <div className="border-line divide-line max-h-80 divide-y overflow-y-auto rounded-xl border">
                 {fundidos.map((i) => (
@@ -170,7 +167,7 @@ export function FormularioImportacao() {
                 observação
               </h2>
               <p className="text-ink-3 mt-1 mb-3 text-sm">
-                Nada impede a importação. São coisas que valem corrigir depois.
+                Não impedem a importação.
               </p>
               <div className="border-line divide-line max-h-64 divide-y overflow-y-auto rounded-xl border">
                 {comAviso.map((i) => (

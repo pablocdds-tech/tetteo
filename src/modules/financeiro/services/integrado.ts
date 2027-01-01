@@ -13,6 +13,7 @@ import {
   diaNoFuso,
   cnpjValido,
 } from "../schemas/bancos";
+import { CHAVE_DE_FATURA } from "../schemas/cartoes";
 import {
   encontrarCandidatos,
   valorLiquido,
@@ -26,6 +27,13 @@ import {
   planoIntegrado,
   transferenciaIntegrada,
 } from "../schemas/financeiro-integrado";
+import {
+  diaDoVencimento,
+  diasDoRecorte,
+  filtroDeVencimento,
+  montarVisaoGeral,
+} from "../schemas/visao-geral";
+import { fusoDaUnidade, titulosAbertos } from "./titulos-abertos";
 
 type Tx = Prisma.TransactionClient;
 export function exigirDiretor(ctx: ContextoSessao) {
@@ -87,7 +95,7 @@ function json(v: unknown): Prisma.InputJsonValue {
     JSON.stringify(v, (_k, n) => (typeof n === "bigint" ? n.toString() : n)),
   );
 }
-async function auditar(
+export async function auditar(
   tx: Tx,
   ctx: ContextoSessao,
   entidade: string,
@@ -190,12 +198,64 @@ export async function consultarFinanceiro(
           ],
         }
       : {};
+    const fuso = await fusoDaUnidade(tx, unidadeId);
+    const hoje = diaNoFuso(new Date(), fuso);
+    // Filtros acrescentados pela visão geral e pela DRE. Todos opcionais:
+    // sem eles a consulta é exatamente a de antes.
+    const extras: Prisma.LancamentoWhereInput[] = [];
+    if (filtro.recorte) {
+      const { de, ate } = diasDoRecorte(filtro.recorte, hoje);
+      const f = filtroDeVencimento(de, ate, fuso);
+      extras.push({
+        OR: [
+          {
+            AND: [
+              {
+                vencimento: {
+                  ...(f.gte ? { gte: f.gte } : {}),
+                  ...(f.lt ? { lt: f.lt } : {}),
+                },
+              },
+              ...(f.excluir.length
+                ? [{ vencimento: { notIn: f.excluir } }]
+                : []),
+            ],
+          },
+          ...(f.incluir.length ? [{ vencimento: { in: f.incluir } }] : []),
+        ],
+      });
+    }
+    if (filtro.pendencia === "sem-categoria")
+      extras.push({ categoriaId: null, status: { not: "CANCELADO" } });
+    if (filtro.pendencia === "sem-empresa")
+      extras.push({ empresaId: null, status: { not: "CANCELADO" } });
+    if (filtro.pendencia === "sem-grupo-dre")
+      extras.push({
+        status: { not: "CANCELADO" },
+        OR: [{ categoriaId: null }, { categoria: { grupoDre: null } }],
+      });
+    if (filtro.pendencia === "sem-competencia")
+      extras.push({ competencia: null, status: { not: "CANCELADO" } });
+    if (filtro.categoriaId) extras.push({ categoriaId: filtro.categoriaId });
+    if (filtro.grupoDre)
+      extras.push({ categoria: { grupoDre: filtro.grupoDre } });
+    if (filtro.dre)
+      extras.push({
+        status: { not: "CANCELADO" },
+        composeDre: true,
+        OR: [{ categoriaId: null }, { categoria: { entraDre: true } }],
+      });
     const where: Prisma.LancamentoWhereInput = {
       unidadeId,
       ...visivel(ctx),
       ...busca,
+      ...(extras.length ? { AND: extras } : {}),
       ...(filtro.direcao ? { direcao: filtro.direcao } : {}),
-      ...(filtro.status ? { status: filtro.status } : {}),
+      ...(filtro.recorte
+        ? { status: "ABERTO" }
+        : filtro.status
+          ? { status: filtro.status }
+          : {}),
       ...(filtro.empresaId ? { empresaId: filtro.empresaId } : {}),
       ...((filtro.de || filtro.ate) && filtro.baseData !== "pagamento"
         ? {
@@ -327,12 +387,6 @@ export async function consultarFinanceiro(
         fluxo[l.direcao === "RECEBER" ? "entradas" : "saidas"] += centavos(
           l.valorQuitado ?? 0,
         );
-    const fuso = (
-      await tx.unidade.findUniqueOrThrow({
-        where: { id: unidadeId },
-        select: { fusoHorario: true },
-      })
-    ).fusoHorario;
     const antigasSaldo = await tx.lancamento.findMany({
       where: {
         unidadeId,
@@ -347,7 +401,7 @@ export async function consultarFinanceiro(
         quitadoEm: true,
       },
     });
-    const hojeSaldo = diaNoFuso(new Date(), fuso);
+    const hojeSaldo = hoje;
     const saldos = contas.map((c) => {
       const corte = diaNoFuso(c.iniciadaEm, fuso);
       const noSaldo = (data: Date) =>
@@ -398,9 +452,26 @@ export async function consultarFinanceiro(
           )
         : null,
       fluxo: { entradas: reais(fluxo.entradas), saidas: reais(fluxo.saidas) },
-      lancamentos: lancamentos.map(paraLista),
+      lancamentos: lancamentos.map((l) => ({
+        ...paraLista(l),
+        diaVencimento: diaDoVencimento(l.vencimento, fuso),
+      })),
       total,
       filtro,
+      hoje,
+      fuso,
+      // Os totais dos filtros rápidos: tudo o que está em aberto na unidade
+      // (e na empresa filtrada), independente da busca e da página.
+      recortes: montarVisaoGeral({
+        hoje,
+        saldoCentavos: null,
+        titulos: await titulosAbertos(tx, {
+          unidadeId,
+          verRestritos: ctx.ehDiretor,
+          fuso,
+          empresaId: filtro.empresaId || null,
+        }),
+      }),
       pessoas,
       planos,
       centros,
@@ -445,8 +516,82 @@ export async function detalheFinanceiro(ctx: ContextoSessao, id: string) {
       include: incluirLancamento,
     });
     if (!l) throw new Error("Lançamento não encontrado.");
-    return paraLista(l);
+    return {
+      ...paraLista(l),
+      diaVencimento: diaDoVencimento(
+        l.vencimento,
+        await fusoDaUnidade(tx, unidadeId),
+      ),
+    };
   });
+}
+
+/**
+ * As referências de um lançamento — empresa, plano compatível com a operação,
+ * pessoa, centro de custo OU regra de rateio — conferidas na unidade ativa.
+ * Compartilhada pelo lançamento único e pelo parcelado, para que os dois
+ * recusem exatamente as mesmas coisas com as mesmas palavras.
+ */
+export async function validarReferenciasDoLancamento(
+  tx: Tx,
+  ctx: ContextoSessao,
+  unidadeId: string,
+  dados: {
+    empresaId: string;
+    categoriaId: string;
+    direcao: "PAGAR" | "RECEBER";
+    pessoaId: string | null;
+    centroCustoId: string | null;
+    regraRateioId: string | null;
+  },
+) {
+  await empresa(tx, ctx, unidadeId, dados.empresaId);
+  const plano = await tx.categoriaFinanceira.findFirst({
+    where: {
+      id: dados.categoriaId,
+      organizacaoId: ctx.organizacao.id,
+      ativa: true,
+    },
+  });
+  if (
+    !plano ||
+    plano.tipo !== (dados.direcao === "PAGAR" ? "DESPESA" : "RECEITA")
+  )
+    throw new Error("Escolha um plano compatível com a operação.");
+  if (
+    dados.pessoaId &&
+    !(await tx.pessoaFinanceira.count({
+      where: { id: dados.pessoaId, ...escopo(ctx, unidadeId), ativa: true },
+    }))
+  )
+    throw new Error("Pessoa inválida.");
+  if (
+    dados.centroCustoId &&
+    !(await tx.centroCustoFinanceiro.count({
+      where: {
+        id: dados.centroCustoId,
+        ...escopo(ctx, unidadeId),
+        ativo: true,
+      },
+    }))
+  )
+    throw new Error("Centro de custo inválido.");
+  if (dados.centroCustoId && dados.regraRateioId)
+    throw new Error(
+      "Escolha centro único ou regra de rateio, não os dois no mesmo lançamento.",
+    );
+  if (
+    dados.regraRateioId &&
+    !(await tx.regraDeRateio.count({
+      where: {
+        id: dados.regraRateioId,
+        ...escopo(ctx, unidadeId),
+        ativa: true,
+      },
+    }))
+  )
+    throw new Error("Regra de rateio inválida ou inativa.");
+  return plano;
 }
 
 export async function salvarLancamentoIntegrado(
@@ -475,52 +620,7 @@ export async function salvarLancamentoIntegrado(
           return { id: anterior.id };
         }
       }
-      await empresa(tx, ctx, unidadeId, dados.empresaId);
-      const plano = await tx.categoriaFinanceira.findFirst({
-        where: {
-          id: dados.categoriaId,
-          organizacaoId: ctx.organizacao.id,
-          ativa: true,
-        },
-      });
-      if (
-        !plano ||
-        plano.tipo !== (dados.direcao === "PAGAR" ? "DESPESA" : "RECEITA")
-      )
-        throw new Error("Escolha um plano compatível com a operação.");
-      if (
-        dados.pessoaId &&
-        !(await tx.pessoaFinanceira.count({
-          where: { id: dados.pessoaId, ...escopo(ctx, unidadeId), ativa: true },
-        }))
-      )
-        throw new Error("Pessoa inválida.");
-      if (
-        dados.centroCustoId &&
-        !(await tx.centroCustoFinanceiro.count({
-          where: {
-            id: dados.centroCustoId,
-            ...escopo(ctx, unidadeId),
-            ativo: true,
-          },
-        }))
-      )
-        throw new Error("Centro de custo inválido.");
-      if (dados.centroCustoId && dados.regraRateioId)
-        throw new Error(
-          "Escolha centro único ou regra de rateio, não os dois no mesmo lançamento.",
-        );
-      if (
-        dados.regraRateioId &&
-        !(await tx.regraDeRateio.count({
-          where: {
-            id: dados.regraRateioId,
-            ...escopo(ctx, unidadeId),
-            ativa: true,
-          },
-        }))
-      )
-        throw new Error("Regra de rateio inválida ou inativa.");
+      await validarReferenciasDoLancamento(tx, ctx, unidadeId, dados);
       const antes = dados.id
         ? await tx.lancamento.findFirst({
             where: { id: dados.id, unidadeId, ...visivel(ctx) },
@@ -528,6 +628,12 @@ export async function salvarLancamentoIntegrado(
           })
         : null;
       if (dados.id && !antes) throw new Error("Lançamento não encontrado.");
+      // O valor da fatura é a soma das compras do cartão; editar à mão
+      // descolaria um do outro.
+      if (antes?.chaveCriacao?.startsWith(CHAVE_DE_FATURA))
+        throw new Error(
+          "Esta é a fatura de um cartão: o valor vem das compras. Altere as compras em Cartões.",
+        );
       if (
         antes &&
         (antes.versao !== dados.versao ||
@@ -822,6 +928,10 @@ export async function cancelarIntegrado(ctx: ContextoSessao, id: string) {
     });
     if (!l || l.status !== "ABERTO" || l.baixas.length || l.valorQuitado)
       throw new Error("Só é possível cancelar lançamento aberto sem baixas.");
+    if (l.chaveCriacao?.startsWith(CHAVE_DE_FATURA))
+      throw new Error(
+        "Esta é a fatura de um cartão: cancele as compras em Cartões e a fatura acompanha.",
+      );
     await tx.lancamento.update({
       where: { id },
       data: {
