@@ -23,7 +23,15 @@ export type TipoDeMovimento =
    * saída, mas NÃO é perda: é compra desfeita, e o CMV a desconta das compras
    * do período em vez de somá-la ao que foi jogado fora.
    */
-  | "DEVOLUCAO";
+  | "DEVOLUCAO"
+  /**
+   * A produção consumiu este insumo. Baixa o saldo, mas NÃO é perda nem
+   * venda: a mercadoria mudou de forma e continua na loja, dentro do que foi
+   * produzido.
+   */
+  | "PRODUCAO_CONSUMO"
+  /** O que a produção entregou, com o custo do que entrou nela. */
+  | "PRODUCAO_ENTRADA";
 
 /**
  * O efeito de cada tipo sobre o saldo do LOCAL de origem.
@@ -33,7 +41,13 @@ export type TipoDeMovimento =
  * total da unidade encolher a cada vez que alguém desce caixa do depósito.
  */
 export function efeitoNoSaldo(tipo: TipoDeMovimento): -1 | 0 | 1 {
-  if (tipo === "ENTRADA" || tipo === "ESTORNO_VENDA") return 1;
+  if (
+    tipo === "ENTRADA" ||
+    tipo === "ESTORNO_VENDA" ||
+    tipo === "PRODUCAO_ENTRADA"
+  ) {
+    return 1;
+  }
   if (tipo === "AJUSTE") return 0; // o ajuste GRAVA um valor, não soma nem subtrai
   return -1;
 }
@@ -59,6 +73,8 @@ export const ROTULO_MOVIMENTO: Record<TipoDeMovimento, string> = {
   TRANSFERENCIA: "Transferência",
   AJUSTE: "Ajuste de contagem",
   DEVOLUCAO: "Devolução ao fornecedor",
+  PRODUCAO_CONSUMO: "Usado em produção",
+  PRODUCAO_ENTRADA: "Entrada por produção",
 };
 
 const arredondar = (v: number) => Math.round(v * 100) / 100;

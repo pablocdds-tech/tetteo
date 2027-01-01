@@ -37,6 +37,10 @@ const COR: Record<TipoDeMovimento, string> = {
   TRANSFERENCIA: "bg-accent-sub text-accent",
   AJUSTE: "bg-surface-3 text-ink-2",
   DEVOLUCAO: "bg-info-sub text-info",
+  // Produção é mudança de forma, não perda nem ganho: o tom neutro dos dois
+  // lados diz que o custo só trocou de prateleira.
+  PRODUCAO_CONSUMO: "bg-surface-3 text-ink-2",
+  PRODUCAO_ENTRADA: "bg-surface-3 text-ink-2",
 };
 
 export type MovimentoNaLista = {

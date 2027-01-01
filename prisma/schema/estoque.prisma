@@ -47,6 +47,7 @@ model LocalEstoque {
   notas     NotaEntrada[]
   movimentos        MovimentoEstoque[] @relation("MovimentoLocal")
   movimentosDestino MovimentoEstoque[] @relation("MovimentoDestino")
+  producoes         Producao[]
 
   @@unique([unidadeId, nome])
   @@index([unidadeId, ativo])
@@ -74,6 +75,11 @@ model PosicaoEstoque {
   /// Mínimo DESTE lugar. Nulo usa o mínimo geral do insumo — porque repor a
   /// geladeira da frente e repor o depósito são decisões de tamanho diferente.
   estoqueMinimo Decimal? @db.Decimal(14, 3)
+
+  /// A ordem deste insumo NESTE lugar, na contagem — o caminho que a pessoa
+  /// faz pela prateleira. Nulo vai para o fim, em ordem alfabética: quem não
+  /// arrumou a ordem continua com a folha de sempre.
+  ordemNaContagem Int?
 
   atualizadoEm DateTime @updatedAt
 
@@ -105,12 +111,30 @@ model EmbalagemCompra {
   /// A que vem pré-selecionada ao lançar nota. Só uma por insumo, na prática.
   padrao Boolean @default(false)
 
+  /// ONDE a apresentação aparece.
+  ///
+  /// A mesma tabela serve às duas pontas porque é a mesma pergunta — "quantas
+  /// unidades-base cabem nisto?" — feita em momentos diferentes. O fardo de 12
+  /// que chega na nota é o fardo de 12 que a pessoa encontra na prateleira.
+  ///
+  /// Mas nem toda apresentação vale nos dois lugares: "porção de 80 g" é como
+  /// o frango é guardado e contado, e nunca como ele é comprado. Daí os dois
+  /// campos. Os dois nascem ligados para que o que já estava cadastrado siga
+  /// aparecendo onde aparecia, e passe a aparecer na contagem.
+  usoNaCompra   Boolean @default(true)
+  usoNaContagem Boolean @default(true)
+
+  /// A ordem dos botões na contagem: a embalagem fechada primeiro, a solta
+  /// depois. Empate cai para o nome.
+  ordem Int @default(0)
+
   ativo Boolean @default(true)
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
-  itensDeNota NotaEntradaItem[]
+  itensDeNota           NotaEntradaItem[]
+  lancamentosDeContagem ContagemLancamento[]
 
   @@unique([insumoId, nome])
   @@index([insumoId, ativo])
@@ -271,6 +295,36 @@ model RotinaDeContagem {
 
   categorias String[] @default([])
 
+  /// Produtos escolhidos à mão, somados ao lugar e às categorias. É o que
+  /// permite a rotina "críticos do dia": mussarela, proteínas e massa, que
+  /// moram em prateleiras e categorias diferentes.
+  insumoIds String[] @default([])
+
+  /// Quem conta e quem confere. Guardam o id do usuário como texto solto, do
+  /// mesmo jeito que `abertaPorId`: o Estoque não cria relação com o Core.
+  responsavelId String?
+  conferenteId  String?
+
+  /// "23:30" — até quando a contagem do dia pode ser enviada. Diferente do
+  /// `horario`, que é quando ela COMEÇA: um diz a hora de contar, o outro a
+  /// hora em que ficou tarde.
+  horarioLimite String?
+
+  /// Rotina obrigatória entra na cobrança e trava o fechamento da semana
+  /// enquanto não for feita. Opcional só aparece na agenda.
+  obrigatoria Boolean @default(true)
+
+  /// Contagem cega: quem conta não vê o saldo do sistema. Ligada por padrão,
+  /// porque ver "48 kg" na tela é o convite para digitar 48 sem pesar.
+  cega Boolean @default(true)
+
+  /// A tolerância de divergência. Dentro dela o gerente aprova em lote; fora,
+  /// o item sobe para o topo da conferência. Vale a regra mais apertada entre
+  /// o percentual (pontos-base: 500 = 5%) e o valor em centavos. Nulo nos dois
+  /// = sem tolerância: toda diferença pede um olhar.
+  toleranciaBps      Int?
+  toleranciaCentavos Int?
+
   ativo Boolean @default(true)
 
   criadoEm     DateTime @default(now())
@@ -283,12 +337,39 @@ model RotinaDeContagem {
   @@map("rotina_de_contagem")
 }
 
-/// Aberta aceita digitação. Fechada congela quantidades e custos — vira uma
-/// das duas pontas do CMV e não pode mais mudar.
+/// O caminho de uma contagem, do celular de quem conta até o saldo.
+///
+///   ABERTA      em andamento: aceita digitação de quem conta.
+///   ENVIADA     quem contou terminou e mandou para conferência. A folha fica
+///               travada para ele; o saldo AINDA NÃO mudou.
+///   RECONTAGEM  o gerente devolveu alguns itens. Só eles voltam a aceitar
+///               digitação; o resto da folha continua como foi enviado.
+///   FECHADA     aprovada e aplicada: o saldo do lugar foi corrigido, o custo
+///               foi congelado, e ela vira uma das pontas do CMV. Não muda mais.
+///   CANCELADA   descartada, com rastro na auditoria.
+///
+/// ENVIADA e RECONTAGEM entraram depois (janeiro de 2027). Contagem antiga
+/// nunca passou por elas, e continua valendo: FECHADA segue significando a
+/// mesma coisa que sempre significou.
 enum StatusContagem {
   ABERTA
+  ENVIADA
+  RECONTAGEM
   FECHADA
   CANCELADA
+}
+
+/// O que a pessoa diz de um item que NÃO tem uma quantidade limpa.
+///
+/// Existe porque "em branco" e "zero" não bastam na prateleira:
+///
+///   NAO_LOCALIZADO  procurei e não achei. Não é zero — pode estar em outro
+///                   lugar, e quem decide se virou perda é o gerente.
+///   A_CONFIRMAR     contei, mas não tenho certeza (embalagem sem etiqueta,
+///                   balança ruim). O número vale, e sobe na conferência.
+enum MarcacaoDeItem {
+  NAO_LOCALIZADO
+  A_CONFIRMAR
 }
 
 /// Uma contagem física do estoque de uma unidade.
@@ -324,10 +405,34 @@ model Contagem {
 
   status StatusContagem @default(ABERTA)
 
+  /// Copiados da rotina quando a contagem nasce, e congelados: mudar a rotina
+  /// amanhã não muda a regra de uma contagem de ontem.
+  cega               Boolean @default(true)
+  responsavelId      String?
+  conferenteId       String?
+  prazoEm            DateTime?
+  toleranciaBps      Int?
+  toleranciaCentavos Int?
+
   abertaPorId  String?
   fechadaPorId String?
   fechadaEm    DateTime?
   canceladaEm  DateTime?
+
+  /// O INSTANTE DO CORTE.
+  ///
+  /// A loja não para enquanto alguém conta. Uma nota entra, uma pizza sai, e
+  /// o saldo do sistema no momento da conferência já não é o do momento da
+  /// contagem. O corte é a hora que a contagem representa de verdade: o saldo
+  /// esperado de cada item é o saldo do sistema NESSE instante, reconstituído
+  /// pelos movimentos que vieram depois. Gravado no envio.
+  corteEm DateTime?
+
+  enviadaEm    DateTime?
+  enviadaPorId String?
+
+  recontagemPedidaEm    DateTime?
+  recontagemPedidaPorId String?
 
   observacao String?
 
@@ -361,9 +466,80 @@ model ContagemItem {
   contadoPorId String?
   contadoEm    DateTime?
 
+  /// Não localizado, ou contado com dúvida. Nulo é o caso comum.
+  marcacao MarcacaoDeItem?
+
+  /// Quanto foi encontrado AVARIADO, na unidade base. Fica de fora da
+  /// quantidade boa: embalagem estourada não é estoque, mas também não pode
+  /// sumir sem ninguém decidir o que fazer com ela.
+  avariado Decimal? @db.Decimal(14, 3)
+
+  /// O saldo do sistema no instante do corte, congelado no envio. É contra
+  /// ele que a divergência é medida — e nunca aparece para quem conta numa
+  /// contagem cega.
+  saldoEsperado Decimal? @db.Decimal(14, 3)
+
+  /// O gerente pediu para contar de novo, e por quê.
+  recontar         Boolean @default(false)
+  motivoRecontagem String?
+
+  /// A PRIMEIRA quantidade enviada, guardada quando alguém a troca depois —
+  /// pela recontagem ou pela correção do gerente. Sem ela, corrigir um número
+  /// apagaria justamente a informação de que houve um erro.
+  quantidadeOriginal Decimal? @db.Decimal(14, 3)
+  corrigidoPorId     String?
+  corrigidoEm        DateTime?
+
+  /// Por que a divergência foi aceita, ou por que o número foi corrigido.
+  justificativa String?
+
+  /// A chave da última escrita que veio do celular. Conexão ruim faz o
+  /// aparelho mandar a mesma contagem duas vezes; com a chave, a segunda
+  /// volta como "já gravei" em vez de somar de novo.
+  chaveDaEscrita String?
+
+  lancamentos ContagemLancamento[]
+
   @@unique([contagemId, insumoId])
   @@index([insumoId])
   @@map("contagem_item")
+}
+
+/// COMO o número foi contado: a memória da conversão.
+///
+/// A pessoa não conta "29 unidades" de refrigerante — conta 2 fardos e 5
+/// latas soltas. Não conta "4,9 kg" de catupiry — conta 3 bisnagas fechadas e
+/// pesa a aberta. Guardar só o total apagaria a conta, e sem a conta ninguém
+/// descobre que o "29" nasceu de um fardo contado como 6.
+///
+/// Cada linha é uma parcela: quantas vezes, de qual apresentação, com o fator
+/// CONGELADO no momento da contagem. Se o fardo virar de 6 amanhã, a contagem
+/// de hoje continua dizendo 12. A quantidade do item é sempre a soma destas
+/// linhas — calculada no servidor, nunca digitada duas vezes.
+///
+/// Peso variável cabe aqui sem regra especial: duas peças de mussarela são
+/// duas linhas na unidade base, "12,350 kg" e "11,980 kg".
+model ContagemLancamento {
+  id     String       @id @default(cuid())
+  itemId String
+  item   ContagemItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  /// Nulo é a unidade base do insumo, solta: as 5 latas, os 400 g.
+  embalagemId String?
+  embalagem   EmbalagemCompra? @relation(fields: [embalagemId], references: [id], onDelete: SetNull)
+
+  /// O nome e o fator como eram NA HORA. O nome fica para a memória da conta
+  /// continuar legível mesmo que a embalagem seja renomeada ou desativada.
+  rotulo String
+  fator  Decimal @db.Decimal(14, 4)
+
+  /// Quantas vezes. "3" bisnagas; "0,4" kg soltos.
+  quantidade Decimal @db.Decimal(14, 3)
+
+  ordem Int @default(0)
+
+  @@index([itemId])
+  @@map("contagem_lancamento")
 }
 
 // ---------------------------------------------------------------------------
@@ -411,6 +587,11 @@ enum TipoDeMovimento {
   /// COMPENSA a entrada — a nota original não é apagada nem editada, e o CMV
   /// desconta a devolução das compras do período.
   DEVOLUCAO
+  /// Entrou na panela: o insumo que uma produção consumiu. Não é perda nem
+  /// venda — a mercadoria mudou de forma e continua na loja.
+  PRODUCAO_CONSUMO
+  /// Saiu da panela: o que a produção rendeu, com o custo do que entrou.
+  PRODUCAO_ENTRADA
 }
 
 /// Uma linha do razão de estoque.
@@ -451,6 +632,10 @@ model MovimentoEstoque {
   /// O recebimento de Compras que gerou a devolução, quando foi uma.
   recebimentoId String?
 
+  /// A produção a que este consumo ou esta entrada pertence.
+  producaoId String?
+  producao   Producao? @relation(fields: [producaoId], references: [id])
+
   ocorridoEm      DateTime @default(now())
   registradoPorId String?
 
@@ -459,5 +644,253 @@ model MovimentoEstoque {
   @@index([unidadeId, ocorridoEm])
   @@index([unidadeId, tipo, ocorridoEm])
   @@index([insumoId])
+  @@index([producaoId])
   @@map("movimento_estoque")
+}
+
+// ---------------------------------------------------------------------------
+// PRODUÇÃO — a mercadoria que muda de forma
+// ---------------------------------------------------------------------------
+//
+// Um restaurante não vende o que compra. Compra carne de sol crua e serve
+// carne de sol preparada; compra farinha e serve massa. Entre a nota e o
+// prato existe uma panela, e é nela que o custo muda de endereço.
+//
+//     10 kg de carne crua a R$ 40/kg     → R$ 400 entram na panela
+//      5,8 kg de carne preparada         → R$ 400 saem dela
+//                                          (R$ 68,97 por kg preparado)
+//
+// A regra que esta parte existe para garantir: O CUSTO NÃO SE CRIA NEM SE
+// PERDE NA PANELA. O que o cru valia, o preparado passa a valer — nem um
+// centavo a mais, senão o mesmo dinheiro seria contado duas vezes (uma como
+// estoque cru consumido, outra como estoque preparado comprado).
+//
+// CRU, PREPARADO e PORCIONADO não são três saldos do mesmo produto:
+//
+//   · cru e preparado são INSUMOS diferentes, ligados por uma produção;
+//   · porcionado é o preparado numa APRESENTAÇÃO de contagem ("saco com 15
+//     porções de 80 g") — mesma mercadoria, outra embalagem.
+//
+// É isso que impede 10 kg de frango cru, 6 kg preparado e 75 porções de
+// aparecerem somados como se fossem três estoques.
+
+enum StatusProducao {
+  REGISTRADA
+  ESTORNADA
+}
+
+/// Uma produção: o que entrou, o que saiu, quanto rendeu e quanto custou.
+///
+/// As LINHAS são os movimentos (`PRODUCAO_CONSUMO` e `PRODUCAO_ENTRADA`)
+/// ligados por `producaoId` — o razão já sabe guardar insumo, quantidade e
+/// custo congelado, e repetir isso numa tabela própria abriria a chance de as
+/// duas discordarem.
+model Producao {
+  id        String @id @default(cuid())
+  unidadeId String
+
+  localId String
+  local   LocalEstoque @relation(fields: [localId], references: [id])
+
+  /// O que a produção rendeu. Texto solto, sem relação: o movimento de
+  /// entrada já carrega a relação com o insumo.
+  insumoProduzidoId String
+
+  /// A ficha de preparo seguida, quando houve uma. Texto solto — a ficha é do
+  /// Cardápio, e o Estoque só anota qual foi.
+  fichaId String?
+
+  descricao String?
+
+  quantidadeProduzida Decimal @db.Decimal(14, 3)
+
+  /// Quanto entrou, na unidade do que saiu — a base do rendimento. Nulo
+  /// quando o que entra e o que sai não se medem igual (farinha em kg, disco
+  /// em unidade): aí rendimento em % não existe, e a tela diz isso.
+  quantidadeBase Decimal? @db.Decimal(14, 3)
+
+  /// O rendimento que se esperava, em pontos-base (5800 = 58%). Nulo = não
+  /// havia expectativa, e então não há desvio a mostrar.
+  rendimentoEsperadoBps Int?
+
+  /// O custo do que entrou na panela.
+  custoDosInsumos Decimal @db.Decimal(14, 2)
+
+  /// PERDA EXTRAORDINÁRIA: queimou, caiu, estragou no meio. Diferente da
+  /// perda normal de processo (a carne que encolhe ao cozinhar), que já está
+  /// no rendimento e fica DENTRO do custo do preparado. A extraordinária sai
+  /// do custo do produto e vira perda à vista — senão o erro de um dia
+  /// encareceria o prato de todos os outros.
+  custoDaPerdaExtraordinaria Decimal @default(0) @db.Decimal(14, 2)
+
+  /// custoDosInsumos − custoDaPerdaExtraordinaria. É o que o produzido vale.
+  custoTotal    Decimal @db.Decimal(14, 2)
+  custoUnitario Decimal @db.Decimal(14, 4)
+
+  status StatusProducao @default(REGISTRADA)
+
+  /// Registrar a mesma produção duas vezes baixaria o insumo em dobro. A
+  /// chave vem da tela; repetida, devolve a produção que já existe.
+  chave String
+
+  ocorridaEm      DateTime
+  registradaPorId String?
+
+  estornadaEm    DateTime?
+  estornadaPorId String?
+  motivoEstorno  String?
+
+  observacao String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  movimentos MovimentoEstoque[]
+
+  @@unique([unidadeId, chave])
+  @@index([unidadeId, ocorridaEm])
+  @@index([insumoProduzidoId])
+  @@map("producao")
+}
+
+// ---------------------------------------------------------------------------
+// CMV — a meta, a semana e o fechamento
+// ---------------------------------------------------------------------------
+//
+// O CÁLCULO não mora aqui, nem neste App: mora em `src/server/cmv/`, uma
+// fonte só, lida pelo Estoque e pelo Financeiro. Aqui ficam as três coisas
+// que o cálculo precisa que alguém tenha DECIDIDO: qual é a meta, quando a
+// semana começa, e o que já foi fechado.
+
+/// As decisões de quem manda sobre como o CMV da loja é medido.
+///
+/// Uma linha por unidade, e só depois que alguém salva. Enquanto ela não
+/// existe, valem os padrões escritos no cálculo — meta de 38%, semana que
+/// começa na segunda, corte às 4h, fuso de Fortaleza — e a tela diz que são
+/// padrões. Criar a linha sozinho faria um padrão parecer uma decisão.
+model ConfiguracaoDeCmv {
+  id        String @id @default(cuid())
+  unidadeId String @unique
+
+  /// A meta, em pontos-base: 3800 = 38%.
+  metaBps Int @default(3800)
+
+  /// 0 = domingo … 6 = sábado.
+  diaInicialDaSemana Int @default(1)
+
+  /// "04:00". A pizza das 0h30 de segunda é venda de DOMINGO: o dia da
+  /// operação só vira quando a loja fecha, não quando o relógio vira.
+  horaDeCorte String @default("04:00")
+
+  fuso String @default("America/Fortaleza")
+
+  /// Categorias de insumo que NÃO são custo de mercadoria vendida: limpeza,
+  /// descartáveis do escritório, uniforme. Vazio = todas entram.
+  categoriasForaDoCmv String[] @default([])
+
+  /// Categorias que são EMBALAGEM. Aparecem separadas no painel; se entram
+  /// ou não no número é a decisão abaixo.
+  categoriasDeEmbalagem String[] @default([])
+  embalagensNoCmv       Boolean  @default(true)
+
+  /// Refeição de funcionário e doação saem do estoque, mas não foram vendidas.
+  /// Ligado, ficam dentro do CMV (o número é "tudo que a mercadoria custou").
+  /// Desligado, saem dele e aparecem na conciliação como linha própria.
+  consumoInternoNoCmv Boolean @default(true)
+  doacoesNoCmv        Boolean @default(true)
+
+  /// Sobre o que o percentual é medido.
+  ///   PRODUTOS  o que foi vendido em comida e bebida, já sem desconto, SEM
+  ///             taxa de entrega e SEM taxa de serviço.
+  ///   TOTAL     o total da venda como o PDV registrou.
+  baseDeReceita String @default("PRODUTOS")
+
+  /// De onde vêm as vendas: SAIPOS, PDV (o do Tetteo) ou AMBOS.
+  origemDaReceita String @default("AMBOS")
+
+  /// Quantas horas antes ou depois da virada da semana uma contagem ainda
+  /// vale como o inventário daquela virada.
+  janelaDoInventarioHoras Int @default(12)
+
+  atualizadoPorId String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@map("configuracao_de_cmv")
+}
+
+/// Fechado é história. Reaberto é história sendo revista, com dono e motivo.
+///
+/// "Em andamento", "aguardando conferência" e "dados incompletos" NÃO são
+/// guardados: são calculados do que existe. Um campo dizendo "incompleto"
+/// continuaria dizendo isso depois que a última nota fosse lançada.
+enum StatusFechamentoCmv {
+  FECHADO
+  REABERTO
+}
+
+/// O fechamento de um período de CMV: a fotografia do número no dia em que
+/// alguém o aprovou.
+///
+/// Existe para uma coisa: O PASSADO NÃO MUDAR SOZINHO. Sem a fotografia, o
+/// CMV da semana 32 seria recalculado toda vez que a tela abrisse — e uma
+/// nota lançada com dez dias de atraso mudaria, calada, um número que já
+/// tinha virado decisão de preço. Com ela, o número fechado fica; o que
+/// mudou depois aparece como DIFERENÇA, e só entra se alguém reabrir.
+model FechamentoDeCmv {
+  id        String @id @default(cuid())
+  unidadeId String
+
+  /// SEMANA ou MES.
+  tipo String
+
+  /// Os limites em instantes, já com fuso e hora de corte aplicados.
+  inicio DateTime
+  fim    DateTime
+
+  status StatusFechamentoCmv @default(FECHADO)
+
+  /// Sobe a cada reabertura fechada de novo.
+  versao Int @default(1)
+
+  /// A apuração inteira como estava: totais, linhas, origens e avisos.
+  apuracao Json
+
+  fechadoPorId String
+  fechadoEm    DateTime @default(now())
+
+  reabertoPorId    String?
+  reabertoEm       DateTime?
+  motivoReabertura String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  revisoes RevisaoDeFechamentoCmv[]
+
+  @@unique([unidadeId, tipo, inicio])
+  @@index([unidadeId, fim])
+  @@map("fechamento_de_cmv")
+}
+
+/// Cada vez que um fechamento foi fechado, reaberto ou fechado de novo:
+/// quem, quando, por quê, e como o número estava.
+model RevisaoDeFechamentoCmv {
+  id           String          @id @default(cuid())
+  fechamentoId String
+  fechamento   FechamentoDeCmv @relation(fields: [fechamentoId], references: [id], onDelete: Cascade)
+
+  versao Int
+  /// FECHOU, REABRIU ou FECHOU_DE_NOVO.
+  acao   String
+  motivo String?
+
+  usuarioId String
+  apuracao  Json
+
+  criadoEm DateTime @default(now())
+
+  @@index([fechamentoId, versao])
+  @@map("revisao_de_fechamento_cmv")
 }
