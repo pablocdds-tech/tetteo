@@ -41,3 +41,35 @@ permissões de custo.
 Não cobertos por teste automático: uso offline de ponta a ponta no navegador, perfis não-diretor
 no navegador (as permissões estão cobertas só no servidor), sugestão de compra, cartões e faturas,
 margem por canal.
+
+## Segunda rodada (01/01/2027) — o que tinha ficado de fora
+
+### Perfis que não são Diretor, no navegador (390 px)
+
+Dois usuários fictícios no banco descartável: Cozinha (`estoque.ver`, `estoque.contar`) e Gerente
+(`estoque.ver`, `estoque.contar`, `financeiro.ver`). Dezesseis rotas cada.
+
+| O que se esperava                                         | Resultado                                                                                                                          |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| Nenhum valor em reais nas telas do Estoque                | certo em todas, **menos em Entradas** (total e valor unitário das notas apareciam; já era assim na `main`; corrigido nesta rodada) |
+| CMV, fechamento e configuração bloqueados                 | 404 para os dois                                                                                                                   |
+| Financeiro bloqueado para a Cozinha                       | bloqueado em todas as rotas                                                                                                        |
+| DRE bloqueada para o Gerente (sem `financeiro.resultado`) | bloqueada; a visão geral abre sem o cartão de CMV                                                                                  |
+| Sem botão de aprovar contagem para quem não confere       | certo                                                                                                                              |
+
+### Uso sem rede
+
+Roteiro em build de produção (no modo de desenvolvimento a página espera a conexão de recarga
+automática e não ativa sem rede — não é defeito do produto): abrir a folha, cortar a rede,
+recarregar, contar um item, religar.
+
+| Passo                                  | Resultado                   |
+| -------------------------------------- | --------------------------- |
+| Folha e arquivos guardados no aparelho | 31 arquivos, folha incluída |
+| Recarregar sem rede                    | abre e ativa em 1,5 s       |
+| Contar sem rede                        | escrita na fila do aparelho |
+| Religar                                | fila sobe, "Tudo salvo"     |
+
+Observação: com a rede cortada, a casca do Tetteo mostra o aviso geral "Sem conexão… o que você
+enviar agora não será salvo". Na contagem isso não é verdade (a fila guarda). O aviso é da casca
+global, fora do escopo.
