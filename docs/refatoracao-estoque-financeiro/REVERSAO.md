@@ -21,3 +21,10 @@ Nada foi publicado. Enquanto o PR 51 não for aceito, reverter é não aceitar.
 
 A permissão `estoque.conferir` é nova. Revertendo o código, ela deixa de ser consultada; não é preciso
 removê-la dos papéis.
+
+## Migrações da segunda rodada
+
+`20270103090000_estoque_compras_tolerancia_validade` e `20270103100000_financeiro_cartoes_e_canais`
+também só acrescentam (tabelas novas e uma coluna opcional). Valem as mesmas regras: o código
+anterior as ignora. Atenção a um caso: fatura de cartão paga gera uma saída de caixa real no
+financeiro; reverter o código não desfaz esse lançamento, que continua legível como conta a pagar.

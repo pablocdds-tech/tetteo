@@ -73,3 +73,19 @@ recarregar, contar um item, religar.
 Observação: com a rede cortada, a casca do Tetteo mostra o aviso geral "Sem conexão… o que você
 enviar agora não será salvo". Na contagem isso não é verdade (a fila guarda). O aviso é da casca
 global, fora do escopo.
+
+### Rodada final da segunda entrega
+
+| Verificação                                   | Resultado                                                                                   |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `tsc`, `eslint`, `prettier --check`           | limpos                                                                                      |
+| `npm run build`                               | passou                                                                                      |
+| Unidade — Estoque e CMV                       | 201 de 201                                                                                  |
+| Unidade — Financeiro                          | 142 de 142                                                                                  |
+| Com banco — Estoque + integridade operacional | 76 de 76                                                                                    |
+| Com banco — Financeiro                        | 50 de 50                                                                                    |
+| `npm run test` (projeto inteiro)              | 1.763 passam, 0 falham, 9 cancelados em `src/server/agente/ciclo.test.ts` (fora deste ramo) |
+| Navegador, telas novas × 8 larguras           | sem rolagem lateral; único aviso de console é um `DeprecationWarning` do `pg`               |
+| Perfis Cozinha e Gerente em Entradas          | nenhum valor em reais na tela nem no HTML                                                   |
+
+Banco: PostgreSQL descartável da sessão de nuvem. **Não rodou na VPS.**

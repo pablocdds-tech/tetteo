@@ -16,10 +16,10 @@ Legenda: [x] feito e verificado · [~] escrito, falta validar · [ ] pendente
 - [x] Rotinas: responsável, conferente, horário limite, tolerância, cega, produtos escolhidos
 - [x] Ordem personalizada dos produtos por lugar
 - [x] Apresentações de contagem por insumo (tela de cadastro)
-- [ ] Tolerância por produto e categoria
+- [x] Tolerância por produto e categoria
 - [x] Produção (várias saídas, rendimento, perda extraordinária, estorno)
-- [x] Perdas rápidas (motivos em lista fixa — torná-los configuráveis fica pendente)
-- [ ] Sugestão de compra com memória de cálculo
+- [x] Perdas rápidas com motivos configuráveis
+- [x] Sugestão de compra com memória de cálculo
 - [x] Visão geral do Estoque + navegação agrupada
 - [x] Corrigir prévia errada da nota (250 kg × 25 kg) e datas sem fuso
 
@@ -37,9 +37,9 @@ Legenda: [x] feito e verificado · [~] escrito, falta validar · [ ] pendente
 - [x] Navegação sem duplicidade
 - [x] Lançamento rápido com parcelas
 - [x] Nota → conta a pagar com parcelas; rastreio da compra
-- [ ] Cartões e faturas (o planejamento no Notion ainda aguarda decisões do dono)
+- [x] Cartões e faturas (decisões tomadas na construção aguardam revisão do dono)
 - [x] DRE com CMV da fonte única
-- [ ] Margem por canal
+- [x] Margem por canal
 
 ## Qualidade
 
