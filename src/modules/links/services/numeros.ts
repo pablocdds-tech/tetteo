@@ -22,6 +22,21 @@ export const codigosDosParceiros = async (escopo: EscopoLinks) =>
     })
   ).map((p) => p.codigo);
 
+/** As somas de um período, sem nome nenhum. */
+export const somarPeriodo = async (
+  escopo: EscopoLinks,
+  { de, ate }: { de: string; ate: string },
+) =>
+  resumir(
+    (
+      await db.linksContagem.groupBy({
+        by: ["evento", "origem", "item"],
+        where: { ...escopo, dia: { gte: de, lte: ate } },
+        _sum: { total: true },
+      })
+    ).map((s) => ({ ...s, total: s._sum.total ?? 0 })),
+  );
+
 export async function consultarNumeros(
   ctx: ContextoSessao,
   pedido: { dias?: string; de?: string; ate?: string },
@@ -33,19 +48,9 @@ export async function consultarNumeros(
     pedido,
     relogioLocal(agora, cfg.lojas[0]?.fusoHorario ?? "America/Fortaleza").data,
   );
-  const somar = async ({ de, ate }: { de: string; ate: string }) =>
-    resumir(
-      (
-        await db.linksContagem.groupBy({
-          by: ["evento", "origem", "item"],
-          where: { ...escopo, dia: { gte: de, lte: ate } },
-          _sum: { total: true },
-        })
-      ).map((s) => ({ ...s, total: s._sum.total ?? 0 })),
-    );
   const [atual, anterior, parceiros, pagina] = await Promise.all([
-    somar(periodo),
-    somar(periodo.antes),
+    somarPeriodo(escopo, periodo),
+    somarPeriodo(escopo, periodo.antes),
     db.linksParceiro.findMany({
       where: escopo,
       orderBy: { criadoEm: "asc" },

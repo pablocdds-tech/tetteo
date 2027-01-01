@@ -15,6 +15,7 @@ import {
 } from "@/modules/links/components/painel/campos";
 import { CampoDeFoto } from "@/modules/links/components/painel/campo-de-foto";
 import { Formulario } from "@/modules/links/components/painel/formulario";
+import { AbrirPelaAncora } from "@/modules/links/components/painel/abrir-pela-ancora";
 import { AcaoRapida } from "@/modules/links/components/painel/acao-rapida";
 import { Imagens } from "@/modules/links/components/painel/imagens";
 import {
@@ -72,6 +73,7 @@ export default async function PaginaDeLinksNoTetteo() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+      <AbrirPelaAncora />
       <CabecalhoDePagina
         titulo="Página de links"
         contexto={`O link da bio do Instagram · ${ctx.unidadeAtiva.nome}`}

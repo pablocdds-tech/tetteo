@@ -3,6 +3,9 @@ import { randomUUID } from "node:crypto";
 import test, { after, beforeEach } from "node:test";
 import sharp from "sharp";
 import type { ContextoSessao } from "@/core/sessao/nucleo";
+import type { gerarJson } from "@/server/ia/gerar-json";
+import { analisarPagina, LIMITE_POR_DIA, listarAnalises } from "./analise";
+import { consultarNumeros, criarParceiro, encerrarParceiro } from "./numeros";
 import { db } from "@/server/db";
 import { horasDosPedidos } from "@/server/tempos-de-entrega";
 import {
@@ -23,7 +26,6 @@ import {
   paginaNoAr,
   receberSugestao,
 } from "./publico";
-import { consultarNumeros, criarParceiro, encerrarParceiro } from "./numeros";
 import {
   configurarEntrega,
   consultarEntrega,
@@ -415,4 +417,49 @@ test("tempo de entrega: um toque vale na hora, sem rascunho, e só para quem pod
   const publica = entregaDaPagina((await paginaNoAr())!);
   assert.equal(publica?.nivel, "ultraRapida");
   assert.doesNotMatch(JSON.stringify(publica), /Editora/);
+});
+
+const ia = (r: unknown) => (async () => r) as unknown as typeof gerarJson;
+
+test("análise: guarda a nota das regras, aproveita a IA e respeita permissão e limite", async () => {
+  const a = await cenario();
+  const b = await cenario();
+  const agora = new Date("2027-01-01T20:00:00-03:00");
+
+  let enviado = "";
+  const r = await analisarPagina(a.ctx, agora, (async (p: {
+    dados: unknown;
+  }) => {
+    enviado = JSON.stringify(p.dados);
+    return {
+      resumo: "Falta terminar de montar a página.",
+      gargaloId: "sem-pedido",
+      gargalo: "Sem o link, o cliente não tem como pedir.",
+      acoes: [],
+    };
+  }) as unknown as typeof gerarJson);
+  assert.equal(r.porIA, true);
+  assert.doesNotMatch(enviado, new RegExp(a.ctx.usuario.nome));
+  const [primeira] = await listarAnalises(a.ctx);
+  assert.equal(primeira.resultado.resumo, "Falta terminar de montar a página.");
+  assert.equal(primeira.resultado.nota, primeira.nota);
+  assert.equal((await listarAnalises(b.ctx)).length, 0);
+
+  // Sem resposta da IA, as regras ficam guardadas do mesmo jeito.
+  assert.equal((await analisarPagina(a.ctx, agora, ia(null))).porIA, false);
+  const leitora = await cenario(["links.ver"]);
+  await assert.rejects(
+    analisarPagina(leitora.ctx, agora, ia(null)),
+    /permissão/,
+  );
+
+  const resto = await Promise.allSettled(
+    Array.from({ length: LIMITE_POR_DIA }, () =>
+      analisarPagina(a.ctx, agora, ia(null)),
+    ),
+  );
+  assert.equal(
+    resto.filter((x) => x.status === "fulfilled").length,
+    LIMITE_POR_DIA - 2,
+  );
 });

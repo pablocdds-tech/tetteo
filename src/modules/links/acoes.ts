@@ -13,6 +13,7 @@ import {
 import type { Nivel } from "./pagina/entrega";
 import { configurarEntrega, escolherEntrega } from "./services/entrega";
 import { criarParceiro, encerrarParceiro } from "./services/numeros";
+import { analisarPagina } from "./services/analise";
 import { ErroLinks } from "./services/escopo";
 import { arquivarSugestao } from "./services/sugestoes";
 
@@ -86,6 +87,15 @@ export async function criarParceiroAcao(formulario: FormData) {
 }
 export async function encerrarParceiroAcao(formulario: FormData) {
   return executarAcao((ctx) => encerrarParceiro(ctx, texto(formulario, "id")));
+}
+
+export async function analisarPaginaAcao() {
+  return executarAcao(async (ctx) => {
+    const { porIA } = await analisarPagina(ctx);
+    return porIA
+      ? "Análise pronta."
+      : "A IA não respondeu agora. Esta análise veio só das regras do Tetteo.";
+  });
 }
 
 export async function enviarImagemAcao(formulario: FormData) {
