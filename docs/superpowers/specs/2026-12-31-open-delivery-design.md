@@ -128,6 +128,16 @@ horários e pausa de `PdvLojaOnline`, mais `OpenDeliveryLoja.dados`.
 9. Conexão com consulta: o relógio chama `events:polling` a cada 30 s, grava e
    confirma os eventos lidos.
 
+### O que foi ajustado na construção
+
+- Ação da caixa de saída ganhou o estado `DISPENSADA`: a equipe viu a falha e
+  escolheu deixar assim, e o aviso sonoro para.
+- `statusEnviado = "CANCELADO"` em um pedido `CANCELADO_APP` marca que a venda
+  já foi cancelada ou que a equipe já viu o aviso.
+- Provado em 31/12/2026 no ambiente descartável da VPS: 35 testes com banco
+  (PDV, conector e ponta a ponta com o simulador) e as telas abertas em
+  navegador sobre a versão compilada.
+
 ## Segurança
 
 - Rotas de máquina entram no `proxy.ts` como exceções exatas.
