@@ -33,6 +33,10 @@ export const PERMISSOES_CONFIGURACOES = [
     chave: "configuracoes.cardapioweb",
     descricao: "Conectar lojas e consultar pedidos e catálogo Cardápio Web",
   },
+  {
+    chave: "configuracoes.opendelivery",
+    descricao: "Ligar aplicativos de pedidos pelo padrão Open Delivery",
+  },
 ] as const;
 
 export type GrupoDePermissoes = {

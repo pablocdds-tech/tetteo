@@ -174,6 +174,9 @@ export default async function proxy(
  * `api/cardapioweb/callback` — valida sessão, state e cookie na própria rota.
  * `api/cardapioweb/webhook` — valida token e vínculo da loja antes de gravar.
  *                      As exceções são exatas; outros caminhos exigem login.
+ * `api/opendelivery/<UUID>/v1/merchant|newEvent` e `.../foto/<id>` — rotas de
+ *                      máquina do Open Delivery: chave de leitura, assinatura
+ *                      HMAC do aplicativo e fotos da vitrine daquela unidade.
  * `api/atendimento/webhook` — ensaio assinado HMAC, somente destinatários demo:.
  *                      Desativado sem segredo próprio; não é webhook WhatsApp.
  * `api/atendimento/meta|evolution/<UUID>` — somente os webhooks autenticados
@@ -185,7 +188,7 @@ export default async function proxy(
  */
 export const config = {
   matcher: [
-    "/((?!api/auth|api/severina|api/whatsapp|api/compras/tick|api/assistente-privado/registros|api/duke/conexao/(?:importar|modelo)$|api/duke/(?:prova|canal)$|api/duke/whatsapp/[0-9a-fA-F-]{36}$|api/saipos/maquina(?:/|$)|api/cardapioweb/(?:callback|webhook)$|api/atendimento/webhook$|api/atendimento/(?:meta|evolution)/[0-9a-fA-F-]{36}$|fornecedor/|_next/static|_next/image|favicon.ico|login(?:/|$)|recuperar-senha(?:/|$)|redefinir-senha(?:/|$)|sobre$|privacidade$|termos$).*)",
+    "/((?!api/auth|api/severina|api/whatsapp|api/compras/tick|api/assistente-privado/registros|api/duke/conexao/(?:importar|modelo)$|api/duke/(?:prova|canal)$|api/duke/whatsapp/[0-9a-fA-F-]{36}$|api/saipos/maquina(?:/|$)|api/cardapioweb/(?:callback|webhook)$|api/opendelivery/[0-9a-fA-F-]{36}/v1/(?:merchant|newEvent)$|api/opendelivery/[0-9a-fA-F-]{36}/foto/[a-z0-9]{20,40}$|api/atendimento/webhook$|api/atendimento/(?:meta|evolution)/[0-9a-fA-F-]{36}$|fornecedor/|_next/static|_next/image|favicon.ico|login(?:/|$)|recuperar-senha(?:/|$)|redefinir-senha(?:/|$)|sobre$|privacidade$|termos$).*)",
     {
       source: "/((?!_next/static/).*)",
       has: [{ type: "host", value: "cardapio\\..*" }],
