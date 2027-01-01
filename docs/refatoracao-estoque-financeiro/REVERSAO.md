@@ -6,7 +6,7 @@ Nada foi publicado. Enquanto o PR 51 não for aceito, reverter é não aceitar.
 
 1. **Código** — reverter o commit de merge na `main` (`git revert -m 1 <merge>`) e publicar. As telas
    antigas voltam.
-2. **Banco** — a migração `20270102090000_estoque_contagem_producao_cmv` só acrescenta. O código
+2. **Banco** — a migração `20270102100000_estoque_contagem_producao_cmv` só acrescenta. O código
    anterior ignora as colunas e tabelas novas, então **não é preciso desfazê-la** para voltar.
 3. **O que precisa de atenção se houve uso antes de reverter:**
    - contagens em `ENVIADA` ou `RECONTAGEM`: o código antigo só conhece `ABERTA`, `FECHADA` e
