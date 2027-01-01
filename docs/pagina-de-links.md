@@ -76,6 +76,20 @@ onde as visitas vêm e os itens mais tocados, com comparação ao período anter
   conjunto fechado: um texto desconhecido vira "Outros".
 - Cada **parceiro** tem um link `/?o=<código>`. Encerrar guarda os números já feitos.
 
+## Rastreamento
+
+Pixel da Meta, Google Analytics 4 e Tag Manager, só pelo código público de cada um
+(**Conteúdo → Rastreamento**). Passa por rascunho e publicação.
+
+- Nenhum endereço da Meta ou do Google é chamado antes do "Pode" do cliente. A escolha
+  fica no aparelho dele e pode ser trocada no fim da página.
+- Só a página principal é medida. Reservas e vagas ficam em outros endereços, sem script.
+- A coleta automática do Pixel fica desligada. O que o Tag Manager faz depende do que
+  for configurado dentro dele.
+- "Pedir" usa um evento próprio (`TocouEmPedir`), para não somar com a compra que o
+  cardápio possa registrar.
+- A API de Conversões (envio pelo servidor) não está feita: exige um token secreto.
+
 ## Análise
 
 **Página de links → Análise** dá uma nota de 0 a 100 e diz o que fazer primeiro,

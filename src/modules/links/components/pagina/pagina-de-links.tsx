@@ -32,6 +32,9 @@ import { Instagram } from "./instagram";
 import { Mascote } from "./mascote";
 import { Sugestao } from "./sugestao";
 import { classes } from "./classes";
+import { rastreamentoValido } from "../../pagina/rastreamento";
+import { medir } from "./medicao";
+import { Privacidade } from "./privacidade";
 import { registrarToque } from "./toque";
 
 type Props = {
@@ -72,7 +75,9 @@ export function PaginaDeLinks({
 
   const registrar = useCallback(
     (evento: NomeDoEvento, item?: string) => {
-      if (!previa) registrarToque(evento, item);
+      if (previa) return;
+      registrarToque(evento, item);
+      medir(evento);
     },
     [previa],
   );
@@ -172,6 +177,7 @@ export function PaginaDeLinks({
   const direto = destino !== "#lojas";
   const comBarra = lojas.length > 0 && cfg.barraFixa;
   const sug = cfg.apoio.sugestoes;
+  const contas = previa ? null : rastreamentoValido(cfg.rastreamento);
 
   return (
     <>
@@ -270,6 +276,7 @@ export function PaginaDeLinks({
           perfil={cfg.redes.instagram}
           aoClicar={() => registrar("instagram_click")}
         />
+        {contas && <Privacidade contas={contas} comBarra={comBarra} />}
       </main>
       <Mascote
         cfg={cfg}
