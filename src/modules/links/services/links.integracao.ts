@@ -569,6 +569,21 @@ test("Instagram: copia os posts, renova o acesso e apaga tudo ao desconectar", a
   assert.equal(await imagemNoAr(primeira), false);
   assert.ok(!estado.chamadas.includes("/refresh_access_token"));
 
+  // Trocada enquanto as fotos são copiadas, a escolha da equipe é a que fica.
+  estado.posts = ["4", "3", "2"];
+  await atualizarInstagram(
+    linha.id,
+    (async (u: unknown) => {
+      if (String(u).endsWith("4.jpg")) await mostrarInstagram(ctx, false);
+      return buscar(u as string);
+    }) as typeof fetch,
+    depois(2),
+  );
+  const { dados } = (await consultarConexoes(ctx)).instagram!;
+  assert.deepEqual([dados.mostrar, dados.posts.length], [false, 3]);
+  await mostrarInstagram(ctx, true);
+  estado.posts = ["3", "2"];
+
   await atualizarInstagram(linha.id, buscar, depois(40));
   assert.ok(estado.chamadas.includes("/refresh_access_token"));
   const renovada = await db.linksConexao.findUniqueOrThrow({

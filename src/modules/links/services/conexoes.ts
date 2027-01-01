@@ -200,34 +200,24 @@ export async function atualizarInstagram(
       }
       posts.push({ ...p, arquivoId });
     }
-    // A escolha de mostrar pode ter mudado enquanto as fotos eram copiadas.
-    const agoraHa = await db.linksConexao.findUnique({
-      where: { id },
-      select: { dados: true },
-    });
-    const mostrar =
-      (agoraHa?.dados as DadosDoInstagram | undefined)?.mostrar ??
-      antes.mostrar;
-    const salvou = await db.linksConexao.updateMany({
-      // Trocaram de conta ou desligaram no meio: o que veio não vale mais.
-      where: { id, conectadaPorId: c.conectadaPorId, tentadaEm: agora },
-      data: {
-        dados: json({
-          ...antes,
-          mostrar,
-          ...perfil,
-          historico: anotarSeguidores(
-            antes.historico,
-            relogioLocal(agora, FUSO).data,
-            perfil.seguidores,
-          ),
-          posts,
-        }),
-        lidaEm: agora,
-        erro: null,
-      },
-    });
-    if (!salvou.count) {
+    const dados = JSON.stringify({
+      ...antes,
+      ...perfil,
+      historico: anotarSeguidores(
+        antes.historico,
+        relogioLocal(agora, FUSO).data,
+        perfil.seguidores,
+      ),
+      posts,
+    } satisfies DadosDoInstagram);
+    // `mostrar` é da equipe: fica o que estiver gravado neste instante. E se
+    // trocaram de conta ou desligaram no meio, o que veio não vale mais.
+    const salvou = await db.$executeRaw`
+      UPDATE "links_conexao"
+      SET "dados" = ${dados}::jsonb || jsonb_build_object('mostrar', "dados"->'mostrar'),
+          "lidaEm" = ${agora}, "erro" = NULL
+      WHERE "id" = ${id} AND "conectadaPorId" = ${c.conectadaPorId} AND "tentadaEm" = ${agora}`;
+    if (!salvou) {
       await apagarFotos(escopo, novas);
       return false;
     }
