@@ -156,7 +156,9 @@ export function CartaoDoCmv({
             <p className="text-ink-2 mt-3 text-sm leading-5">
               {apuracao.coberturaBps === null || apuracao.coberturaBps === 0
                 ? "Nada foi medido por contagem: o consumo é suposto igual às compras."
-                : `${percentualDe(apuracao.coberturaBps, 0)}% do número foi medido por contagem; o resto é suposto igual ao que entrou.`}
+                : apuracao.consumoEstimado === 0
+                  ? `${apuracao.itens.semContagem} ${apuracao.itens.semContagem === 1 ? "item com saldo ficou" : "itens com saldo ficaram"} sem contagem. Não houve entrada deles, então o número não muda — mas o que saiu deles não foi medido.`
+                  : `${percentualDe(apuracao.coberturaBps, 0)}% do número foi medido por contagem; o resto é suposto igual ao que entrou.`}
             </p>
           )}
           {fechamento.recalculadoCentavos !== null && (
