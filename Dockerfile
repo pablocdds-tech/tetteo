@@ -34,7 +34,11 @@ ENV DATABASE_URL="postgresql://compilacao:compilacao@localhost:5432/compilacao"
 # encontra os tipos das tabelas e a compilação falha.
 RUN npx prisma generate
 
-RUN npm run build
+# A checagem de tipos do `next build` passou do teto padrão de memória do Node
+# (~2 GB nesta máquina) quando o projeto cresceu: o build morria com "heap out
+# of memory" e a versão nova nunca subia. O teto vale só para ESTA etapa — a
+# variável fica na linha do comando e não chega ao contêiner que serve o site.
+RUN NODE_OPTIONS="--max-old-space-size=3072" npm run build
 
 # --- Etapa 2b: ferramenta de migração --------------------------------------
 # O CLI do Prisma é dependência de desenvolvimento e NÃO entra no pacote
