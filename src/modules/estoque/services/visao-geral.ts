@@ -10,9 +10,13 @@ import {
 } from "@/server/cmv";
 import { db } from "@/server/db";
 
+import type { LembreteDeRotina } from "../schemas/lembretes";
+
 import { exigirUnidade } from "./contagens";
 import { listarDespensa } from "./despensa";
+import { lembretesDeQuemOlha } from "./lembretes";
 import { listarRotinas } from "./rotinas";
+import { resumoDeValidades, type ResumoDeValidades } from "./validades";
 
 /**
  * A VISÃO GERAL DO ESTOQUE.
@@ -57,6 +61,10 @@ export type VisaoGeralDoEstoque = {
     itens: { nome: string; disponivel: string; minimo: string }[];
   };
   nuncaContados: number;
+  /** Os lotes com data: vencidos e vencendo em 7 dias. */
+  validades: ResumoDeValidades;
+  /** Rotina perto do limite ou atrasada, para quem conta ou confere. */
+  lembretes: LembreteDeRotina[];
   /** Só para quem vê custos. */
   dinheiro: {
     valorEmEstoque: number;
@@ -77,34 +85,37 @@ export async function visaoGeralDoEstoque(
   const unidade = exigirUnidade(contexto);
   const podeVerCustos = pode(contexto, "estoque.custos");
 
-  const [despensa, rotinas, pendentes, ultima] = await Promise.all([
-    listarDespensa(contexto),
-    listarRotinas(contexto),
-    db.contagem.findMany({
-      where: {
-        unidadeId: unidade.id,
-        status: { in: ["ABERTA", "ENVIADA", "RECONTAGEM"] },
-        canceladaEm: null,
-      },
-      orderBy: { referencia: "desc" },
-      take: 20,
-      select: {
-        id: true,
-        descricao: true,
-        status: true,
-        referencia: true,
-        responsavelId: true,
-        abertaPorId: true,
-        local: { select: { nome: true } },
-        itens: { select: { quantidade: true, marcacao: true } },
-      },
-    }),
-    db.contagem.findFirst({
-      where: { unidadeId: unidade.id, status: "FECHADA", canceladaEm: null },
-      orderBy: { referencia: "desc" },
-      select: { referencia: true, local: { select: { nome: true } } },
-    }),
-  ]);
+  const [despensa, rotinas, validades, lembretes, pendentes, ultima] =
+    await Promise.all([
+      listarDespensa(contexto),
+      listarRotinas(contexto),
+      resumoDeValidades(contexto, agora),
+      lembretesDeQuemOlha(contexto, agora),
+      db.contagem.findMany({
+        where: {
+          unidadeId: unidade.id,
+          status: { in: ["ABERTA", "ENVIADA", "RECONTAGEM"] },
+          canceladaEm: null,
+        },
+        orderBy: { referencia: "desc" },
+        take: 20,
+        select: {
+          id: true,
+          descricao: true,
+          status: true,
+          referencia: true,
+          responsavelId: true,
+          abertaPorId: true,
+          local: { select: { nome: true } },
+          itens: { select: { quantidade: true, marcacao: true } },
+        },
+      }),
+      db.contagem.findFirst({
+        where: { unidadeId: unidade.id, status: "FECHADA", canceladaEm: null },
+        orderBy: { referencia: "desc" },
+        select: { referencia: true, local: { select: { nome: true } } },
+      }),
+    ]);
 
   let dinheiro: VisaoGeralDoEstoque["dinheiro"] = null;
   if (podeVerCustos) {
@@ -209,6 +220,8 @@ export async function visaoGeralDoEstoque(
       })),
     },
     nuncaContados: despensa.semSaldo,
+    validades,
+    lembretes,
     dinheiro,
   };
 }

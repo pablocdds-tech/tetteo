@@ -129,6 +129,26 @@ export default async function PaginaPerdas({
         }
       />
 
+      {/* O que mora ao lado das perdas e não tem lugar no menu: o cadastro
+          dos motivos e os lotes que estão para vencer. */}
+      <nav
+        aria-label="Relacionado a perdas"
+        className="-my-3 flex flex-wrap gap-x-5"
+      >
+        <Link
+          href="/estoque/validades"
+          className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
+        >
+          Validades
+        </Link>
+        <Link
+          href="/estoque/perdas/motivos"
+          className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
+        >
+          Motivos de perda
+        </Link>
+      </nav>
+
       {resumo && (
         <>
           <Cartao className="p-4 md:p-5">

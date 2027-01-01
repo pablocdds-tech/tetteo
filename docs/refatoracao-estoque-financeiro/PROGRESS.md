@@ -92,3 +92,106 @@ quantidade negativa; o motivo da perda é obrigatório na tela rápida.
 
 Pendências: `/estoque/producao` e `/estoque/perdas` ainda não estão na navegação do manifesto (fora do
 escopo deste agente); datas digitadas em formulário continuam lidas no fuso do servidor (`lib/data`).
+
+## Financeiro — cartões e faturas, margem por canal, cancelar grupo de parcelas (01/01/2027)
+
+Feito e verificado (142 testes unitários e 50 de integração do Financeiro passando; fluxos executados no
+navegador em 390 px e 1440 px, sem rolagem horizontal e sem erro de console; build de produção passa).
+Migração `20270103100000_financeiro_cartoes_e_canais` — só acréscimos: cinco tabelas novas com isolamento por linha.
+
+- **Cartões** em `/financeiro/cartoes` (a partir de Cadastros): nome, empresa, dia de fechamento, dia de
+  vencimento, conta que paga e limite opcional (informativo; não bloqueia compra).
+- **Compra no cartão** em `/financeiro/cartoes/[id]`: à vista ou parcelada, com a prévia de em que fatura cai
+  cada parcela. A compra **não é um lançamento**: mora em `compra_no_cartao`, compõe a DRE pela data da compra.
+  A divisão em centavos é a mesma do lançamento parcelado (`planejarParcelas`). Conta pura em `schemas/cartoes.ts`.
+- **Fatura** por cartão e mês (`?fatura=AAAA-MM`; o mês é o do vencimento): aberta, fechada ou paga, lista de
+  compras, total, pagamentos. Cada fatura tem **um** lançamento a pagar, fora do resultado, cujo valor é a soma
+  das parcelas — por isso a visão geral e a projeção enxergam a fatura sem mudança e sem duplicar as compras.
+- **Pagar a fatura** é uma baixa comum nesse lançamento (inteira ou em parte): uma saída na conta, nenhuma
+  despesa nova. Idempotente pela chave do formulário.
+- **DRE**: soma as compras no cartão pelas mesmas regras de um lançamento a pagar e diz na tela quanto veio do
+  cartão. O lançamento da fatura não pode ser editado nem cancelado à mão (o valor vem das compras).
+- **Margem por canal** em `/financeiro/canais` (link na DRE e em Cadastros): por origem da venda (Saipos) e PDV
+  do Tetteo — receita, vendas, ticket médio, taxa (% + fixo por pedido, com vigência), sobra depois da taxa,
+  CMV rateado e margem de contribuição. As vendas são as mesmas do CMV (origem, dia de operação, base).
+  Conta pura em `schemas/canais.ts`; consolidado por soma.
+- **Cancelar o grupo de parcelas** de uma vez, no detalhe do lançamento, com confirmação: cancela as em aberto
+  sem baixa e preserva as quitadas e as pagas em parte. O parcelamento agora aparece também quando o lançamento
+  é aberto direto pelo endereço.
+
+Do Notion (FIN-08 e planejamento do financeiro): a compra fica na categoria dela, sem exigir centro de custo;
+a fatura concentra a saída; pagar a fatura não lança despesa; pagamento parcial reduz o saldo (R$ 2.000 em
+R$ 700 + R$ 1.300). FIN-17: canal é a origem da venda (pedido do iFood retirado no balcão é iFood); venda sem
+origem fica à parte, para conferência. Os dois cartões do Notion continuam "proposta em aberto".
+
+Decisões tomadas na construção (para o dono revisar):
+
+1. A compra feita **no dia do fechamento** entra na fatura que fecha naquele dia. Ao lançar dá para mudar a
+   primeira fatura um mês para trás ou para a frente, quando o banco fizer diferente.
+2. A fatura se chama pelo **mês do vencimento**. Dia 29, 30 ou 31 em mês curto vira o último dia do mês.
+3. Fatura **paga não recebe compra nova** (escolhe-se a seguinte ou estorna-se o pagamento).
+4. **Cancelar compra** tira só as parcelas de faturas sem pagamento; as de faturas com pagamento ficam e
+   continuam no resultado.
+5. O cartão pertence a **uma empresa** e a fatura só é paga por conta dessa empresa (regra da baixa que já
+   existia). A empresa do cartão não muda depois de cadastrado.
+6. A fatura usa a categoria de sistema "Fatura de cartão de crédito", fora do resultado.
+7. Na margem por canal, a **taxa incide sobre o total da venda** (com entrega e serviço); o **CMV é repartido
+   pela receita de produtos**. Canal sem taxa, ou com vigência começando no meio do período, não tem margem — e
+   o total também não. Canal sem comissão se cadastra com 0%.
+8. O PDV do Tetteo é **um canal só**.
+
+Não feito: importar fatura por arquivo; posição de abertura (faturas já em andamento na data de corte);
+juros, encargos, estorno e rotativo como linhas próprias; cartão pessoal com itens restritos ao dono;
+simulador (FIN-16); estorno do pagamento pela tela do cartão (faz-se na conta a pagar da fatura, pelo diretor);
+entrega, embalagem, taxa de pagamento e imposto na margem por canal; iFood por vitrine e CNPJ; link da DRE por
+categoria não lista as compras no cartão (elas ficam em Cartões). Empréstimos, folha e tributos seguem
+aguardando decisão.
+
+## 01/01/2027 — Estoque: compra sugerida, tolerância própria, motivos, lembretes e validade (agente do Estoque)
+
+Migração aditiva `20270103090000_estoque_compras_tolerancia_validade` (quatro tabelas — `parametro_de_compra`,
+`tolerancia_de_contagem`, `motivo_de_perda`, `lote_de_validade` — e a coluna opcional `nota_entrada_item.venceEm`),
+escrita à mão e aplicada com `prisma migrate deploy` nos bancos locais. Nenhuma tem chave estrangeira para
+`insumo` (o cadastro é do Cardápio). Manifesto, permissões e cálculo do CMV não foram tocados.
+
+- **Sugestão de compra** — `/estoque/compras` (links na visão geral e em Insumos). Conta pura em
+  `schemas/sugestao-de-compra.ts`: consumo médio diário (saídas, uso em produção e diferenças de contagem, numa
+  janela de 7/14/28/56 dias no endereço) × (prazo de entrega + cobertura) − saldo, com o mínimo como piso,
+  arredondada para cima na embalagem de compra. Cada linha traz a memória escrita. Sem consumo medido: "sem
+  histórico", campo vazio. A pessoa ajusta, gera a lista em texto (copiar) ou leva para a requisição da loja
+  (`criarCotacaoDaDespensa`). Nada é enviado a fornecedor.
+- **Tolerância por insumo e por categoria** — quantidade, % e R$; cadastro na ficha do insumo e em
+  `/estoque/tolerancias`. Precedência insumo > categoria > contagem/rotina decidida numa função só
+  (`toleranciaDoItem`, dentro de `conferir`), usada pela tela de conferência e pela aprovação no servidor.
+- **Motivos de perda** — `/estoque/perdas/motivos` (nome, ordem, ativo, "pede explicação"), por organização.
+  Sem cadastro valem os nove padrões; a primeira mudança copia os padrões. A perda grava o nome em texto.
+- **Lembretes de rotina** — aviso interno na visão geral e em Contagens: perto do limite (60 min) para quem
+  conta; atrasada para quem conta e para quem confere. Calculado ao abrir a tela; sem job, cron ou envio.
+- **Validade** — lotes em `lote_de_validade`; campo opcional no item da nota (vira lote ao lançar; cancelar a
+  nota dá baixa) e registro manual; `/estoque/validades` (vencidos, em até 7 dias, depois) com "dar baixa", que
+  só marca o lote — o descarte leva à perda rápida já preenchida. Bloco "Vencendo" na visão geral.
+- **Valores em Entradas** — `listarNotas`/`obterNota` devolvem `null` nos valores para quem não tem
+  `estoque.custos` nem `estoque.lancar`; lista e detalhe deixam de mostrar as colunas de dinheiro.
+
+Verificado: `tsc` e `eslint` limpos; 160 testes puros e 60 de integração do Estoque passando; fluxos executados
+no navegador em 390 px e 1440 px (Diretor, Cozinha e Gerente), sem erro de console e sem rolagem lateral.
+
+Decisões tomadas (revisar):
+
+1. Padrões da sugestão: janela de 28 dias, 2 dias de entrega, 7 de cobertura. Prazo e cobertura por insumo valem
+   por loja e exigem `estoque.lancar`.
+2. Diferença de contagem conta como consumo ("faltou" soma, "sobrou" abate); devolução, transferência e entrada
+   por produção não contam. Insumo com menos dias de história que a janela divide pelos dias que tem, com aviso.
+3. O mínimo cadastrado é piso da sugestão; sem histórico e abaixo do mínimo, sugere completar o mínimo.
+4. Insumo que entrou por produção no período não entra sozinho na lista (talvez falte produzir, não comprar).
+5. A tolerância mais específica vale inteira — não herda campos do nível de baixo. Com mais de um limite
+   preenchido, a diferença precisa caber em todos. Cadastrar tolerância e motivos exige `estoque.conferir`.
+6. O limite em R$ da tolerância é tratado como regra, não como custo: aparece para quem vê o estoque.
+7. Rotina opcional não gera lembrete; contagem enviada (mesmo sem aprovar) encerra o lembrete de quem conta.
+8. Lote de validade é aviso, não saldo: dar baixa não mexe no estoque. Anotar e dar baixa exige `estoque.contar`
+   ou `estoque.lancar`.
+9. Valores da nota: visíveis para `estoque.custos` ou `estoque.lancar` (quem digita a nota).
+
+Pendências: as telas novas não estão no menu (o manifesto fica em seis destinos) — chega-se por links; não há
+"desfazer baixa" de lote; o sistema não sabe quando um lote foi consumido; a precedência da tolerância é
+recalculada ao reabrir uma contagem já aprovada (a régua de hoje, não a do dia).

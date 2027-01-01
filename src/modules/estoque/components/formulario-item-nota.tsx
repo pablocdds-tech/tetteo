@@ -100,7 +100,7 @@ export function FormularioItemNota({
             setFator(escolhido?.embalagens[0]?.fator ?? "1");
           }}
           required
-          className="border-line-2 bg-surface text-ink focus:border-accent h-10 w-full rounded-md border px-3 text-base focus:shadow-[0_0_0_3px_var(--accent-sub)] focus:outline-none"
+          className="border-line-2 bg-surface text-ink focus:border-accent h-10 w-full rounded-md border px-3 text-base focus:shadow-[0_0_0_3px_var(--accent-sub)] focus:outline-none max-md:h-11"
         >
           <option value="">Escolha…</option>
           {insumos.map((i) => (
@@ -127,7 +127,7 @@ export function FormularioItemNota({
               id="fatorConversao"
               value={fator}
               onChange={(e) => setFator(e.target.value)}
-              className="border-line-2 bg-surface text-ink focus:border-accent h-10 min-w-[180px] flex-1 rounded-md border px-3 text-base focus:outline-none"
+              className="border-line-2 bg-surface text-ink focus:border-accent h-10 min-w-[180px] flex-1 rounded-md border px-3 text-base focus:outline-none max-md:h-11"
             >
               <option value="1">Direto em {unidade}</option>
               {insumo.embalagens.map((e) => (
@@ -145,7 +145,7 @@ export function FormularioItemNota({
                 <input
                   name="embalagemNome"
                   placeholder="Ex.: Caixa 10kg"
-                  className="border-line-2 bg-surface text-ink focus:border-accent h-10 min-w-0 flex-1 rounded-md border px-3 text-base focus:outline-none"
+                  className="border-line-2 bg-surface text-ink focus:border-accent h-10 min-w-0 flex-1 rounded-md border px-3 text-base focus:outline-none max-md:h-11"
                 />
                 <input
                   inputMode="decimal"
@@ -153,7 +153,7 @@ export function FormularioItemNota({
                   onChange={(e) => setFator(e.target.value)}
                   placeholder="10"
                   aria-label={`Quantos ${unidade} vêm dentro`}
-                  className="border-line-2 bg-surface text-ink focus:border-accent h-10 w-20 rounded-md border px-3 text-right text-base tabular-nums focus:outline-none"
+                  className="border-line-2 bg-surface text-ink focus:border-accent h-10 w-20 rounded-md border px-3 text-right text-base tabular-nums focus:outline-none max-md:h-11"
                 />
                 <span className="text-ink-3 text-sm">{unidade}</span>
               </div>
@@ -195,6 +195,7 @@ export function FormularioItemNota({
           value={quantidade}
           onChange={(e) => setQuantidade(e.target.value)}
           erro={estado.erros?.quantidadeNota}
+          className="max-md:h-11"
           required
         />
         <Campo
@@ -205,9 +206,21 @@ export function FormularioItemNota({
           onChange={(e) => setValor(e.target.value)}
           erro={estado.erros?.valorTotal}
           ajuda="Como está no papel, não o preço unitário."
+          className="max-md:h-11"
           required
         />
       </div>
+
+      {/* A validade é da MERCADORIA que chegou, não do cadastro: quem está com
+          a embalagem na mão lê a data. Em branco não cria aviso nenhum. */}
+      <Campo
+        rotulo="Validade (opcional)"
+        name="venceEm"
+        type="date"
+        erro={estado.erros?.venceEm}
+        ajuda="A data impressa na embalagem. Ao lançar a nota, o Tetteo avisa em Validades quando estiver perto de vencer."
+        className="max-md:h-11 sm:max-w-56"
+      />
 
       {/* A conferência antes de gravar: é aqui que um erro de conversão fica
           visível, enquanto ainda dá para corrigir sem procurar. */}
@@ -244,7 +257,7 @@ export function FormularioItemNota({
       )}
 
       <div>
-        <Botao type="submit" carregando={enviando}>
+        <Botao type="submit" carregando={enviando} className="max-md:h-11">
           Acrescentar item
         </Botao>
       </div>

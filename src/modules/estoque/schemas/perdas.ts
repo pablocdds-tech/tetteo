@@ -66,6 +66,50 @@ export const MOTIVOS_DE_PERDA = [
 
 export type MotivoDePerda = (typeof MOTIVOS_DE_PERDA)[number];
 
+/**
+ * Um motivo como a tela o oferece. Desde janeiro de 2027 a lista é
+ * CADASTRÁVEL por organização (`services/motivos-de-perda.ts`); os de cima
+ * viraram o padrão de quem ainda não cadastrou nenhum.
+ */
+export type MotivoOferecido = {
+  nome: string;
+  /** Escolher este motivo obriga a escrever o que aconteceu. */
+  exigeObservacao: boolean;
+};
+
+/** Os motivos padrão, no formato da tela. Só "Outro" pede explicação. */
+export const MOTIVOS_PADRAO: MotivoOferecido[] = MOTIVOS_DE_PERDA.map(
+  (nome) => ({ nome, exigeObservacao: nome === "Outro" }),
+);
+
+export const LIMITE_DO_NOME_DO_MOTIVO = 40;
+
+/**
+ * Confere o nome de um motivo cadastrado.
+ *
+ * Dois-pontos é proibido: o movimento grava "Motivo: observação" num campo
+ * só, e o resumo separa os dois no primeiro dois-pontos. Um motivo chamado
+ * "Erro: cozinha" seria lido como o motivo "Erro".
+ */
+export function lerNomeDoMotivo(
+  texto: string,
+): { ok: true; nome: string } | { ok: false; erro: string } {
+  const nome = (texto ?? "").trim().replace(/\s+/g, " ");
+  if (nome.length < 2) {
+    return { ok: false, erro: "Dê um nome ao motivo (ao menos 2 letras)." };
+  }
+  if (nome.length > LIMITE_DO_NOME_DO_MOTIVO) {
+    return {
+      ok: false,
+      erro: `O nome do motivo passa de ${LIMITE_DO_NOME_DO_MOTIVO} letras.`,
+    };
+  }
+  if (nome.includes(":")) {
+    return { ok: false, erro: "O nome do motivo não pode ter dois-pontos." };
+  }
+  return { ok: true, nome };
+}
+
 const LIMITE_DO_MOTIVO = 200;
 
 /**

@@ -53,7 +53,12 @@ export function PainelLancamento({
         </p>
       </div>
 
-      <Botao type="submit" disabled={!pronta} carregando={enviando}>
+      <Botao
+        type="submit"
+        disabled={!pronta}
+        carregando={enviando}
+        className="max-md:h-11"
+      >
         Lançar nota
       </Botao>
 

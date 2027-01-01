@@ -32,22 +32,23 @@ model LocalEstoque {
   id        String @id @default(cuid())
   unidadeId String
 
-  nome String
+  nome  String
   /// A ordem em que se anda pela loja ao contar. Menor conta primeiro.
-  ordem Int @default(0)
+  ordem Int    @default(0)
 
   ativo Boolean @default(true)
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
-  posicoes  PosicaoEstoque[]
-  contagens Contagem[]
-  rotinas   RotinaDeContagem[]
-  notas     NotaEntrada[]
+  posicoes          PosicaoEstoque[]
+  contagens         Contagem[]
+  rotinas           RotinaDeContagem[]
+  notas             NotaEntrada[]
   movimentos        MovimentoEstoque[] @relation("MovimentoLocal")
   movimentosDestino MovimentoEstoque[] @relation("MovimentoDestino")
   producoes         Producao[]
+  lotes             LoteDeValidade[]
 
   @@unique([unidadeId, nome])
   @@index([unidadeId, ativo])
@@ -167,8 +168,8 @@ model NotaEntrada {
   fornecedorId String
   fornecedor   Fornecedor @relation(fields: [fornecedorId], references: [id])
 
-  numero String?
-  serie  String?
+  numero      String?
+  serie       String?
   /// Os 44 dígitos da NFe. Guardado agora para que importar o XML mais tarde
   /// seja só preencher, sem migração.
   chaveAcesso String?
@@ -188,14 +189,17 @@ model NotaEntrada {
 
   observacao String?
 
-  lancadaEm    DateTime?
-  canceladaEm  DateTime?
+  lancadaEm       DateTime?
+  canceladaEm     DateTime?
   registradaPorId String?
 
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
   itens NotaEntradaItem[]
+
+  /// Os lotes com validade que nasceram desta nota, quando ela foi lançada.
+  lotes LoteDeValidade[]
 
   /// A conta a pagar que nasceu desta nota, quando o Financeiro a importou.
   /// Um-para-um: o mesmo boleto não pode virar duas contas.
@@ -246,6 +250,10 @@ model NotaEntradaItem {
   /// que embalam diferente.
   valorUnitario Decimal @db.Decimal(14, 4)
   valorTotal    Decimal @db.Decimal(14, 2)
+
+  /// Até quando esta mercadoria vale, como está na embalagem. Opcional: só
+  /// quem olhou a data a informa. Ao lançar a nota, vira um `LoteDeValidade`.
+  venceEm DateTime? @db.Date
 
   @@index([notaId])
   @@index([insumoId])
@@ -407,7 +415,7 @@ model Contagem {
 
   /// Copiados da rotina quando a contagem nasce, e congelados: mudar a rotina
   /// amanhã não muda a regra de uma contagem de ontem.
-  cega               Boolean @default(true)
+  cega               Boolean   @default(true)
   responsavelId      String?
   conferenteId       String?
   prazoEm            DateTime?
@@ -486,7 +494,7 @@ model ContagemItem {
   /// A PRIMEIRA quantidade enviada, guardada quando alguém a troca depois —
   /// pela recontagem ou pela correção do gerente. Sem ela, corrigir um número
   /// apagaria justamente a informação de que houve um erro.
-  quantidadeOriginal Decimal? @db.Decimal(14, 3)
+  quantidadeOriginal Decimal?  @db.Decimal(14, 3)
   corrigidoPorId     String?
   corrigidoEm        DateTime?
 
@@ -893,4 +901,138 @@ model RevisaoDeFechamentoCmv {
 
   @@index([fechamentoId, versao])
   @@map("revisao_de_fechamento_cmv")
+}
+
+// ---------------------------------------------------------------------------
+// COMPRAS, TOLERÂNCIA, MOTIVOS DE PERDA E VALIDADE
+// ---------------------------------------------------------------------------
+//
+// Quatro tabelas do Estoque que guardam o que o cadastro do insumo não guarda
+// — e que o Estoque não pode pôr lá, porque o cadastro é do Cardápio. Por
+// isso nenhuma delas tem relação do Prisma com `Insumo`: o `insumoId` é
+// conferido contra a organização no serviço, como em `Producao`.
+
+/// O que a sugestão de compra precisa saber de UM insumo NESTA loja: quantos
+/// dias o fornecedor leva para entregar e para quantos dias se quer estoque.
+///
+/// Por unidade, e não por organização: a loja do centro recebe em um dia, a
+/// do interior em quatro. Sem linha aqui valem os padrões do cálculo
+/// (`schemas/sugestao-de-compra.ts`).
+model ParametroDeCompra {
+  id        String @id @default(cuid())
+  unidadeId String
+
+  insumoId String
+
+  /// Dias entre pedir e a mercadoria chegar. `null` = o padrão.
+  prazoEntregaDias Int?
+  /// Para quantos dias de consumo se quer ter estoque depois que chega.
+  coberturaDias    Int?
+
+  atualizadoPorId String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([unidadeId, insumoId])
+  @@map("parametro_de_compra")
+}
+
+/// A tolerância de contagem de um INSUMO ou de uma CATEGORIA.
+///
+/// Exatamente um dos dois (`insumoId`, `categoria`) é preenchido. A regra
+/// mais específica vale INTEIRA: insumo > categoria > contagem/rotina. Não se
+/// misturam campos de níveis diferentes — "5% da categoria e R$ 10 da
+/// rotina" seria uma régua que ninguém cadastrou.
+///
+/// Por organização, porque insumo e categoria são da organização.
+model ToleranciaDeContagem {
+  id            String @id @default(cuid())
+  organizacaoId String
+
+  insumoId  String?
+  /// O texto da categoria, como está no cadastro do insumo.
+  categoria String?
+
+  /// Em milésimos da unidade-base do insumo: 500 = 0,5 kg.
+  toleranciaMilesimos Int?
+  /// Em pontos-base: 500 = 5%.
+  toleranciaBps       Int?
+  toleranciaCentavos  Int?
+
+  atualizadoPorId String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([organizacaoId, insumoId])
+  @@unique([organizacaoId, categoria])
+  @@map("tolerancia_de_contagem")
+}
+
+/// Um motivo de perda oferecido em botão na tela rápida.
+///
+/// Enquanto a organização não cadastra nenhum, valem os motivos padrão do
+/// código (`schemas/perdas.ts`). A perda grava o NOME do motivo em texto no
+/// movimento — renomear ou desativar um motivo não reescreve o passado.
+model MotivoDePerda {
+  id            String @id @default(cuid())
+  organizacaoId String
+
+  nome            String
+  /// "Outro" e parecidos: escolher este motivo obriga a escrever o que houve.
+  exigeObservacao Boolean @default(false)
+
+  ativo Boolean @default(true)
+  ordem Int     @default(0)
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@unique([organizacaoId, nome])
+  @@index([organizacaoId, ativo])
+  @@map("motivo_de_perda")
+}
+
+/// Um lote com data de vencimento: "6 kg de mussarela que vencem dia 12".
+///
+/// É um AVISO, não um saldo. O saldo continua sendo a posição; o lote só
+/// lembra que uma parte dele tem data. Dar baixa no lote marca que ele foi
+/// resolvido (usado, vendido ou descartado) e NÃO mexe no estoque — o que foi
+/// para o lixo se registra como perda, pelo caminho de sempre.
+model LoteDeValidade {
+  id        String @id @default(cuid())
+  unidadeId String
+
+  insumoId String
+
+  localId String?
+  local   LocalEstoque? @relation(fields: [localId], references: [id], onDelete: SetNull)
+
+  /// Na unidade-base do insumo.
+  quantidade Decimal @db.Decimal(14, 3)
+
+  /// O dia impresso na embalagem. Data sem hora: vale até o fim desse dia.
+  venceEm DateTime @db.Date
+
+  /// A nota de entrada de onde veio, quando veio de uma.
+  notaId     String?
+  nota       NotaEntrada? @relation(fields: [notaId], references: [id], onDelete: SetNull)
+  notaItemId String?
+
+  observacao      String?
+  registradoPorId String?
+
+  /// Preenchido = resolvido; sai das listas de "vencendo".
+  baixadoEm    DateTime?
+  baixadoPorId String?
+  motivoBaixa  String?
+
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@index([unidadeId, baixadoEm, venceEm])
+  @@index([insumoId])
+  @@index([notaId])
+  @@map("lote_de_validade")
 }

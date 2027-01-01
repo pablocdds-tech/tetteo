@@ -11,6 +11,8 @@ import {
 import { lerDataLocal } from "@/lib/data";
 import { lerNumeroBr, numeroBr } from "@/lib/numero";
 
+import { lerDia } from "./validade";
+
 /**
  * A validação da nota de entrada.
  *
@@ -76,6 +78,19 @@ export const esquemaItem = z
 
     /** Guardar esta embalagem no insumo, para a próxima nota já vir pronta. */
     salvarEmbalagem: z.boolean().default(false),
+
+    /**
+     * Até quando a mercadoria vale ("AAAA-MM-DD"), como está na embalagem.
+     * Opcional: em branco é "não olhei a data", e nenhum lote é criado.
+     */
+    venceEm: z
+      .string()
+      .trim()
+      .optional()
+      .transform((v) => (v ? v : null))
+      .refine((v) => v === null || lerDia(v) !== null, {
+        message: "Data de validade inválida.",
+      }),
   })
   .superRefine((dados, ctx) => {
     if (dados.fatorConversao <= 0) {

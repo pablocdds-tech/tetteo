@@ -11,6 +11,7 @@ import { Vazio } from "@/design-system/vazio";
 import { formatarMoeda } from "@/lib/numero";
 import { executarRotinaAcao } from "@/modules/estoque/acoes";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
+import { AvisosDeRotina } from "@/modules/estoque/components/avisos-de-rotina";
 import { CartaoDoCmv } from "@/modules/estoque/components/cmv/quadros";
 import { fusoDaUnidade } from "@/modules/estoque/services/fuso";
 import { visaoGeralDoEstoque } from "@/modules/estoque/services/visao-geral";
@@ -114,6 +115,11 @@ export default async function PaginaDoEstoque({
           ) : undefined
         }
       />
+
+      {/* Rotina perto do horário limite ou atrasada: aparece só para quem
+          conta (e, atrasada, para quem confere). Aviso interno — nada é
+          enviado para fora do sistema. */}
+      <AvisosDeRotina lembretes={v.lembretes} podeContar={podeContar} />
 
       {/* ---------------- O que há para fazer ---------------- */}
       <section aria-labelledby="fazer" className="min-w-0">
@@ -296,12 +302,20 @@ export default async function PaginaDoEstoque({
               {v.aRepor.total} abaixo do mínimo
             </span>
           </h2>
-          <Link
-            href="/estoque/insumos?faltando=1"
-            className="text-accent inline-flex min-h-11 items-center text-sm leading-5 font-semibold underline underline-offset-2"
-          >
-            Ver todos e montar a lista de compras
-          </Link>
+          <div className="flex flex-wrap gap-x-5">
+            <Link
+              href="/estoque/compras"
+              className="text-accent inline-flex min-h-11 items-center text-sm leading-5 font-semibold underline underline-offset-2"
+            >
+              Sugestão de compra
+            </Link>
+            <Link
+              href="/estoque/insumos?faltando=1"
+              className="text-accent inline-flex min-h-11 items-center text-sm leading-5 font-semibold underline underline-offset-2"
+            >
+              Ver todos abaixo do mínimo
+            </Link>
+          </div>
         </div>
         {v.aRepor.total === 0 ? (
           <p className="text-ink-2 mt-1 text-sm leading-5">
@@ -329,10 +343,56 @@ export default async function PaginaDoEstoque({
             ))}
           </ul>
         )}
-        <p className="text-ink-3 mt-3 text-xs leading-[18px]">
-          Validade ainda não é controlada pelo Tetteo: o cadastro do insumo não
-          guarda data de vencimento, então a tela não diz o que está vencendo.
-        </p>
+      </section>
+
+      {/* ---------------- O que está vencendo ---------------- */}
+      <section className="border-line bg-surface min-w-0 rounded-xl border p-4 md:p-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-ink text-base leading-6 font-semibold">
+            Vencendo
+            <span className="text-ink-3 ml-2 text-sm font-normal tabular-nums">
+              {v.validades.vencidos}{" "}
+              {v.validades.vencidos === 1 ? "vencido" : "vencidos"} ·{" "}
+              {v.validades.vencendo} em até 7 dias
+            </span>
+          </h2>
+          <Link
+            href="/estoque/validades"
+            className="text-accent inline-flex min-h-11 items-center text-sm leading-5 font-semibold underline underline-offset-2"
+          >
+            Ver validades
+          </Link>
+        </div>
+        {v.validades.itens.length === 0 ? (
+          <p className="text-ink-2 mt-1 text-sm leading-5">
+            {v.validades.depois > 0
+              ? `Nada vencido nem vencendo nos próximos 7 dias. ${v.validades.depois} ${v.validades.depois === 1 ? "lote tem" : "lotes têm"} data mais distante.`
+              : "Nenhum lote com validade anotado. A data se informa ao lançar o item de uma nota ou em Validades — o Tetteo só avisa do que foi anotado."}
+          </p>
+        ) : (
+          <ul className="divide-line mt-2 divide-y">
+            {v.validades.itens.map((i) => (
+              <li
+                key={i.id}
+                className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
+              >
+                <span className="text-ink min-w-0 text-sm leading-5 font-medium break-words">
+                  {i.insumo}{" "}
+                  <span className="text-ink-2 font-normal tabular-nums">
+                    ·{" "}
+                    {(i.quantidade / 1000).toLocaleString("pt-BR", {
+                      maximumFractionDigits: 3,
+                    })}{" "}
+                    {i.unidade}
+                  </span>
+                </span>
+                <Etiqueta tom={i.vencido ? "ruim" : "aviso"}>
+                  {i.vencido ? `Vencido — ${i.texto}` : i.texto}
+                </Etiqueta>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
     </div>
   );

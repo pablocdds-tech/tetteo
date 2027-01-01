@@ -467,6 +467,7 @@ export async function adicionarItemAcao(
     fatorConversao: dados.get("fatorConversao") || "1",
     valorTotal: dados.get("valorTotal") ?? "",
     salvarEmbalagem: dados.get("salvarEmbalagem") === "on",
+    venceEm: String(dados.get("venceEm") ?? ""),
   });
 
   if (!analise.success) return { erros: coletarErros(analise.error.issues) };

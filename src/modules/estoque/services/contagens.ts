@@ -17,6 +17,7 @@ import {
 } from "../schemas/edicao-de-contagem";
 
 import { saldosNoCorte } from "./saldo-no-corte";
+import { carregarToleranciasProprias } from "./tolerancias";
 
 /**
  * As regras da contagem de estoque.
@@ -605,6 +606,12 @@ export async function fecharContagem(
       bps: contagem.toleranciaBps,
       centavos: contagem.toleranciaCentavos,
     };
+    // Insumo > categoria > contagem: as réguas próprias são lidas DENTRO da
+    // transação e passam pela mesma função da tela de conferência.
+    const proprias = await carregarToleranciasProprias(
+      tx,
+      contexto.organizacao.id,
+    );
     const { resumo } = conferir(
       contagem.itens.map((item) => ({
         insumoId: item.insumoId,
@@ -621,6 +628,7 @@ export async function fecharContagem(
         apresentacoes: [unidadeBase(item.insumo.unidadeMedida)],
       })),
       tolerancia,
+      proprias,
     );
     if (resumo.pedemDecisao > 0) {
       throw new Error(

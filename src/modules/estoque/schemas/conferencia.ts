@@ -48,8 +48,87 @@ export type ItemParaConferir = {
   apresentacoes: Apresentacao[];
 };
 
-/** A tolerância da contagem. Os dois nulos = sem tolerância definida. */
-export type Tolerancia = { bps: number | null; centavos: number | null };
+/**
+ * Uma tolerância: em %, em R$ e em quantidade. Todos nulos = não definida.
+ *
+ * `milesimos` é opcional no tipo porque a tolerância da contagem e da rotina
+ * só tem % e R$; a quantidade existe nas tolerâncias de insumo e categoria.
+ */
+export type Tolerancia = {
+  bps: number | null;
+  centavos: number | null;
+  /** Na unidade-base do insumo: 500 = 0,5 kg. */
+  milesimos?: number | null;
+};
+
+export const temRegra = (t: Tolerancia | null | undefined): t is Tolerancia =>
+  !!t &&
+  (t.bps !== null || t.centavos !== null || (t.milesimos ?? null) !== null);
+
+/** De onde veio a régua aplicada a um item. `null` = nenhuma definida. */
+export type OrigemDaTolerancia = "INSUMO" | "CATEGORIA" | "CONTAGEM" | null;
+
+export const ROTULO_DA_ORIGEM: Record<
+  Exclude<OrigemDaTolerancia, null>,
+  string
+> = {
+  INSUMO: "do insumo",
+  CATEGORIA: "da categoria",
+  CONTAGEM: "da contagem",
+};
+
+/**
+ * As tolerâncias cadastradas fora da contagem: por insumo e por categoria.
+ * Objetos simples (e não `Map`) para atravessarem do servidor à tela.
+ */
+export type ToleranciasProprias = {
+  porInsumo: Record<string, Tolerancia>;
+  porCategoria: Record<string, Tolerancia>;
+};
+
+export const SEM_TOLERANCIAS_PROPRIAS: ToleranciasProprias = {
+  porInsumo: {},
+  porCategoria: {},
+};
+
+/** A categoria como chave: sem diferença de maiúscula nem de espaço sobrando. */
+export const chaveDaCategoria = (categoria: string) =>
+  categoria.trim().toLocaleLowerCase("pt-BR");
+
+/**
+ * A RÉGUA DE UM ITEM — insumo > categoria > contagem.
+ *
+ * A mais específica que EXISTIR vale inteira. Não se misturam campos de
+ * níveis diferentes: se a mussarela tem "0,5 kg" cadastrado, ela não herda o
+ * "R$ 20" da rotina — quem cadastrou a regra do insumo disse tudo o que
+ * queria dizer sobre ele. Um nível sem nenhum campo preenchido não existe, e
+ * a busca segue para o próximo.
+ *
+ * Esta função é a ÚNICA que decide a precedência: a tela de conferência e a
+ * aprovação no servidor passam por ela (dentro de `conferir`).
+ */
+export function toleranciaDoItem(
+  item: { insumoId: string; categoria: string | null },
+  daContagem: Tolerancia,
+  proprias: ToleranciasProprias = SEM_TOLERANCIAS_PROPRIAS,
+): { tolerancia: Tolerancia; origem: OrigemDaTolerancia } {
+  const doInsumo = proprias.porInsumo[item.insumoId];
+  if (temRegra(doInsumo)) return { tolerancia: doInsumo, origem: "INSUMO" };
+
+  const daCategoria = item.categoria
+    ? proprias.porCategoria[chaveDaCategoria(item.categoria)]
+    : undefined;
+  if (temRegra(daCategoria)) {
+    return { tolerancia: daCategoria, origem: "CATEGORIA" };
+  }
+
+  if (temRegra(daContagem))
+    return { tolerancia: daContagem, origem: "CONTAGEM" };
+  return {
+    tolerancia: { bps: null, centavos: null, milesimos: null },
+    origem: null,
+  };
+}
 
 export type MotivoParaOlhar =
   | "NAO_CONTADO"
@@ -81,8 +160,11 @@ export type LinhaDeConferencia = ItemParaConferir & {
   diferencaBps: number | null;
   /** A diferença em dinheiro. `null` sem custo — nunca zero. */
   impactoCentavos: number | null;
-  /** Dentro da tolerância da contagem. */
+  /** Dentro da tolerância que vale para ESTE item. */
   dentroDaTolerancia: boolean;
+  /** A régua aplicada a este item, e de que nível ela veio. */
+  tolerancia: Tolerancia;
+  origemDaTolerancia: OrigemDaTolerancia;
   motivos: MotivoParaOlhar[];
   /** Por que a unidade parece trocada, quando parece. */
   avisoDeConversao: string | null;
@@ -121,7 +203,7 @@ function avaliarTolerancia(
   if (diferencaMilesimos === 0) return true;
   // Sem tolerância definida, nenhuma diferença é "pequena o bastante":
   // todas aparecem. Mas nenhuma TRAVA a aprovação — ver `pedeDecisao`.
-  if (tolerancia.bps === null && tolerancia.centavos === null) return false;
+  if (!temRegra(tolerancia)) return false;
 
   // Vale a regra mais apertada: passar numa e estourar na outra é estourar.
   if (tolerancia.bps !== null) {
@@ -135,6 +217,9 @@ function avaliarTolerancia(
     if (impactoCentavos === null) return false;
     if (Math.abs(impactoCentavos) > tolerancia.centavos) return false;
   }
+  if (tolerancia.milesimos != null) {
+    if (Math.abs(diferencaMilesimos) > tolerancia.milesimos) return false;
+  }
   return true;
 }
 
@@ -144,11 +229,18 @@ function avaliarTolerancia(
  */
 export function conferir(
   itens: ItemParaConferir[],
-  tolerancia: Tolerancia = { bps: null, centavos: null },
+  toleranciaDaContagem: Tolerancia = { bps: null, centavos: null },
+  proprias: ToleranciasProprias = SEM_TOLERANCIAS_PROPRIAS,
 ): { linhas: LinhaDeConferencia[]; resumo: ResumoDaConferencia } {
-  const temTolerancia = tolerancia.bps !== null || tolerancia.centavos !== null;
-
   const linhas = itens.map((item): LinhaDeConferencia => {
+    // A régua é POR ITEM: a do insumo, senão a da categoria, senão a da
+    // contagem. Um item pode estar travado e o vizinho não.
+    const { tolerancia, origem } = toleranciaDoItem(
+      item,
+      toleranciaDaContagem,
+      proprias,
+    );
+    const temTolerancia = origem !== null;
     const motivos: MotivoParaOlhar[] = [];
     const custo =
       item.custoExato && item.custoExato > 0 ? item.custoExato : null;
@@ -226,6 +318,8 @@ export function conferir(
       diferencaBps,
       impactoCentavos,
       dentroDaTolerancia,
+      tolerancia,
+      origemDaTolerancia: origem,
       motivos,
       avisoDeConversao,
       pedeDecisao,

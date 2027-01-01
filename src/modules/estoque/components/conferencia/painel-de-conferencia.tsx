@@ -19,9 +19,11 @@ import {
   type RespostaDeAcao,
 } from "../../acoes-da-contagem";
 import {
+  ROTULO_DA_ORIGEM,
   ROTULO_DO_MOTIVO,
   type MotivoParaOlhar,
 } from "../../schemas/conferencia";
+import { descreverTolerancia } from "../../schemas/tolerancia";
 import type { Conferencia, LinhaDaTela } from "../../services/conferencia";
 
 /**
@@ -101,8 +103,6 @@ export function PainelDeConferencia({
       l.motivos.length > 0 ||
       (l.diferencaMilesimos !== null && l.diferencaMilesimos !== 0),
   );
-  const temTolerancia =
-    c.tolerancia.bps !== null || c.tolerancia.centavos !== null;
   const [recorte, setRecorte] = useState<Recorte>(
     aOlhar.length > 0 ? "olhar" : "todos",
   );
@@ -376,7 +376,7 @@ export function PainelDeConferencia({
               key={linha.insumoId}
               linha={linha}
               podeVerCustos={c.podeVerCustos}
-              temTolerancia={temTolerancia}
+              temTolerancia={linha.origemDaTolerancia !== null}
               emConferencia={emConferencia}
               selecionado={selecionados.has(linha.insumoId)}
               aoSelecionar={() => alternar(linha.insumoId)}
@@ -706,7 +706,10 @@ function Linha({
 }: {
   linha: LinhaDaTela;
   podeVerCustos: boolean;
-  /** Sem tolerância cadastrada, diferença é informação — não alarme. */
+  /**
+   * Sem tolerância que valha para ESTE item (nem do insumo, nem da categoria,
+   * nem da contagem), diferença é informação — não alarme.
+   */
   temTolerancia: boolean;
   emConferencia: boolean;
   selecionado: boolean;
@@ -770,6 +773,16 @@ function Linha({
               ))}
             </p>
           )}
+          {/* A régua que vale para este item, e de onde ela veio: quem vê
+              "fora da tolerância" precisa saber de QUAL tolerância. */}
+          {linha.origemDaTolerancia !== null &&
+            diferenca !== null &&
+            diferenca !== 0 && (
+              <p className="text-ink-2 mt-1.5 text-xs leading-[18px]">
+                Tolerância {ROTULO_DA_ORIGEM[linha.origemDaTolerancia]}:{" "}
+                {descreverTolerancia(linha.tolerancia, un)}
+              </p>
+            )}
         </div>
 
         <dl className="grid min-w-0 flex-[2] basis-72 grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">

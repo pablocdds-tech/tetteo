@@ -12,9 +12,8 @@ import { sigla } from "@/lib/unidades";
 import { registrarPerdaAcao } from "../../acoes-das-perdas";
 import { lerQuantidade } from "../../schemas/conversao";
 import {
-  MOTIVOS_DE_PERDA,
   TIPOS_DE_PERDA,
-  type MotivoDePerda,
+  type MotivoOferecido,
   type TipoDePerda,
 } from "../../schemas/perdas";
 import { BuscaDeInsumo } from "../busca-de-insumo";
@@ -53,25 +52,59 @@ const novaChave = () =>
     ? crypto.randomUUID()
     : `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
 
+/**
+ * O que já vem preenchido quando a tela é aberta por um atalho — hoje, o
+ * "registrar perda" de um lote vencido em Validades. Tudo continua editável:
+ * o atalho poupa toques, não decide pela pessoa.
+ */
+export type PerdaInicial = {
+  insumoId?: string;
+  localId?: string;
+  /** Como se digita: "2,5". */
+  quantidade?: string;
+  motivo?: string;
+  observacao?: string;
+};
+
 export function RegistroRapidoDePerda({
   insumos,
   locais,
+  motivos,
+  inicial,
+  podeCadastrarMotivos = false,
 }: {
   insumos: InsumoDaPerda[];
   locais: { id: string; nome: string }[];
+  /** Os motivos ativos da organização, na ordem do cadastro. */
+  motivos: MotivoOferecido[];
+  inicial?: PerdaInicial;
+  podeCadastrarMotivos?: boolean;
 }) {
   const idBase = useId();
   const chave = useRef<string | null>(null);
   const enviando = useRef(false);
   const campoDeQuantidade = useRef<HTMLInputElement>(null);
 
-  const [insumoId, setInsumoId] = useState<string | null>(null);
-  const [quantidade, setQuantidade] = useState("");
-  const [localId, setLocalId] = useState(locais[0]?.id ?? "");
+  // O que o atalho trouxe só vale se existir nesta loja e nesta lista.
+  const [insumoId, setInsumoId] = useState<string | null>(
+    inicial?.insumoId && insumos.some((i) => i.id === inicial.insumoId)
+      ? inicial.insumoId
+      : null,
+  );
+  const [quantidade, setQuantidade] = useState(inicial?.quantidade ?? "");
+  const [localId, setLocalId] = useState(
+    inicial?.localId && locais.some((l) => l.id === inicial.localId)
+      ? inicial.localId
+      : (locais[0]?.id ?? ""),
+  );
   const [tipo, setTipo] = useState<TipoDePerda>("PERDA");
-  const [motivo, setMotivo] = useState<MotivoDePerda | null>(null);
-  const [observacao, setObservacao] = useState("");
-  const [comObservacao, setComObservacao] = useState(false);
+  const [motivo, setMotivo] = useState<string | null>(
+    inicial?.motivo && motivos.some((m) => m.nome === inicial.motivo)
+      ? inicial.motivo
+      : null,
+  );
+  const [observacao, setObservacao] = useState(inicial?.observacao ?? "");
+  const [comObservacao, setComObservacao] = useState(!!inicial?.observacao);
   const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -85,7 +118,8 @@ export function RegistroRapidoDePerda({
   );
   const lida = lerQuantidade(quantidade);
   const milesimos = lida.ok ? lida.milesimos : null;
-  const pedeObservacao = motivo === "Outro";
+  const pedeObservacao =
+    motivos.find((m) => m.nome === motivo)?.exigeObservacao ?? false;
 
   const erroDaQuantidade = !lida.ok
     ? lida.erro
@@ -128,7 +162,7 @@ export function RegistroRapidoDePerda({
       return;
     }
     if (pedeObservacao && observacao.trim().length < 3) {
-      setErro("Em “Outro”, escreva o que aconteceu.");
+      setErro(`Em “${motivo}”, escreva o que aconteceu.`);
       return;
     }
 
@@ -242,7 +276,9 @@ export function RegistroRapidoDePerda({
         localId={localId}
         placeholder="Digite o nome do produto"
         erro={tentou && !insumo ? "Escolha o produto." : undefined}
-        focarAoMontar
+        // Com o produto já trazido pelo atalho, o foco no campo abriria a
+        // busca e esconderia o nome escolhido.
+        focarAoMontar={!inicial?.insumoId}
       />
 
       <div className="flex flex-col gap-1.5">
@@ -291,15 +327,25 @@ export function RegistroRapidoDePerda({
       <GrupoDeBotoes
         legenda="Por quê"
         nome={`${idBase}-motivo`}
-        opcoes={MOTIVOS_DE_PERDA.map((m) => ({ valor: m, rotulo: m }))}
+        opcoes={motivos.map((m) => ({ valor: m.nome, rotulo: m.nome }))}
         valor={motivo}
         aoEscolher={(m) => {
           setMotivo(m);
-          if (m === "Outro") setComObservacao(true);
+          if (motivos.find((o) => o.nome === m)?.exigeObservacao) {
+            setComObservacao(true);
+          }
         }}
         erro={tentou && !motivo ? "Toque no motivo." : undefined}
         colunas="grid-cols-2 sm:grid-cols-3"
       />
+      {podeCadastrarMotivos && (
+        <Link
+          href="/estoque/perdas/motivos"
+          className="text-accent focus-visible:outline-accent -mt-4 inline-flex min-h-11 items-center self-start rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
+        >
+          Mudar a lista de motivos
+        </Link>
+      )}
 
       {comObservacao || pedeObservacao ? (
         <div className="flex flex-col gap-1.5">

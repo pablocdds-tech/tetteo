@@ -118,7 +118,11 @@ export function ListaContagens({
               </td>
               <td className="px-4 py-2.5 text-right">
                 <Link href={`/estoque/contagens/${c.id}`}>
-                  <Botao peso="secundario" tamanho="pequeno">
+                  <Botao
+                    peso="secundario"
+                    tamanho="pequeno"
+                    className="max-md:h-11"
+                  >
                     {c.status === "ABERTA" ? "Continuar" : "Ver"}
                   </Botao>
                 </Link>

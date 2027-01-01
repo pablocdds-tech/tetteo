@@ -5,6 +5,9 @@ import { ExigeUnidade, SemPermissao } from "@/lib/erros";
 import { db } from "@/server/db";
 
 import type { DadosItem, DadosNota } from "../schemas/nota";
+import { dataDoDia } from "../schemas/validade";
+
+import { baixarLotesDaNota, criarLotesDaNota } from "./validades";
 
 /**
  * AS NOTAS DE ENTRADA.
@@ -71,9 +74,25 @@ export async function listarFornecedores(contexto: ContextoSessao) {
   });
 }
 
+/**
+ * QUEM VÊ O DINHEIRO DA NOTA.
+ *
+ * Custo é só para quem tem `estoque.custos` — e para quem tem
+ * `estoque.lancar`, porque quem digita a nota está com o papel na mão e
+ * precisa conferir o valor que digitou. Quem só vê o estoque ou só conta
+ * (a cozinha) enxerga o que chegou e quanto, nunca por quanto.
+ *
+ * A regra é aplicada AQUI, na leitura: para os demais o valor não sai do
+ * servidor — vem `null`, e não um número que a tela esconde.
+ */
+export function podeVerValoresDaNota(contexto: ContextoSessao) {
+  return pode(contexto, "estoque.custos") || pode(contexto, "estoque.lancar");
+}
+
 export async function listarNotas(contexto: ContextoSessao) {
   if (!pode(contexto, "estoque.ver")) throw new SemPermissao("ver o estoque");
   const unidade = exigirUnidade(contexto);
+  const verValores = podeVerValoresDaNota(contexto);
 
   const notas = await db.notaEntrada.findMany({
     where: { unidadeId: unidade.id, canceladaEm: null },
@@ -85,14 +104,19 @@ export async function listarNotas(contexto: ContextoSessao) {
     take: 100,
   });
 
-  return notas.map((n) => ({ ...n, totalItens: n._count.itens }));
+  return notas.map((n) => ({
+    ...n,
+    totalItens: n._count.itens,
+    valorTotal: verValores ? n.valorTotal : null,
+  }));
 }
 
 export async function obterNota(contexto: ContextoSessao, id: string) {
   if (!pode(contexto, "estoque.ver")) throw new SemPermissao("ver o estoque");
   const unidade = exigirUnidade(contexto);
+  const verValores = podeVerValoresDaNota(contexto);
 
-  return db.notaEntrada.findFirst({
+  const nota = await db.notaEntrada.findFirst({
     where: { id, unidadeId: unidade.id },
     include: {
       fornecedor: { select: { id: true, nome: true } },
@@ -112,6 +136,20 @@ export async function obterNota(contexto: ContextoSessao, id: string) {
       },
     },
   });
+  if (!nota) return null;
+
+  return {
+    ...nota,
+    // Sem permissão, o dinheiro não sai daqui: nem o total, nem o custo e o
+    // valor de cada linha.
+    valorTotal: verValores ? nota.valorTotal : null,
+    itens: nota.itens.map((item) => ({
+      ...item,
+      valorUnitario: verValores ? item.valorUnitario : null,
+      valorTotal: verValores ? item.valorTotal : null,
+    })),
+    podeVerValores: verValores,
+  };
 }
 
 export async function criarNota(contexto: ContextoSessao, dados: DadosNota) {
@@ -147,7 +185,9 @@ export async function criarNota(contexto: ContextoSessao, dados: DadosNota) {
 export async function adicionarItem(
   contexto: ContextoSessao,
   notaId: string,
-  dados: DadosItem,
+  // A validade é opcional também no tipo: quem já chamava sem ela (o
+  // recebimento de Compras) continua chamando igual.
+  dados: Omit<DadosItem, "venceEm"> & { venceEm?: string | null },
 ) {
   if (!pode(contexto, "estoque.lancar")) {
     throw new SemPermissao("lançar notas de entrada");
@@ -199,6 +239,8 @@ export async function adicionarItem(
       quantidade,
       valorUnitario,
       valorTotal: dados.valorTotal,
+      // Opcional. Vira lote de validade quando a nota for lançada.
+      venceEm: dados.venceEm ? dataDoDia(dados.venceEm) : null,
     },
   });
 
@@ -363,6 +405,9 @@ async function postarNota(tx: Tx, notaId: string, usuarioId: string) {
     data: { status: "LANCADA", lancadaEm: new Date() },
   });
 
+  // Os itens com validade informada viram lotes — na mesma transação.
+  await criarLotesDaNota(tx, nota, usuarioId);
+
   return { itens: nota.itens.length, valor: Number(nota.valorTotal) };
 }
 
@@ -500,6 +545,8 @@ export async function cancelarNota(contexto: ContextoSessao, id: string) {
       data: { status: "CANCELADA", canceladaEm: new Date() },
     }),
   );
+  // A mercadoria saiu do saldo: os lotes desta nota param de avisar.
+  escritas.push(baixarLotesDaNota(id, contexto.usuario.id));
 
   await db.$transaction(escritas);
 

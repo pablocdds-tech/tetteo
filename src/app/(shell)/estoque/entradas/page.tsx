@@ -37,7 +37,7 @@ export default async function PaginaEntradas() {
         <Cabecalho unidade={contexto.unidadeAtiva.nome} />
         {podeLancar && notas.length > 0 && (
           <Link href="/estoque/entradas/nova">
-            <Botao>Nova nota</Botao>
+            <Botao className="max-md:h-11">Nova nota</Botao>
           </Link>
         )}
       </div>
@@ -75,8 +75,9 @@ export default async function PaginaEntradas() {
             numero: n.numero,
             serie: n.serie,
             status: n.status,
-            // Decimal não atravessa para o navegador: vira texto aqui.
-            valorTotal: n.valorTotal.toString(),
+            // Decimal não atravessa para o navegador: vira texto aqui. `null`
+            // é "esta pessoa não vê valores" — o serviço nem os devolveu.
+            valorTotal: n.valorTotal?.toString() ?? null,
             totalItens: n.totalItens,
             fornecedor: n.fornecedor,
           }))}

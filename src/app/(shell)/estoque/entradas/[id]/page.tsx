@@ -10,6 +10,7 @@ import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { FormularioItemNota } from "@/modules/estoque/components/formulario-item-nota";
 import { PainelLancamento } from "@/modules/estoque/components/painel-lancamento";
 import { formatadorDaLoja } from "@/modules/estoque/schemas/datas";
+import { diaDaData, diaPorExtenso } from "@/modules/estoque/schemas/validade";
 import { fusoDaUnidade } from "@/modules/estoque/services/fuso";
 import { obterNota } from "@/modules/estoque/services/notas";
 import { db } from "@/server/db";
@@ -40,6 +41,10 @@ export default async function PaginaNota({
 
   const rascunho = nota.status === "RASCUNHO";
   const podeLancar = pode(contexto, "estoque.lancar");
+  // Dinheiro só para quem tem `estoque.custos` ou lança a nota. Para os
+  // demais o serviço já devolveu `null` — a tela só deixa de desenhar.
+  const verValores = nota.podeVerValores;
+  const temValidade = nota.itens.some((i) => i.venceEm !== null);
   const fotos = await db.arquivo.findMany({
     where: {
       organizacaoId: contexto.organizacao.id,
@@ -104,7 +109,12 @@ export default async function PaginaNota({
         {podeLancar && (
           <form action={cancelarNotaAcao}>
             <input type="hidden" name="notaId" value={nota.id} />
-            <Botao peso="fantasma" tamanho="pequeno" type="submit">
+            <Botao
+              peso="fantasma"
+              tamanho="pequeno"
+              type="submit"
+              className="max-md:h-11"
+            >
               {rascunho ? "Descartar rascunho" : "Cancelar nota"}
             </Botao>
           </form>
@@ -132,7 +142,7 @@ export default async function PaginaNota({
           <PainelLancamento
             notaId={nota.id}
             itens={nota.itens.length}
-            valorTotal={nota.valorTotal.toString()}
+            valorTotal={(nota.valorTotal ?? 0).toString()}
             local={nota.localDestino?.nome ?? null}
           />
         </div>
@@ -140,12 +150,19 @@ export default async function PaginaNota({
 
       {!rascunho && (
         <div className="border-line bg-surface-2 mt-6 rounded-xl border px-5 py-4">
-          <p className="text-ink-3 font-mono text-[11px] tracking-[0.14em] uppercase">
-            Total da nota
-          </p>
-          <p className="text-2xl font-semibold tabular-nums">
-            {formatarMoeda(nota.valorTotal.toString())}
-          </p>
+          {nota.valorTotal !== null && (
+            <>
+              <p className="text-ink-3 font-mono text-[11px] tracking-[0.14em] uppercase">
+                Total da nota
+              </p>
+              <p className="text-2xl font-semibold tabular-nums">
+                {formatarMoeda(nota.valorTotal.toString())}
+              </p>
+            </>
+          )}
+          {nota.valorTotal === null && (
+            <p className="text-ink text-base font-semibold">Nota lançada</p>
+          )}
           <p className="text-ink-3 mt-1 text-sm">
             Já somado ao saldo
             {nota.localDestino ? ` de ${nota.localDestino.nome}` : ""} e ao
@@ -188,7 +205,9 @@ export default async function PaginaNota({
           </p>
         ) : (
           <div className="border-line overflow-x-auto rounded-xl border">
-            <table className="w-full min-w-[620px] text-sm">
+            <table
+              className={`w-full text-sm ${verValores ? "min-w-[620px]" : "min-w-[420px]"}`}
+            >
               <thead>
                 <tr className="bg-surface-2 border-line border-b">
                   <th className="text-ink-3 px-4 py-2.5 text-left text-xs font-semibold uppercase">
@@ -200,12 +219,21 @@ export default async function PaginaNota({
                   <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
                     Entra
                   </th>
-                  <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
-                    Custo
-                  </th>
-                  <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
-                    Total
-                  </th>
+                  {temValidade && (
+                    <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
+                      Validade
+                    </th>
+                  )}
+                  {verValores && (
+                    <>
+                      <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
+                        Custo
+                      </th>
+                      <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase">
+                        Total
+                      </th>
+                    </>
+                  )}
                   {rascunho && podeLancar && <th className="w-px px-4" />}
                 </tr>
               </thead>
@@ -238,13 +266,28 @@ export default async function PaginaNota({
                         {formatarQuantidade(item.quantidade.toString())}{" "}
                         <span className="text-ink-3">{unidade}</span>
                       </td>
-                      <td className="text-ink-2 px-4 py-2.5 text-right tabular-nums">
-                        {formatarMoeda(item.valorUnitario.toString())}
-                        <span className="text-ink-3">/{unidade}</span>
-                      </td>
-                      <td className="text-ink px-4 py-2.5 text-right font-medium tabular-nums">
-                        {formatarMoeda(item.valorTotal.toString())}
-                      </td>
+                      {temValidade && (
+                        <td className="text-ink-2 px-4 py-2.5 text-right tabular-nums">
+                          {item.venceEm
+                            ? diaPorExtenso(diaDaData(item.venceEm))
+                            : "—"}
+                        </td>
+                      )}
+                      {verValores && (
+                        <>
+                          <td className="text-ink-2 px-4 py-2.5 text-right tabular-nums">
+                            {item.valorUnitario === null
+                              ? "—"
+                              : formatarMoeda(item.valorUnitario.toString())}
+                            <span className="text-ink-3">/{unidade}</span>
+                          </td>
+                          <td className="text-ink px-4 py-2.5 text-right font-medium tabular-nums">
+                            {item.valorTotal === null
+                              ? "—"
+                              : formatarMoeda(item.valorTotal.toString())}
+                          </td>
+                        </>
+                      )}
                       {rascunho && podeLancar && (
                         <td className="px-4 py-2.5 text-right">
                           <form action={removerItemAcao}>
@@ -272,20 +315,22 @@ export default async function PaginaNota({
                   );
                 })}
               </tbody>
-              <tfoot>
-                <tr className="bg-surface-2 border-line border-t">
-                  <td
-                    colSpan={4}
-                    className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase"
-                  >
-                    Total da nota
-                  </td>
-                  <td className="text-ink px-4 py-2.5 text-right font-semibold tabular-nums">
-                    {formatarMoeda(nota.valorTotal.toString())}
-                  </td>
-                  {rascunho && podeLancar && <td />}
-                </tr>
-              </tfoot>
+              {nota.valorTotal !== null && (
+                <tfoot>
+                  <tr className="bg-surface-2 border-line border-t">
+                    <td
+                      colSpan={temValidade ? 5 : 4}
+                      className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold uppercase"
+                    >
+                      Total da nota
+                    </td>
+                    <td className="text-ink px-4 py-2.5 text-right font-semibold tabular-nums">
+                      {formatarMoeda(nota.valorTotal.toString())}
+                    </td>
+                    {rascunho && podeLancar && <td />}
+                  </tr>
+                </tfoot>
+              )}
             </table>
           </div>
         )}

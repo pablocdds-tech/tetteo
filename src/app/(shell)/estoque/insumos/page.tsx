@@ -214,6 +214,27 @@ async function CorpoDaDespensa({
           : "Nenhuma contagem foi fechada ainda."}
       </p>
 
+      {/* A lista abaixo parte do mínimo cadastrado. Quem quer a conta pelo
+          CONSUMO — quanto a loja gasta por dia, prazo e cobertura — vai para
+          a sugestão de compra. Validades mora ao lado: não tem lugar no menu. */}
+      <nav
+        aria-label="Compras e validade"
+        className="-my-2 flex flex-wrap gap-x-5"
+      >
+        <Link
+          href="/estoque/compras"
+          className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
+        >
+          Sugestão de compra pelo consumo
+        </Link>
+        <Link
+          href="/estoque/validades"
+          className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
+        >
+          Validades
+        </Link>
+      </nav>
+
       <Despensa
         itens={despensa.itens}
         categorias={despensa.categorias}

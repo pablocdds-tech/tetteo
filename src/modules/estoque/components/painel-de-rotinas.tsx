@@ -88,7 +88,7 @@ export function PainelDeRotinas({
         <h2 className="font-semibold">Rotinas de contagem</h2>
         {podeContar && (
           <Link href="/estoque/contagens/rotinas/nova">
-            <Botao peso="secundario" tamanho="pequeno">
+            <Botao peso="secundario" tamanho="pequeno" className="max-md:h-11">
               Nova rotina
             </Botao>
           </Link>
@@ -108,7 +108,9 @@ export function PainelDeRotinas({
               key={r.id}
               className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
             >
-              <div className="min-w-0 flex-1">
+              {/* No celular o nome ocupa a linha inteira: ao lado dos botões
+                  ele era espremido até sobrar uma letra. */}
+              <div className="min-w-0 flex-1 basis-full sm:basis-0">
                 <span className="text-ink block truncate text-sm font-medium">
                   {r.nome}
                 </span>
@@ -139,13 +141,19 @@ export function PainelDeRotinas({
                       tamanho="pequeno"
                       peso={r.status === "feita" ? "secundario" : "primario"}
                       type="submit"
+                      className="max-md:h-11"
                     >
                       {r.contagemAbertaId ? "Continuar" : "Contar agora"}
                     </Botao>
                   </form>
                   <form action={desativarRotinaAcao}>
                     <input type="hidden" name="rotinaId" value={r.id} />
-                    <Botao peso="fantasma" tamanho="pequeno" type="submit">
+                    <Botao
+                      peso="fantasma"
+                      tamanho="pequeno"
+                      type="submit"
+                      className="max-md:h-11"
+                    >
                       Remover
                     </Botao>
                   </form>

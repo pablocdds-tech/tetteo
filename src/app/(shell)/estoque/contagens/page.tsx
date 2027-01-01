@@ -4,10 +4,12 @@ import { redirect } from "next/navigation";
 import { obterContexto, pode } from "@/core/sessao/contexto";
 import { Botao } from "@/design-system/botao";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
+import { AvisosDeRotina } from "@/modules/estoque/components/avisos-de-rotina";
 import { ListaContagens } from "@/modules/estoque/components/lista-contagens";
 import { PainelDeRotinas } from "@/modules/estoque/components/painel-de-rotinas";
 import { listarContagens } from "@/modules/estoque/services/contagens";
 import { fusoDaUnidade } from "@/modules/estoque/services/fuso";
+import { lembretesDeQuemOlha } from "@/modules/estoque/services/lembretes";
 import { listarRotinas } from "@/modules/estoque/services/rotinas";
 
 /** A rota só delega: quem sabe o que é uma contagem é o App, não o roteamento. */
@@ -28,10 +30,11 @@ export default async function PaginaContagens() {
     );
   }
 
-  const [contagens, rotinas, fuso] = await Promise.all([
+  const [contagens, rotinas, fuso, lembretes] = await Promise.all([
     listarContagens(contexto),
     listarRotinas(contexto),
     fusoDaUnidade(contexto.unidadeAtiva.id),
+    lembretesDeQuemOlha(contexto),
   ]);
   const aberta = contagens.find((c) => c.status === "ABERTA");
 
@@ -42,12 +45,21 @@ export default async function PaginaContagens() {
 
         {podeContar && (
           <Link href="/estoque/contagens/nova">
-            <Botao peso={rotinas.length > 0 ? "secundario" : "primario"}>
+            <Botao
+              peso={rotinas.length > 0 ? "secundario" : "primario"}
+              className="max-md:h-11"
+            >
               Contagem avulsa
             </Botao>
           </Link>
         )}
       </div>
+
+      {lembretes.length > 0 && (
+        <div className="mt-6">
+          <AvisosDeRotina lembretes={lembretes} podeContar={podeContar} />
+        </div>
+      )}
 
       <div className="mt-6">
         <PainelDeRotinas
@@ -55,6 +67,12 @@ export default async function PaginaContagens() {
           podeContar={podeContar}
           fuso={fuso}
         />
+        <Link
+          href="/estoque/tolerancias"
+          className="text-accent focus-visible:outline-accent mt-1 inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
+        >
+          Tolerâncias por insumo e categoria
+        </Link>
       </div>
 
       {/* Uma contagem aberta é trabalho pela metade. Vale um atalho: a pessoa

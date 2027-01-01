@@ -19,6 +19,7 @@ import { memoriaDaConversao, unidadeBase } from "../schemas/conversao";
 
 import { conferirUnidade, exigirUnidade } from "./contagens";
 import { saldosNoCorte } from "./saldo-no-corte";
+import { carregarToleranciasProprias } from "./tolerancias";
 
 /**
  * A CONFERÊNCIA — o lado de quem aprova.
@@ -186,6 +187,12 @@ export async function obterConferencia(
     bps: contagem.toleranciaBps,
     centavos: contagem.toleranciaCentavos,
   };
+  // As réguas de insumo e de categoria passam na frente da régua da contagem.
+  // É a mesma leitura e a mesma função (`conferir`) que a aprovação usa.
+  const proprias = await carregarToleranciasProprias(
+    db,
+    contexto.organizacao.id,
+  );
 
   const { linhas, resumo } = conferir(
     contagem.itens.map((item) => ({
@@ -219,6 +226,7 @@ export async function obterConferencia(
       ],
     })),
     tolerancia,
+    proprias,
   );
 
   const itemDe = new Map(contagem.itens.map((i) => [i.insumoId, i]));

@@ -11,7 +11,8 @@ type Linha = {
   numero: string | null;
   serie: string | null;
   status: string;
-  valorTotal: string;
+  /** `null` para quem não vê valores: a coluna inteira some. */
+  valorTotal: string | null;
   totalItens: number;
   fornecedor: { nome: string };
 };
@@ -39,6 +40,8 @@ export function ListaNotas({
   fuso?: string;
 }) {
   const datas = formatadorDaLoja(fuso);
+  // O serviço devolve o valor de todas ou de nenhuma: depende de quem olha.
+  const comValores = notas.some((n) => n.valorTotal !== null);
   if (notas.length === 0) {
     return (
       <div className="border-line-2 bg-surface-2 rounded-xl border border-dashed px-6 py-10 text-center">
@@ -62,7 +65,9 @@ export function ListaNotas({
 
   return (
     <div className="border-line overflow-x-auto rounded-xl border">
-      <table className="w-full min-w-[620px] text-sm">
+      <table
+        className={`w-full text-sm ${comValores ? "min-w-[620px]" : "min-w-[500px]"}`}
+      >
         <thead>
           <tr className="bg-surface-2 border-line border-b">
             <th className="text-ink-3 px-4 py-2.5 text-left text-xs font-semibold tracking-wider uppercase">
@@ -74,9 +79,11 @@ export function ListaNotas({
             <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold tracking-wider uppercase">
               Itens
             </th>
-            <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold tracking-wider uppercase">
-              Valor
-            </th>
+            {comValores && (
+              <th className="text-ink-3 px-4 py-2.5 text-right text-xs font-semibold tracking-wider uppercase">
+                Valor
+              </th>
+            )}
             <th className="text-ink-3 px-4 py-2.5 text-left text-xs font-semibold tracking-wider uppercase">
               Situação
             </th>
@@ -104,15 +111,21 @@ export function ListaNotas({
               <td className="text-ink-2 px-4 py-2.5 text-right tabular-nums">
                 {n.totalItens}
               </td>
-              <td className="text-ink px-4 py-2.5 text-right font-medium tabular-nums">
-                {formatarMoeda(n.valorTotal)}
-              </td>
+              {comValores && (
+                <td className="text-ink px-4 py-2.5 text-right font-medium tabular-nums">
+                  {n.valorTotal === null ? "—" : formatarMoeda(n.valorTotal)}
+                </td>
+              )}
               <td className="px-4 py-2.5">
                 <Selo status={n.status} />
               </td>
               <td className="px-4 py-2.5 text-right">
                 <Link href={`/estoque/entradas/${n.id}`}>
-                  <Botao peso="secundario" tamanho="pequeno">
+                  <Botao
+                    peso="secundario"
+                    tamanho="pequeno"
+                    className="max-md:h-11"
+                  >
                     {n.status === "RASCUNHO" ? "Continuar" : "Ver"}
                   </Botao>
                 </Link>
