@@ -36,6 +36,7 @@ import {
   retirar,
   type EscritaPendente,
 } from "./fila";
+import { prepararUsoSemRede } from "./sem-rede";
 import {
   acrescentarPesagem,
   andar,
@@ -299,6 +300,9 @@ export function Contador({
       });
       void processar();
     }
+
+    // Deixa a folha pronta para reabrir sem rede (câmara fria, depósito).
+    void prepararUsoSemRede();
 
     const aoVoltar = () => void processar();
     const aoCair = () => setSemSinal(true);
