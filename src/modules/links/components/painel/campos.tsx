@@ -172,7 +172,10 @@ export function Secao({
   children: ReactNode;
 }) {
   return (
-    <details id={id} className="bg-surface border-line group rounded-lg border">
+    <details
+      id={id}
+      className="bg-surface border-line group scroll-mt-20 rounded-lg border"
+    >
       <summary className="flex min-h-12 cursor-pointer items-center px-4 py-3 text-[15px] font-semibold">
         {titulo}
       </summary>

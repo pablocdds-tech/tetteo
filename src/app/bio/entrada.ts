@@ -7,6 +7,7 @@ export const passouDoLimite = criarFreio({
   acompanhar: { maximo: 15, janelaMs: 10 * 60_000 },
   candidatar: { maximo: 5, janelaMs: 60 * 60_000 },
   sugerir: { maximo: 10, janelaMs: 10 * 60_000 },
+  avaliacoes: { maximo: 5, janelaMs: 10 * 60_000 },
   tocar: { maximo: 300, janelaMs: 60_000 },
   medir: { maximo: 300, janelaMs: 60_000 },
 });

@@ -3,6 +3,22 @@ import { randomUUID } from "node:crypto";
 import test, { after, beforeEach } from "node:test";
 import sharp from "sharp";
 import type { ContextoSessao } from "@/core/sessao/nucleo";
+import type { gerarJson } from "@/server/ia/gerar-json";
+import {
+  atualizarInstagram,
+  avaliacoesDoGoogle,
+  conectarInstagram,
+  consultarConexoes,
+  desconectar,
+  escolherLugar,
+  googleDaPagina,
+  mostrarInstagram,
+  postsDaConta,
+  procurarNoGoogle,
+} from "./conexoes";
+import { LIMITE_GOOGLE_POR_DIA } from "../pagina/conexoes";
+import { analisarPagina, LIMITE_POR_DIA, listarAnalises } from "./analise";
+import { consultarNumeros, criarParceiro, encerrarParceiro } from "./numeros";
 import { db } from "@/server/db";
 import { horasDosPedidos } from "@/server/tempos-de-entrega";
 import {
@@ -23,7 +39,6 @@ import {
   paginaNoAr,
   receberSugestao,
 } from "./publico";
-import { consultarNumeros, criarParceiro, encerrarParceiro } from "./numeros";
 import {
   configurarEntrega,
   consultarEntrega,
@@ -415,4 +430,211 @@ test("tempo de entrega: um toque vale na hora, sem rascunho, e só para quem pod
   const publica = entregaDaPagina((await paginaNoAr())!);
   assert.equal(publica?.nivel, "ultraRapida");
   assert.doesNotMatch(JSON.stringify(publica), /Editora/);
+});
+
+const ia = (r: unknown) => (async () => r) as unknown as typeof gerarJson;
+
+test("análise: guarda a nota das regras, aproveita a IA e respeita permissão e limite", async () => {
+  const a = await cenario();
+  const b = await cenario();
+  const agora = new Date("2027-01-01T20:00:00-03:00");
+
+  let enviado = "";
+  const r = await analisarPagina(a.ctx, agora, (async (p: {
+    dados: unknown;
+  }) => {
+    enviado = JSON.stringify(p.dados);
+    return {
+      resumo: "Falta terminar de montar a página.",
+      gargaloId: "sem-pedido",
+      gargalo: "Sem o link, o cliente não tem como pedir.",
+      acoes: [],
+    };
+  }) as unknown as typeof gerarJson);
+  assert.equal(r.porIA, true);
+  assert.doesNotMatch(enviado, new RegExp(a.ctx.usuario.nome));
+  const [primeira] = await listarAnalises(a.ctx);
+  assert.equal(primeira.resultado.resumo, "Falta terminar de montar a página.");
+  assert.equal(primeira.resultado.nota, primeira.nota);
+  assert.equal((await listarAnalises(b.ctx)).length, 0);
+
+  // Sem resposta da IA, as regras ficam guardadas do mesmo jeito.
+  assert.equal((await analisarPagina(a.ctx, agora, ia(null))).porIA, false);
+  const leitora = await cenario(["links.ver"]);
+  await assert.rejects(
+    analisarPagina(leitora.ctx, agora, ia(null)),
+    /permissão/,
+  );
+
+  const resto = await Promise.allSettled(
+    Array.from({ length: LIMITE_POR_DIA }, () =>
+      analisarPagina(a.ctx, agora, ia(null)),
+    ),
+  );
+  assert.equal(
+    resto.filter((x) => x.status === "fulfilled").length,
+    LIMITE_POR_DIA - 2,
+  );
+});
+
+const CODIGO = "codigoficticio_".repeat(4);
+/** Um Instagram e um Google de mentira, com o estado que cada teste quiser. */
+async function deFora() {
+  const foto = new Uint8Array(
+    await sharp({
+      create: { width: 40, height: 40, channels: 3, background: "#a42" },
+    })
+      .jpeg()
+      .toBuffer(),
+  );
+  const estado = {
+    posts: ["1", "2"],
+    recusar: false,
+    chamadas: [] as string[],
+  };
+  const buscar = (async (u: unknown) => {
+    const url = new URL(String(u));
+    estado.chamadas.push(url.pathname);
+    if (url.hostname.endsWith("cdninstagram.com")) return new Response(foto);
+    if (estado.recusar) return Response.json({}, { status: 400 });
+    if (url.pathname.endsWith("/me"))
+      return Response.json({
+        user_id: "17841400000000000",
+        username: "casa.ficticia",
+        followers_count: 120,
+        media_count: 2,
+      });
+    if (url.pathname.endsWith("/media"))
+      return Response.json({
+        data: estado.posts.map((id) => ({
+          id,
+          media_type: "IMAGE",
+          media_url: `https://x.cdninstagram.com/${id}.jpg`,
+          permalink: `https://www.instagram.com/p/${id}/`,
+          like_count: 3,
+        })),
+      });
+    if (url.pathname === "/refresh_access_token")
+      return Response.json({
+        access_token: `novo_${CODIGO}`,
+        expires_in: 5_184_000,
+      });
+    if (url.pathname.endsWith("places:searchText"))
+      return Response.json({
+        places: [
+          { id: "ChIJficticio01", displayName: { text: "Casa Fictícia" } },
+        ],
+      });
+    return Response.json({ rating: 4.5, userRatingCount: 12, reviews: [] });
+  }) as typeof fetch;
+  return { estado, buscar };
+}
+
+test("Instagram: copia os posts, renova o acesso e apaga tudo ao desconectar", async () => {
+  const { ctx, escopo } = await cenario();
+  const outra = await cenario();
+  const { estado, buscar } = await deFora();
+  const t0 = new Date("2027-01-01T12:00:00-03:00");
+  const depois = (dias: number) => new Date(t0.getTime() + dias * 86_400_000);
+
+  await assert.rejects(conectarInstagram(ctx, "curto", buscar), /inteiro/);
+  await conectarInstagram(ctx, CODIGO, buscar, t0);
+  const posts = (await postsDaConta(escopo))!;
+  assert.deepEqual(
+    posts.map((p) => p.link),
+    ["https://www.instagram.com/p/1/", "https://www.instagram.com/p/2/"],
+  );
+  const telas = JSON.stringify(await consultarConexoes(ctx));
+  const trilha = JSON.stringify(await db.auditoria.findMany({ where: escopo }));
+  const linha = await db.linksConexao.findFirstOrThrow({ where: escopo });
+  for (const onde of [telas, trilha, linha.segredo])
+    assert.ok(!onde.includes("codigoficticio"));
+
+  // A foto só é pública com a página no ar e enquanto o post estiver nela.
+  const primeira = posts[0].imagem.slice("/foto/".length);
+  assert.equal(await imagemNoAr(primeira), false);
+  await salvarSecao(ctx, "marca", marca("Casa"), "0.0");
+  await publicar(ctx, await ficha(ctx));
+  assert.equal(await imagemNoAr(primeira), true);
+
+  // Cedo demais não busca de novo; depois, só a foto nova é baixada.
+  assert.equal(await atualizarInstagram(linha.id, buscar, t0), false);
+  estado.posts = ["3", "2"];
+  estado.chamadas = [];
+  assert.equal(await atualizarInstagram(linha.id, buscar, depois(1)), true);
+  assert.deepEqual(
+    estado.chamadas.filter((c) => c.endsWith(".jpg")),
+    ["/3.jpg"],
+  );
+  assert.equal(await imagemNoAr(primeira), false);
+  assert.ok(!estado.chamadas.includes("/refresh_access_token"));
+
+  // Trocada enquanto as fotos são copiadas, a escolha da equipe é a que fica.
+  estado.posts = ["4", "3", "2"];
+  await atualizarInstagram(
+    linha.id,
+    (async (u: unknown) => {
+      if (String(u).endsWith("4.jpg")) await mostrarInstagram(ctx, false);
+      return buscar(u as string);
+    }) as typeof fetch,
+    depois(2),
+  );
+  const { dados } = (await consultarConexoes(ctx)).instagram!;
+  assert.deepEqual([dados.mostrar, dados.posts.length], [false, 3]);
+  await mostrarInstagram(ctx, true);
+  estado.posts = ["3", "2"];
+
+  await atualizarInstagram(linha.id, buscar, depois(40));
+  assert.ok(estado.chamadas.includes("/refresh_access_token"));
+  const renovada = await db.linksConexao.findUniqueOrThrow({
+    where: { id: linha.id },
+  });
+  assert.equal(renovada.venceEm?.getTime(), depois(100).getTime());
+
+  // Recusado: os posts que já temos continuam na página.
+  estado.recusar = true;
+  await atualizarInstagram(linha.id, buscar, depois(41));
+  assert.match((await consultarConexoes(ctx)).instagram!.erro!, /recusou/);
+  assert.equal((await postsDaConta(escopo))?.length, 2);
+
+  await mostrarInstagram(ctx, false);
+  assert.equal(await postsDaConta(escopo), null);
+  await assert.rejects(desconectar(outra.ctx, "INSTAGRAM"), /não está/);
+  await desconectar(ctx, "INSTAGRAM");
+  assert.equal((await consultarConexoes(ctx)).instagram, null);
+  assert.equal(
+    await db.arquivo.count({
+      where: { ...escopo, entidade: "LinksInstagram", excluidoEm: null },
+    }),
+    0,
+  );
+});
+
+test("Google: procura, confirma o lugar e respeita o limite do dia sem guardar nada", async () => {
+  const { ctx, escopo } = await cenario();
+  const { buscar } = await deFora();
+  const hoje = new Date("2027-01-01T12:00:00-03:00");
+  await assert.rejects(procurarNoGoogle(ctx, "", "Casa", buscar), /chave/);
+  const [lugar] = await procurarNoGoogle(ctx, CODIGO, "Casa Fictícia", buscar);
+  assert.equal(await googleDaPagina(escopo), null);
+  await escolherLugar(ctx, lugar.id, lugar.nome);
+  assert.match((await googleDaPagina(escopo))!.avaliar, /ChIJficticio01/);
+
+  const r = await Promise.all(
+    Array.from({ length: LIMITE_GOOGLE_POR_DIA + 5 }, () =>
+      avaliacoesDoGoogle(escopo, buscar, hoje),
+    ),
+  );
+  assert.equal(r.filter(Boolean).length, LIMITE_GOOGLE_POR_DIA);
+  const amanha = new Date(hoje.getTime() + 86_400_000);
+  assert.equal((await avaliacoesDoGoogle(escopo, buscar, amanha))?.nota, 4.5);
+  assert.doesNotMatch(
+    JSON.stringify(await db.linksConexao.findMany({ where: escopo })),
+    /4\.5|codigoficticio/,
+  );
+  const leitora = await cenario(["links.ver"]);
+  await assert.rejects(
+    procurarNoGoogle(leitora.ctx, CODIGO, "Casa", buscar),
+    /permissão/,
+  );
 });

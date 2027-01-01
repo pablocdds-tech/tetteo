@@ -8,6 +8,10 @@ import {
   paraOCliente,
   temposDaPagina,
 } from "@/modules/links/services/publico";
+import {
+  googleDaPagina,
+  postsDaConta,
+} from "@/modules/links/services/conexoes";
 import { ForaDoAr } from "./pagina-interna";
 
 /**
@@ -54,10 +58,16 @@ export async function generateViewport(): Promise<Viewport> {
 export default async function Bio() {
   const pagina = await carregar();
   if (!pagina) return <ForaDoAr />;
+  const [posts, google] = await Promise.all([
+    postsDaConta(pagina),
+    googleDaPagina(pagina),
+  ]);
+  const cfg = paraOCliente(pagina.cfg);
   return (
     <Moldura tema={pagina.cfg.tema}>
       <PaginaDeLinks
-        cfg={paraOCliente(pagina.cfg)}
+        cfg={posts ? { ...cfg, instagram: posts } : cfg}
+        google={google}
         agoraInicial={new Date().toISOString()}
         entregaInicial={entregaDaPagina(pagina)}
         metricasIniciais={await temposDaPagina(pagina, pagina.cfg)}

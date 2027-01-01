@@ -19,6 +19,7 @@ export const manifestoLinks: ManifestoDoApp = {
   navegacao: [
     { rota: "/pagina-de-links", nome: "Conteúdo" },
     { rota: "/pagina-de-links/numeros", nome: "Números" },
+    { rota: "/pagina-de-links/analise", nome: "Análise" },
     {
       rota: "/pagina-de-links/entrega",
       nome: "Tempo de entrega",
@@ -35,6 +36,7 @@ export const manifestoLinks: ManifestoDoApp = {
       permissao: "links.candidaturas",
     },
     { rota: "/pagina-de-links/sugestoes", nome: "Sugestões" },
+    { rota: "/pagina-de-links/conexoes", nome: "Google e Instagram" },
   ],
   permissaoParaVer: "links.ver",
   permissoes: PERMISSOES_LINKS,

@@ -36,6 +36,9 @@ export async function register() {
     const { iniciarRelogioOpenDelivery } =
       await import("./app/api/opendelivery/_costura/relogio");
     iniciarRelogioOpenDelivery();
+    const { iniciarRelogioDoInstagram } =
+      await import("./modules/links/services/conexoes");
+    iniciarRelogioDoInstagram();
   }
   if (
     process.env.NEXT_RUNTIME === "nodejs" &&

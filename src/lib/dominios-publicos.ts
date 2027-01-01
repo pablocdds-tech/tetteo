@@ -239,7 +239,11 @@ export const ehLinks = ehCardapio;
 /** O mesmo critério do filtro em `src/proxy.ts`. */
 export const ehHostDeLinks = (h: Pick<Headers, "get">) =>
   /^links\./i.test(h.get("host") ?? "");
-const LEITURA_DOS_LINKS = ["/api/tempos", "/api/reservas/disponibilidade"];
+const LEITURA_DOS_LINKS = [
+  "/api/avaliacoes",
+  "/api/tempos",
+  "/api/reservas/disponibilidade",
+];
 const ENVIOS_DOS_LINKS = [
   "/api/sugestoes",
   "/api/toques",
@@ -257,7 +261,7 @@ export function destinoNosLinks(
   // `/links` é o caminho que já circulou por aí: continua valendo.
   if (leitura && (caminho === "/" || caminho === "/links"))
     return { interno: "/bio" };
-  if (leitura && (caminho === "/reservas" || caminho === "/trabalhe"))
+  if (leitura && ["/reservas", "/trabalhe", "/privacidade"].includes(caminho))
     return { interno: `/bio${caminho}` };
   if (
     leitura

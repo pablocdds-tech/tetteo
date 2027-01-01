@@ -15,6 +15,7 @@ import {
 } from "@/modules/links/components/painel/campos";
 import { CampoDeFoto } from "@/modules/links/components/painel/campo-de-foto";
 import { Formulario } from "@/modules/links/components/painel/formulario";
+import { AbrirPelaAncora } from "@/modules/links/components/painel/abrir-pela-ancora";
 import { AcaoRapida } from "@/modules/links/components/painel/acao-rapida";
 import { Imagens } from "@/modules/links/components/painel/imagens";
 import {
@@ -72,6 +73,7 @@ export default async function PaginaDeLinksNoTetteo() {
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-4">
+      <AbrirPelaAncora />
       <CabecalhoDePagina
         titulo="Página de links"
         contexto={`O link da bio do Instagram · ${ctx.unidadeAtiva.nome}`}
@@ -783,6 +785,37 @@ export default async function PaginaDeLinksNoTetteo() {
                 />
               </fieldset>
             ))}
+          </Formulario>
+        </Secao>
+
+        <Secao titulo="Rastreamento" id="rastreamento">
+          <p className="text-ink-3 text-sm">
+            Para medir anúncios e visitas nas suas contas. O cliente é
+            perguntado antes, e nada carrega sem o sim. Reservas e vagas não são
+            medidas, para os dados das pessoas não saírem daqui.
+          </p>
+          <Formulario secao="rastreamento" ficha={ficha}>
+            <Texto
+              nome="pixel"
+              rotulo="Pixel do Facebook e Instagram"
+              valor={cfg.rastreamento?.pixel}
+              exemplo="123456789012345"
+              dica="Só o número. Fica no Gerenciador de Eventos da Meta."
+            />
+            <Texto
+              nome="ga4"
+              rotulo="Google Analytics"
+              valor={cfg.rastreamento?.ga4}
+              exemplo="G-ABC123DEF4"
+              dica="Em Administrador, Fluxos de dados, ID da métrica."
+            />
+            <Texto
+              nome="gtm"
+              rotulo="Google Tag Manager"
+              valor={cfg.rastreamento?.gtm}
+              exemplo="GTM-ABC1234"
+              dica="Se o Pixel ou o Analytics já estiverem dentro dele, deixe os campos acima vazios, para não contar em dobro."
+            />
           </Formulario>
         </Secao>
 
