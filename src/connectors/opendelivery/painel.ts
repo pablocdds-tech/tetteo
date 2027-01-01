@@ -42,11 +42,13 @@ const precisamDaEquipe = (
   OR: [
     { estado: "AGUARDANDO_EQUIPE" },
     { cancelamentoPedido: true },
-    // Cancelado pelo aplicativo com venda: alguém precisa olhar a venda.
+    // Cancelado pelo aplicativo com venda: alguém precisa olhar a venda. Com
+    // `statusEnviado: CANCELADO` a venda já foi cancelada ou a equipe já viu.
     {
       estado: "CANCELADO_APP",
       vendaId: { not: null },
       atualizadoEm: { gte: new Date(Date.now() - 12 * 3_600_000) },
+      OR: [{ statusEnviado: null }, { statusEnviado: { not: "CANCELADO" } }],
     },
     { acoes: { some: { estado: "FALHOU" } } },
   ],
@@ -176,7 +178,10 @@ export async function responderCancelamentoOd(
       where: { ...onde, cancelamentoPedido: true },
       data: {
         cancelamentoPedido: false,
-        ...(aceitar ? { estado: "CANCELADO_APP" } : {}),
+        // Quem chama já cancelou a venda: o pedido não volta ao painel.
+        ...(aceitar
+          ? { estado: "CANCELADO_APP", statusEnviado: "CANCELADO" }
+          : {}),
       },
     });
     if (!mudou.count) throw naoEncontrado();
@@ -207,6 +212,28 @@ export async function responderCancelamentoOd(
         },
         { reabrir: true },
       );
+  });
+}
+
+/**
+ * "Já vi": tira o pedido do painel sem avisar nada ao aplicativo. Vale para o
+ * pedido que o aplicativo cancelou (a venda foi cancelada ou a equipe decidiu
+ * mantê-la) e para os avisos que o aplicativo recusou de vez.
+ */
+export async function encerrarAvisoOd(
+  escopo: EscopoUnidadeOd,
+  pedidoId: string,
+): Promise<void> {
+  await db.$transaction(async (tx) => {
+    const pedido = await tx.openDeliveryPedido.updateMany({
+      where: { id: pedidoId, ...escopoDe(escopo), estado: "CANCELADO_APP" },
+      data: { statusEnviado: "CANCELADO" },
+    });
+    const acoes = await tx.openDeliveryAcao.updateMany({
+      where: { pedidoId, ...escopoDe(escopo), estado: "FALHOU" },
+      data: { estado: "DISPENSADA" },
+    });
+    if (!pedido.count && !acoes.count) throw naoEncontrado();
   });
 }
 

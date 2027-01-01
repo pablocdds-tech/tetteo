@@ -110,7 +110,7 @@ CREATE TABLE "opendelivery_acao" (
   "ultimoErro" TEXT,
   "criadoEm" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   CONSTRAINT "opendelivery_acao_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "opendelivery_acao_valida" CHECK ("tipo" IN ('CONFIRM','READY_FOR_PICKUP','DISPATCH','DELIVERED','REQUEST_CANCELLATION','ACCEPT_CANCELLATION','DENY_CANCELLATION') AND "estado" IN ('PENDENTE','ENVIADA','FALHOU') AND "tentativas" >= 0)
+  CONSTRAINT "opendelivery_acao_valida" CHECK ("tipo" IN ('CONFIRM','READY_FOR_PICKUP','DISPATCH','DELIVERED','REQUEST_CANCELLATION','ACCEPT_CANCELLATION','DENY_CANCELLATION') AND "estado" IN ('PENDENTE','ENVIADA','FALHOU','DISPENSADA') AND "tentativas" >= 0)
 );
 CREATE UNIQUE INDEX "opendelivery_acao_pedidoId_tipo_key" ON "opendelivery_acao" ("pedidoId","tipo");
 CREATE INDEX "opendelivery_acao_estado_proximaTentativaEm_idx" ON "opendelivery_acao" ("estado","proximaTentativaEm");

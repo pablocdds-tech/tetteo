@@ -32,6 +32,10 @@ export async function register() {
         import("./app/bio/_costura/whatsapp"),
       ]);
     iniciarRelogioDosLembretes(enviarPeloAtendimento);
+    // Open Delivery: a fila que aceita os pedidos de aplicativos no PDV.
+    const { iniciarRelogioOpenDelivery } =
+      await import("./app/api/opendelivery/_costura/relogio");
+    iniciarRelogioOpenDelivery();
   }
   if (
     process.env.NEXT_RUNTIME === "nodejs" &&

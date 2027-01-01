@@ -19,6 +19,7 @@ import { esquemaDadosLojaOd } from "./loja";
 export type { PortasOd } from "./fila-base";
 export {
   contarPedidosOdDaEquipe,
+  encerrarAvisoOd,
   listarPedidosOdDaEquipe,
   pedidoOdDaVenda,
   recusarOd,

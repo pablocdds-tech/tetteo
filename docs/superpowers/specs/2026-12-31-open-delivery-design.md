@@ -18,11 +18,11 @@ O padrão não tem servidor. O aplicativo (Ordering Application) hospeda o token
 os eventos, o detalhe do pedido e as ações. O Tetteo hospeda duas rotas por
 conexão:
 
-| Rota do Tetteo                                       | Quem chama | Proteção                                   |
-| ---------------------------------------------------- | ---------- | ------------------------------------------ |
-| `GET /api/opendelivery/<conexao>/v1/merchant`        | aplicativo | cabeçalho `X-API-KEY`                      |
-| `POST /api/opendelivery/<conexao>/v1/newEvent`       | aplicativo | `X-App-Signature` (HMAC-SHA256 do corpo)   |
-| `GET /api/opendelivery/<conexao>/foto/<arquivo>`     | aplicativo | só fotos da vitrine daquela unidade        |
+| Rota do Tetteo                                   | Quem chama | Proteção                                 |
+| ------------------------------------------------ | ---------- | ---------------------------------------- |
+| `GET /api/opendelivery/<conexao>/v1/merchant`    | aplicativo | cabeçalho `X-API-KEY`                    |
+| `POST /api/opendelivery/<conexao>/v1/newEvent`   | aplicativo | `X-App-Signature` (HMAC-SHA256 do corpo) |
+| `GET /api/opendelivery/<conexao>/foto/<arquivo>` | aplicativo | só fotos da vitrine daquela unidade      |
 
 `<conexao>` é o UUID da conexão (um aplicativo em uma unidade).
 

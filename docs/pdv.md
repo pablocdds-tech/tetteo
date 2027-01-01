@@ -63,6 +63,8 @@ O conector grava a projeção operacional e publica `pedido_externo.conferido` n
 
 O cliente pede em `cardapio.vitalianopizzaria.com.br` e o pedido espera em **Pedidos online** até alguém com `pdv.vender` aceitar ou recusar. Antes do aceite ele não é venda, não ocupa número, não vai à cozinha e não mexe no estoque. Aceito, exige caixa aberto e vira `PdvVenda` com pagamento pendente e cartão **Na cozinha**, pelo mesmo caminho do balcão. O total cobrado é o que o cliente viu; se o preço mudou no meio, o aceite é recusado com explicação. Uso, ativação e limites em [cardápio online](cardapio-online.md).
 
+Pedidos de aplicativos que usam o padrão Open Delivery entram direto na cozinha, com aceite automático, e só aparecem em **Pedidos online** quando precisam de uma decisão da equipe. Ligação, fluxo e limites em [Open Delivery](opendelivery.md).
+
 ## Pedido com pagamento pendente
 
 O estado financeiro **Aguardando pagamento** é uma indicação no cartão, sem coluna exclusiva para cobrança. O pedido pode avançar até entregue antes da cobrança. Criá-lo exige caixa aberto para definir o local da baixa, e consome o atendimento salvo na mesma transação. Não reserva estoque para baixar depois: o consumo original fica congelado junto dos preços, desconto, taxa e frete.
