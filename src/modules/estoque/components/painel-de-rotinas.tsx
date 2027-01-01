@@ -3,14 +3,10 @@ import Link from "next/link";
 import { Botao } from "@/design-system/botao";
 
 import { desativarRotinaAcao, executarRotinaAcao } from "../acoes";
+import { formatadorDaLoja, FUSO_PADRAO } from "../schemas/datas";
 import type { RotinaComStatus } from "../services/rotinas";
 
 const DIAS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
-
-const data = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-});
 
 function agendaEmTexto(r: RotinaComStatus) {
   const hora = r.horario ? ` ${r.horario}` : "";
@@ -21,10 +17,25 @@ function agendaEmTexto(r: RotinaComStatus) {
 }
 
 function escopoEmTexto(r: RotinaComStatus) {
+  // Com produtos escolhidos à mão, a folha é exatamente eles — o lugar e as
+  // categorias deixam de valer, e dizer "Tudo" ali seria o contrário da verdade.
+  if (r.produtosEscolhidos > 0) {
+    return `${r.produtosEscolhidos} ${r.produtosEscolhidos === 1 ? "produto escolhido" : "produtos escolhidos"}`;
+  }
   const partes = [];
   if (r.local) partes.push(r.local.nome);
   if (r.categorias.length > 0) partes.push(r.categorias.join(", "));
   return partes.length > 0 ? partes.join(" · ") : "Tudo";
+}
+
+/** Quem conta e até quando — o que a pessoa precisa saber antes de começar. */
+function regrasEmTexto(r: RotinaComStatus) {
+  const partes = [];
+  if (r.responsavel) partes.push(`Conta: ${r.responsavel}`);
+  if (r.conferente) partes.push(`Confere: ${r.conferente}`);
+  if (r.horarioLimite) partes.push(`enviar até ${r.horarioLimite}`);
+  if (!r.obrigatoria) partes.push("opcional");
+  return partes.join(" · ");
 }
 
 function Selo({ status }: { status: RotinaComStatus["status"] }) {
@@ -58,10 +69,14 @@ function Selo({ status }: { status: RotinaComStatus["status"] }) {
 export function PainelDeRotinas({
   rotinas,
   podeContar,
+  fuso = FUSO_PADRAO,
 }: {
   rotinas: RotinaComStatus[];
   podeContar: boolean;
+  /** O fuso da unidade: as datas saem no relógio da loja. */
+  fuso?: string;
 }) {
+  const data = formatadorDaLoja(fuso);
   const peso = { atrasada: 0, aguardando: 1, feita: 2 };
   const ordenadas = [...rotinas].sort(
     (a, b) => peso[a.status] - peso[b.status],
@@ -100,14 +115,18 @@ export function PainelDeRotinas({
                 <span className="text-ink-3 block truncate text-xs">
                   {escopoEmTexto(r)} · {agendaEmTexto(r)}
                 </span>
+                {regrasEmTexto(r) && (
+                  <span className="text-ink-2 block text-xs leading-[18px]">
+                    {regrasEmTexto(r)}
+                  </span>
+                )}
               </div>
 
               <div className="text-ink-3 hidden text-right text-xs tabular-nums sm:block">
                 <span className="block">
-                  última{" "}
-                  {r.ultimaFechadaEm ? data.format(r.ultimaFechadaEm) : "—"}
+                  última {r.ultimaFechadaEm ? data.dia(r.ultimaFechadaEm) : "—"}
                 </span>
-                <span className="block">próxima {data.format(r.proxima)}</span>
+                <span className="block">próxima {data.dia(r.proxima)}</span>
               </div>
 
               <Selo status={r.status} />

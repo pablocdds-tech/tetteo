@@ -314,6 +314,19 @@ export async function criarRotinaAcao(
     horario: dados.get("horario") ?? "",
     localId: dados.get("localId") ?? "",
     categorias: dados.getAll("categorias").map(String),
+    responsavelId: String(dados.get("responsavelId") ?? ""),
+    conferenteId: String(dados.get("conferenteId") ?? ""),
+    horarioLimite: String(dados.get("horarioLimite") ?? ""),
+    // Caixas de marcar só chegam quando marcadas; o campo oculto ao lado de
+    // cada uma diz que o formulário as tinha — sem ele, "desmarcada" e
+    // "formulário antigo, sem a caixa" seriam a mesma coisa.
+    obrigatoria: dados.has("temRegras")
+      ? dados.get("obrigatoria") === "on"
+      : true,
+    cega: dados.has("temRegras") ? dados.get("cega") === "on" : true,
+    toleranciaPercentual: String(dados.get("toleranciaPercentual") ?? ""),
+    toleranciaValor: String(dados.get("toleranciaValor") ?? ""),
+    insumoIds: dados.getAll("insumoIds").map(String),
   });
 
   if (!analise.success) {
@@ -334,6 +347,14 @@ export async function criarRotinaAcao(
       horario: analise.data.horario ?? null,
       localId: analise.data.localId,
       categorias: analise.data.categorias,
+      responsavelId: analise.data.responsavelId,
+      conferenteId: analise.data.conferenteId,
+      horarioLimite: analise.data.horarioLimite ?? null,
+      obrigatoria: analise.data.obrigatoria,
+      cega: analise.data.cega,
+      toleranciaPercentual: analise.data.toleranciaPercentual,
+      toleranciaValor: analise.data.toleranciaValor,
+      insumoIds: analise.data.insumoIds,
     });
   } catch (erro) {
     if (erro instanceof Error && erro.message.includes("Unique constraint")) {

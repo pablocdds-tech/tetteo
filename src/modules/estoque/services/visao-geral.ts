@@ -144,7 +144,10 @@ export async function visaoGeralDoEstoque(
         else divergencias.faltas += valor;
       } else {
         perdas += valor;
-        registros += 1;
+        // O estorno de uma perda é um movimento negativo: anula o valor, e
+        // não conta como um registro a mais.
+        if (valor > 0) registros += 1;
+        else if (valor < 0) registros -= 1;
       }
     }
 

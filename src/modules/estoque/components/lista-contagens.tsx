@@ -2,6 +2,8 @@ import Link from "next/link";
 
 import { Botao } from "@/design-system/botao";
 
+import { formatadorDaLoja, FUSO_PADRAO } from "../schemas/datas";
+
 type Linha = {
   id: string;
   referencia: Date;
@@ -12,14 +14,6 @@ type Linha = {
   totalItens: number;
   itensContados: number;
 };
-
-const dataHora = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-});
 
 function Selo({ status }: { status: string }) {
   const estilo =
@@ -44,10 +38,14 @@ function Selo({ status }: { status: string }) {
 export function ListaContagens({
   contagens,
   podeContar,
+  fuso = FUSO_PADRAO,
 }: {
   contagens: Linha[];
   podeContar: boolean;
+  /** O fuso da unidade: as datas saem no relógio da loja. */
+  fuso?: string;
 }) {
+  const datas = formatadorDaLoja(fuso);
   if (contagens.length === 0) {
     return (
       <div className="border-line-2 bg-surface-2 rounded-xl border border-dashed px-6 py-10 text-center">
@@ -97,7 +95,7 @@ export function ListaContagens({
             >
               <td className="px-4 py-2.5">
                 <span className="text-ink block font-medium tabular-nums">
-                  {dataHora.format(c.referencia)}
+                  {datas.diaComAnoEHora(c.referencia)}
                 </span>
                 {c.descricao && (
                   <span className="text-ink-3 block text-xs">

@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 import { lerDataLocal } from "@/lib/data";
-import { numeroBrOpcional } from "@/lib/numero";
+import { lerNumeroBr, numeroBrOpcional } from "@/lib/numero";
 
 /**
  * A validação da contagem.
@@ -50,6 +50,40 @@ export type DadosNovaContagem = z.infer<typeof esquemaNovaContagem>;
  */
 export const esquemaQuantidade = numeroBrOpcional("a quantidade");
 
+const idOpcional = z
+  .string()
+  .trim()
+  .max(40)
+  .optional()
+  .transform((v) => (v ? v : null));
+
+/**
+ * Um limite de tolerância digitado: vazio é "sem limite" (`null`), e zero é
+ * um limite de verdade ("qualquer diferença pede explicação").
+ */
+function tolerancia(rotulo: string, maximo: number) {
+  return z
+    .string()
+    .trim()
+    .optional()
+    .transform((texto, ctx) => {
+      if (!texto) return null;
+      const numero = lerNumeroBr(texto);
+      if (numero === undefined || numero === null || numero < 0) {
+        ctx.addIssue({
+          code: "custom",
+          message: `Informe ${rotulo} como número, com vírgula nos decimais.`,
+        });
+        return z.NEVER;
+      }
+      if (numero > maximo) {
+        ctx.addIssue({ code: "custom", message: "Valor grande demais." });
+        return z.NEVER;
+      }
+      return numero;
+    });
+}
+
 export const esquemaRotina = z
   .object({
     nome: z
@@ -80,8 +114,42 @@ export const esquemaRotina = z
       .optional()
       .transform((v) => (v ? v : null)),
     categorias: z.array(z.string().trim().min(1)).default([]),
+
+    // --- as regras que a rotina passa para cada contagem (jan/2027) -------
+    // Todas opcionais: uma rotina criada só com nome e frequência continua
+    // valendo, com os padrões de sempre (cega, obrigatória, sem tolerância).
+    responsavelId: idOpcional,
+    conferenteId: idOpcional,
+    /** Até que horas a contagem do dia precisa ser enviada. */
+    horarioLimite: z
+      .string()
+      .trim()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Horário no formato 10:00.")
+      .optional()
+      .or(z.literal("").transform(() => undefined)),
+    obrigatoria: z.boolean().default(true),
+    /** Cega: quem conta não vê o saldo esperado. */
+    cega: z.boolean().default(true),
+    /** "5" = 5%. Diferença maior que isso pede justificativa na conferência. */
+    toleranciaPercentual: tolerancia("a tolerância em %", 100),
+    /** Em reais. Vale junto com a percentual: basta estourar uma. */
+    toleranciaValor: tolerancia("a tolerância em R$", 1_000_000),
+    /** Produtos escolhidos à mão. Com eles, a folha é exatamente eles. */
+    insumoIds: z.array(z.string().trim().min(1).max(40)).max(500).default([]),
   })
   .superRefine((dados, ctx) => {
+    if (
+      dados.responsavelId &&
+      dados.conferenteId &&
+      dados.responsavelId === dados.conferenteId
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["conferenteId"],
+        message:
+          "Quem confere precisa ser outra pessoa — conferir a própria contagem não é conferência.",
+      });
+    }
     if (dados.recorrencia === "SEMANAL" && dados.diaDaSemana == null) {
       ctx.addIssue({
         code: "custom",

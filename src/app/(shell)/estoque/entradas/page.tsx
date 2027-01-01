@@ -5,6 +5,7 @@ import { obterContexto, pode } from "@/core/sessao/contexto";
 import { Botao } from "@/design-system/botao";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { ListaNotas } from "@/modules/estoque/components/lista-notas";
+import { fusoDaUnidade } from "@/modules/estoque/services/fuso";
 import { listarNotas } from "@/modules/estoque/services/notas";
 
 export default async function PaginaEntradas() {
@@ -24,7 +25,10 @@ export default async function PaginaEntradas() {
     );
   }
 
-  const notas = await listarNotas(contexto);
+  const [notas, fuso] = await Promise.all([
+    listarNotas(contexto),
+    fusoDaUnidade(contexto.unidadeAtiva.id),
+  ]);
   const rascunho = notas.find((n) => n.status === "RASCUNHO");
 
   return (
@@ -64,6 +68,7 @@ export default async function PaginaEntradas() {
 
       <div className="mt-6">
         <ListaNotas
+          fuso={fuso}
           notas={notas.map((n) => ({
             id: n.id,
             recebidaEm: n.recebidaEm,

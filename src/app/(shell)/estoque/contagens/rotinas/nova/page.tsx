@@ -4,7 +4,11 @@ import { obterContexto, pode } from "@/core/sessao/contexto";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { FormularioRotina } from "@/modules/estoque/components/formulario-rotina";
 import { categoriasDeInsumos } from "@/modules/estoque/services/contagens";
-import { listarLocais } from "@/modules/estoque/services/rotinas";
+import { listarInsumosParaEscolher } from "@/modules/estoque/services/insumos-do-estoque";
+import {
+  listarLocais,
+  listarPessoasDaUnidade,
+} from "@/modules/estoque/services/rotinas";
 
 export default async function PaginaNovaRotina() {
   const contexto = await obterContexto();
@@ -22,9 +26,11 @@ export default async function PaginaNovaRotina() {
     );
   }
 
-  const [locais, categorias] = await Promise.all([
+  const [locais, categorias, pessoas, insumos] = await Promise.all([
     listarLocais(contexto),
     categoriasDeInsumos(contexto),
+    listarPessoasDaUnidade(contexto),
+    listarInsumosParaEscolher(contexto),
   ]);
 
   return (
@@ -38,7 +44,16 @@ export default async function PaginaNovaRotina() {
       </p>
 
       <div className="mt-6">
-        <FormularioRotina locais={locais} categorias={categorias} />
+        <FormularioRotina
+          locais={locais}
+          categorias={categorias}
+          pessoas={pessoas}
+          insumos={insumos.map((i) => ({
+            id: i.id,
+            nome: i.nome,
+            categoria: i.categoria,
+          }))}
+        />
       </div>
     </div>
   );

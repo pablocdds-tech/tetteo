@@ -7,6 +7,7 @@ import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { ListaContagens } from "@/modules/estoque/components/lista-contagens";
 import { PainelDeRotinas } from "@/modules/estoque/components/painel-de-rotinas";
 import { listarContagens } from "@/modules/estoque/services/contagens";
+import { fusoDaUnidade } from "@/modules/estoque/services/fuso";
 import { listarRotinas } from "@/modules/estoque/services/rotinas";
 
 /** A rota só delega: quem sabe o que é uma contagem é o App, não o roteamento. */
@@ -27,9 +28,10 @@ export default async function PaginaContagens() {
     );
   }
 
-  const [contagens, rotinas] = await Promise.all([
+  const [contagens, rotinas, fuso] = await Promise.all([
     listarContagens(contexto),
     listarRotinas(contexto),
+    fusoDaUnidade(contexto.unidadeAtiva.id),
   ]);
   const aberta = contagens.find((c) => c.status === "ABERTA");
 
@@ -48,7 +50,11 @@ export default async function PaginaContagens() {
       </div>
 
       <div className="mt-6">
-        <PainelDeRotinas rotinas={rotinas} podeContar={podeContar} />
+        <PainelDeRotinas
+          rotinas={rotinas}
+          podeContar={podeContar}
+          fuso={fuso}
+        />
       </div>
 
       {/* Uma contagem aberta é trabalho pela metade. Vale um atalho: a pessoa
@@ -76,7 +82,11 @@ export default async function PaginaContagens() {
 
       <section className="mt-8">
         <h2 className="mb-3 font-semibold">Histórico</h2>
-        <ListaContagens contagens={contagens} podeContar={podeContar} />
+        <ListaContagens
+          contagens={contagens}
+          podeContar={podeContar}
+          fuso={fuso}
+        />
       </section>
     </div>
   );

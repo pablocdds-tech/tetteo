@@ -4,9 +4,11 @@ import { useActionState, useRef, useState } from "react";
 
 import { Botao } from "@/design-system/botao";
 import { Campo } from "@/design-system/campo";
+import { formatarQuantidade, lerNumeroBr } from "@/lib/numero";
 import { sigla } from "@/lib/unidades";
 
 import { adicionarItemAcao, type EstadoFormulario } from "../acoes";
+import { previaDoItem } from "../schemas/nota";
 
 export type InsumoDaLista = {
   id: string;
@@ -54,14 +56,16 @@ export function FormularioItemNota({
     ? (insumo.unidadeRotulo ?? sigla(insumo.unidadeMedida))
     : "";
 
-  const numero = (t: string) => {
-    const n = Number(t.trim().replace(/\./g, "").replace(",", "."));
-    return Number.isNaN(n) ? 0 : n;
-  };
-
-  const base = numero(quantidade) * (numero(fator) || 1);
-  const unitario = base > 0 ? numero(valor) / base : 0;
-  const emEmbalagem = numero(fator) !== 1 && numero(fator) > 0;
+  // A conta é de `schemas/nota.ts`, com o mesmo leitor de número do servidor:
+  // a prévia e o que é gravado não podem discordar.
+  const previa = previaDoItem(
+    quantidade,
+    fator === "outra" ? "1" : fator,
+    valor,
+  );
+  const fatorLido = lerNumeroBr(fator);
+  const emEmbalagem =
+    typeof fatorLido === "number" && fatorLido > 0 && fatorLido !== 1;
 
   return (
     <form
@@ -207,18 +211,18 @@ export function FormularioItemNota({
 
       {/* A conferência antes de gravar: é aqui que um erro de conversão fica
           visível, enquanto ainda dá para corrigir sem procurar. */}
-      {insumo && base > 0 && (
+      {insumo && previa && (
         <p className="text-ink-2 bg-surface rounded-md px-3 py-2 text-sm tabular-nums">
           Entram{" "}
           <strong>
-            {base.toLocaleString("pt-BR")} {unidade}
+            {formatarQuantidade(previa.baseMilesimos / 1000)} {unidade}
           </strong>
-          {unitario > 0 && (
+          {previa.custoUnitarioExato !== null && (
             <>
               {" "}
               a{" "}
               <strong>
-                {unitario.toLocaleString("pt-BR", {
+                {(previa.custoUnitarioExato / 10_000).toLocaleString("pt-BR", {
                   style: "currency",
                   currency: "BRL",
                   maximumFractionDigits: 4,

@@ -3,6 +3,8 @@ import Link from "next/link";
 import { Botao } from "@/design-system/botao";
 import { formatarMoeda } from "@/lib/numero";
 
+import { formatadorDaLoja, FUSO_PADRAO } from "../schemas/datas";
+
 type Linha = {
   id: string;
   recebidaEm: Date;
@@ -13,12 +15,6 @@ type Linha = {
   totalItens: number;
   fornecedor: { nome: string };
 };
-
-const data = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 function Selo({ status }: { status: string }) {
   const estilo =
@@ -35,10 +31,14 @@ function Selo({ status }: { status: string }) {
 export function ListaNotas({
   notas,
   podeLancar,
+  fuso = FUSO_PADRAO,
 }: {
   notas: Linha[];
   podeLancar: boolean;
+  /** O fuso da unidade: as datas saem no relógio da loja. */
+  fuso?: string;
 }) {
+  const datas = formatadorDaLoja(fuso);
   if (notas.length === 0) {
     return (
       <div className="border-line-2 bg-surface-2 rounded-xl border border-dashed px-6 py-10 text-center">
@@ -90,7 +90,7 @@ export function ListaNotas({
               className="border-line hover:bg-surface-2 border-b last:border-b-0"
             >
               <td className="text-ink px-4 py-2.5 font-medium tabular-nums">
-                {data.format(n.recebidaEm)}
+                {datas.diaComAno(n.recebidaEm)}
               </td>
               <td className="px-4 py-2.5">
                 <span className="text-ink block">{n.fornecedor.nome}</span>

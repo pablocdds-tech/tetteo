@@ -503,6 +503,14 @@ function DetalheDoInsumo({
           )}
         </LinhaDeDetalhe>
       </dl>
+      <p className="mt-2 text-sm leading-5">
+        <Link
+          href={`/estoque/insumos/${item.insumoId}`}
+          className="text-accent inline-flex min-h-11 items-center font-semibold underline underline-offset-2 md:min-h-0"
+        >
+          Como este insumo é contado
+        </Link>
+      </p>
 
       {podeVerCustos && (
         <>

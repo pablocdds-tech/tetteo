@@ -552,7 +552,7 @@ function Origem({
             <li key={i.href}>
               <Link
                 href={i.href}
-                className="text-accent inline-flex min-h-9 items-center text-sm leading-5 underline underline-offset-2"
+                className="text-accent inline-flex min-h-11 items-center text-sm leading-5 underline underline-offset-2"
               >
                 {i.texto}
               </Link>
@@ -649,7 +649,7 @@ export function DiagnosticoDoCmv({
               {a.acao && (
                 <Link
                   href={a.acao.rota}
-                  className="text-accent inline-flex min-h-9 items-center self-start text-sm leading-5 font-semibold underline underline-offset-2"
+                  className="text-accent inline-flex min-h-11 items-center self-start text-sm leading-5 font-semibold underline underline-offset-2"
                 >
                   {a.acao.rotulo}
                 </Link>

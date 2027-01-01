@@ -59,3 +59,36 @@ Decisões tomadas (para revisão do dono):
 Pendente: cartões/faturas, empréstimos, folhas e tributos (FIN-08, 13, 14, 15, 16 — aguardam decisão do dono);
 CMV na DRE e na visão geral (pontos de encaixe prontos); margem por canal; cancelar o grupo de parcelas de uma
 vez; o menu lateral acende "Visão geral" nas telas de cadastro e de compras (a regra do item ativo é da casca).
+
+## 01/01/2027 — Estoque: produção, perdas, apresentações, rotinas e correções (agente do Estoque)
+
+Sem migração, sem mexer em manifesto, permissões, CMV, contagem/conferência nem em outros módulos.
+
+- **Produção** — `schemas/producao.ts` (conta pura em inteiros: custo, perda extraordinária, divisão
+  POR_QUANTIDADE/POR_PESO fechando no centavo, rendimento, desvio, média ponderada) com 14 testes;
+  `services/producao.ts` (`registrarProducao`, `estornarProducao`, `listarProducoes`, `obterProducao`);
+  `acoes-da-producao.ts`; telas `/estoque/producao` e `/estoque/producao/nova`. 11 testes de integração.
+  Várias saídas viram vários registros `Producao` ligados pelo LOTE: chave `<lote>#1`, `#2`…; consumos e
+  perda extraordinária apontam para o `#1`.
+- **Perdas rápidas** — `/estoque/perdas/nova` (produto por digitação, quantidade, motivo em botões, tipo e
+  lugar já escolhidos, "Registrar outra") e `/estoque/perdas` (semana/mês no calendário da loja).
+  `registrarSaida` ganhou `chave` opcional (anotada na auditoria, com trava de aviso) e
+  `resumoDePerdas(contexto, de, ate)`; agrupamento puro em `schemas/perdas.ts` (7 testes + 3 de integração).
+- **Apresentações** — `/estoque/insumos/[id]` (cadastrar, editar, desativar, exemplo ao vivo da conversão,
+  ordem do insumo na contagem por lugar); `services/apresentacoes.ts`; link "Como este insumo é contado"
+  no detalhe da Despensa.
+- **Rotinas** — responsável, conferente, horário limite, obrigatória, cega, tolerância (% e R$) e produtos
+  escolhidos, recolhidos em "Regras da contagem"; `executarRotina` passa `regras` e `insumoIds`, com o
+  prazo no fuso da loja. 5 testes de integração.
+- **Correções** — prévia do item da nota (25 kg a R$ 11,56, não 250 kg a R$ 1,156) com teste; datas das
+  telas de Estoque no fuso da unidade (`schemas/datas.ts`); `/estoque/movimentos?insumo=<id>`.
+
+Verificado: `tsc` e `eslint` limpos; 116 testes puros e 38 de integração do Estoque passando; fluxos
+executados no navegador em 390 px e 1440 px, sem erro de console e sem rolagem lateral.
+
+Decisões tomadas (revisar): estornar produção exige `estoque.conferir`; consumir além do saldo avisa e
+não bloqueia; saída sem custo não mexe no custo médio; o estorno de perda é um movimento `PERDA` com
+quantidade negativa; o motivo da perda é obrigatório na tela rápida.
+
+Pendências: `/estoque/producao` e `/estoque/perdas` ainda não estão na navegação do manifesto (fora do
+escopo deste agente); datas digitadas em formulário continuam lidas no fuso do servidor (`lib/data`).

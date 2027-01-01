@@ -3,20 +3,16 @@ import { notFound, redirect } from "next/navigation";
 
 import { obterContexto, pode } from "@/core/sessao/contexto";
 import { Botao } from "@/design-system/botao";
-import { formatarMoeda, formatarQuantidade } from "@/lib/numero";
+import { formatarMoeda, formatarQuantidade, paraCampo } from "@/lib/numero";
 import { sigla } from "@/lib/unidades";
 import { cancelarNotaAcao, removerItemAcao } from "@/modules/estoque/acoes";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { FormularioItemNota } from "@/modules/estoque/components/formulario-item-nota";
 import { PainelLancamento } from "@/modules/estoque/components/painel-lancamento";
+import { formatadorDaLoja } from "@/modules/estoque/schemas/datas";
+import { fusoDaUnidade } from "@/modules/estoque/services/fuso";
 import { obterNota } from "@/modules/estoque/services/notas";
 import { db } from "@/server/db";
-
-const data = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  year: "numeric",
-});
 
 export default async function PaginaNota({
   params,
@@ -38,6 +34,7 @@ export default async function PaginaNota({
   }
 
   const { id } = await params;
+  const data = formatadorDaLoja(await fusoDaUnidade(contexto.unidadeAtiva.id));
   const nota = await obterNota(contexto, id);
   if (!nota || nota.canceladaEm) notFound();
 
@@ -69,7 +66,9 @@ export default async function PaginaNota({
           unidadeMedida: true,
           unidadeRotulo: true,
           embalagens: {
-            where: { ativo: true },
+            // Só o que vale na COMPRA: "Porção 80 g" é jeito de contar,
+            // não de receber nota.
+            where: { ativo: true, usoNaCompra: true },
             select: { nome: true, fator: true },
             orderBy: [{ padrao: "desc" }, { nome: "asc" }],
           },
@@ -92,12 +91,12 @@ export default async function PaginaNota({
             {nota.fornecedor.nome}
           </h1>
           <p className="text-ink-3 mt-1 text-sm">
-            Chegou em {data.format(nota.recebidaEm)}
+            Chegou em {data.diaComAno(nota.recebidaEm)}
             {nota.numero && ` · nota ${nota.numero}`}
             {nota.serie && `/${nota.serie}`}
             {nota.localDestino && ` · guardado em ${nota.localDestino.nome}`}
             {!rascunho && nota.lancadaEm && (
-              <> · lançada em {data.format(nota.lancadaEm)}</>
+              <> · lançada em {data.diaComAnoEHora(nota.lancadaEm)}</>
             )}
           </p>
         </div>
@@ -167,7 +166,10 @@ export default async function PaginaNota({
               unidadeRotulo: i.unidadeRotulo,
               embalagens: i.embalagens.map((e) => ({
                 nome: e.nome,
-                fator: e.fator.toString(),
+                // Com VÍRGULA, como se digita aqui. "0.125" com ponto cai
+                // no caso ambíguo do leitor de número (mil ou decimal?) e o
+                // servidor recusaria uma embalagem que ele mesmo ofereceu.
+                fator: paraCampo(e.fator.toString()),
               })),
             }))}
           />
