@@ -92,7 +92,7 @@ export async function encerrarParceiroAcao(formulario: FormData) {
 export async function analisarPaginaAcao() {
   return executarAcao(async (ctx) => {
     const { porIA } = await analisarPagina(ctx);
-    return porIA
+    return porIA !== false
       ? "Análise pronta."
       : "A IA não respondeu agora. Esta análise veio só das regras do Tetteo.";
   });

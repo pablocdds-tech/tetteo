@@ -85,7 +85,9 @@ pelos últimos 30 dias.
   números. Os limites são referências do Tetteo, não média de mercado.
 - Com menos de 50 visitas, só a montagem da página é avaliada.
 - A IA (Gemini, `GEMINI_API_KEYS` e `GEMINI_MODELO`) escreve o resumo, o gargalo e
-  como resolver. Trecho com número, achado ou endereço fora dos dados é descartado.
+  como resolver. Trecho com número, achado ou endereço fora dos dados, ou sobre o que
+  a página não mede (venda, pagamento, mercado), é descartado. O filtro não prova que
+  o resto está certo, e por isso a tela diz quem escreveu. Sem achado, ela não é chamada.
   Sem resposta dela, valem os textos das regras.
 - Vão para a IA só somas e os achados. Nome de parceiro, de cliente ou da equipe, não.
 - No máximo 10 análises por unidade em 24 horas. Pedir exige `links.editar`.

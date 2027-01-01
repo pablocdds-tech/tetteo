@@ -8,8 +8,9 @@ import { destaquesDeHoje } from "./vitrine";
  * A ANÁLISE DA PÁGINA.
  *
  * A nota e os achados saem destas regras, iguais para os mesmos números. A IA
- * só escreve: resume, aponta o gargalo e explica como resolver. O que ela disser
- * fora dos dados é descartado.
+ * só escreve: resume, aponta o gargalo e explica como resolver. Número, achado,
+ * endereço ou assunto que a página não mede derruba o trecho. Isso não prova que
+ * o resto do texto está certo: por isso a tela diz que foi a IA quem escreveu.
  */
 export type Prioridade = "alta" | "media" | "baixa";
 export type Achado = {
@@ -332,6 +333,10 @@ const resumoDasRegras = (d: Diagnostico) =>
     .filter(Boolean)
     .join(" ");
 
+/** O que a página não mede. Qualquer afirmação sobre isto seria palpite. */
+const NAO_MEDIDO =
+  /\b(vend|faturament|lucr|receita|pagament|checkout|carrinho|frete|concorren|conversões|conversão)|\bmercado\b|link quebrado/i;
+
 /** Junta o que a IA escreveu, trecho por trecho. O que não confere fica com as regras. */
 export function juntar(
   d: Diagnostico,
@@ -349,7 +354,8 @@ export function juntar(
   const confere = (v: string | null | undefined): v is string =>
     !!v &&
     numerosDe(v).every((n) => conhecidos.has(n)) &&
-    !/https?:|www\./i.test(v);
+    !/https?:|www\./i.test(v) &&
+    !NAO_MEDIDO.test(v);
   const acoes = new Map(ia.acoes.map((a) => [a.id, a.comoFazer]));
   return {
     ...d,

@@ -139,6 +139,14 @@ describe("o que a IA escreve", () => {
     assert.equal(a.gargalo, null);
     assert.deepEqual(a.achados, d.achados);
   });
+  it("descarta venda, pagamento e outros assuntos que a página não mede", () => {
+    for (const resumo of [
+      "Você realizou 6 vendas neste período.",
+      "Corrija o link quebrado de pagamento.",
+      "Você converte menos que o mercado.",
+    ])
+      assert.notEqual(juntar(d, dados, ia({ resumo })).resumo, resumo);
+  });
   it("sem IA, as regras bastam", () => {
     const a = juntar(d, dados, null);
     assert.equal(a.porIA, false);

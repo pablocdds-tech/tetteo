@@ -106,6 +106,8 @@ export async function analisarPagina(
       select: { id: true },
     });
   });
+  // Sem nada a corrigir, não há o que explicar: a IA só teria como inventar.
+  if (!diagnostico.achados.length) return { porIA: null };
   const ia = await escrever({
     instrucao: INSTRUCAO_DA_IA,
     dados,
