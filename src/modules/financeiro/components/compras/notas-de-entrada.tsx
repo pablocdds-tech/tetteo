@@ -106,7 +106,7 @@ export function NotasDeEntrada({
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
       <CabecalhoDePagina
         titulo="Notas de entrada"
-        contexto={`Financeiro · ${unidade} · notas lançadas no Estoque`}
+        contexto={unidade}
         acao={
           <Link
             href="/financeiro/lancamentos"
@@ -116,11 +116,6 @@ export function NotasDeEntrada({
           </Link>
         }
       />
-      <p className="text-ink-2 max-w-[80ch] text-sm">
-        A compra entra no estoque; o custo só vira CMV quando a mercadoria é
-        consumida. Aqui a nota vira a obrigação de pagar — e pagar não muda o
-        CMV.
-      </p>
 
       {aviso && (
         <p
@@ -133,7 +128,7 @@ export function NotasDeEntrada({
             className="underline underline-offset-2"
             href={`/financeiro/compras/${aviso.notaId}`}
           >
-            Ver o rastreio da compra
+            Ver rastreio
           </Link>
         </p>
       )}
@@ -165,10 +160,10 @@ export function NotasDeEntrada({
               composeDre: false,
               origem:
                 aberta.sugestao.origemDoPrazo === "pessoa"
-                  ? `Vencimento sugerido: recebimento em ${formatarDia(aberta.recebidaEm, "ano")} + ${plural(aberta.sugestao.prazoDias, "dia", "dias")} do prazo da pessoa.`
+                  ? `Vencimento: recebimento + ${plural(aberta.sugestao.prazoDias, "dia", "dias")} (prazo da pessoa).`
                   : aberta.sugestao.origemDoPrazo === "fornecedor"
-                    ? `Vencimento sugerido pela condição de pagamento do fornecedor (${plural(aberta.sugestao.prazoDias, "dia", "dias")}). Não há pessoa financeira ligada a este fornecedor.`
-                    : `Sem prazo cadastrado: o vencimento sugerido é o dia do recebimento (${formatarDia(aberta.recebidaEm, "ano")}). Ajuste se for a prazo.`,
+                    ? `Vencimento: recebimento + ${plural(aberta.sugestao.prazoDias, "dia", "dias")} (prazo do fornecedor).`
+                    : "Sem prazo cadastrado: vencimento no dia do recebimento.",
             }}
             aoCancelar={() => setAberta(null)}
             aoSalvar={({ mensagem }) => {
@@ -184,13 +179,13 @@ export function NotasDeEntrada({
         <Cartao>
           <Vazio
             titulo="Nenhuma nota lançada no Estoque"
-            explicacao="Quando uma nota de entrada for lançada no Estoque desta unidade, ela aparece aqui para virar conta a pagar."
+            explicacao="Lance a nota no Estoque para ela aparecer aqui."
             acao={
               <Link
                 href="/estoque/entradas"
                 className={estiloDeBotao("secundario")}
               >
-                Abrir as entradas do Estoque
+                Abrir entradas do Estoque
               </Link>
             }
           />
@@ -237,7 +232,7 @@ export function NotasDeEntrada({
                   </span>
                 </div>
                 <p className="text-ink-3 text-sm tabular-nums">
-                  {n.numero ? `NF ${n.numero}` : "Sem número"} · recebida em{" "}
+                  {n.numero ? `NF ${n.numero}` : "Sem número"} ·{" "}
                   {formatarDia(n.recebidaEm, "ano")}
                 </p>
                 <div>
@@ -278,7 +273,7 @@ export function NotasDeEntrada({
                     Valor
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-semibold">
-                    Situação financeira
+                    Situação
                   </th>
                   <th scope="col" className="px-4 py-2.5 font-semibold">
                     <span className="sr-only">Ações</span>
@@ -301,7 +296,7 @@ export function NotasDeEntrada({
                       <p className="text-ink-3 mt-0.5 text-xs">
                         {n.numero ? `NF ${n.numero}` : "Sem número"} ·{" "}
                         {plural(n.itens, "item", "itens")}
-                        {n.local ? ` · entrou em ${n.local}` : ""}
+                        {n.local ? ` · ${n.local}` : ""}
                       </p>
                     </td>
                     <td className="px-4 py-2.5 text-right font-semibold whitespace-nowrap tabular-nums">

@@ -43,7 +43,8 @@ export default async function Pagina({
         <CartaoDeCmv
           titulo="CMV do período"
           periodo={cmv}
-          receitaDaDre={dados.atual.receitaBruta}
+          // A DRE soma em reais; o cartão compara em centavos.
+          receitaDaDre={Math.round(dados.atual.receitaBruta * 100)}
           href={
             verNoEstoque
               ? `/estoque/cmv?de=${dados.periodo.de}&ate=${dados.periodo.ate}#conta`

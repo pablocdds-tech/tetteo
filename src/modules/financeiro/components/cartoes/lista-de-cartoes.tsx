@@ -20,9 +20,8 @@ import { ETIQUETA_DA_FATURA } from "./situacao";
  * CARTÕES DE CRÉDITO — o índice.
  *
  * Cada cartão diz o que importa antes de abrir: quanto vence, quando, e
- * quanto do limite está tomado. O cadastro pede seis coisas e explica a única
- * que confunde — a diferença entre o dia em que a fatura fecha e o dia em que
- * vence.
+ * quanto do limite está tomado. O cadastro pede seis coisas; os rótulos
+ * bastam, sem texto de apoio.
  */
 type Cartao_ = DadosDosCartoes["cartoes"][number];
 
@@ -62,7 +61,7 @@ export function ListaDeCartoes({
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
       <CabecalhoDePagina
         titulo="Cartões de crédito"
-        contexto={`Financeiro · ${unidade}`}
+        contexto={unidade}
         acao={
           podeCadastrar ? (
             <Botao
@@ -77,11 +76,6 @@ export function ListaDeCartoes({
           ) : undefined
         }
       />
-      <p className="text-ink-2 max-w-[80ch] text-sm">
-        A compra no cartão é despesa no dia em que foi feita e sai do caixa
-        quando a fatura é paga. Por isso a compra entra no resultado e a fatura
-        entra no a pagar — pagar a fatura não cria outra despesa.
-      </p>
       <p>
         <Link
           href="/financeiro/cadastros"
@@ -102,8 +96,7 @@ export function ListaDeCartoes({
 
       {dados.permissoes.lancar && !podeCadastrar && (
         <p className="bg-warn-sub text-warn rounded-lg p-3 text-sm">
-          Para cadastrar um cartão é preciso ter uma empresa e uma conta ativa
-          dela (é da conta que a fatura sai).{" "}
+          Falta uma empresa com conta ativa.{" "}
           <Link
             className="font-semibold underline underline-offset-2"
             href="/financeiro/contas"
@@ -141,7 +134,7 @@ export function ListaDeCartoes({
         <Cartao>
           <Vazio
             titulo="Nenhum cartão cadastrado"
-            explicacao="Cadastre o cartão com o dia em que a fatura fecha e o dia em que vence. Depois, cada compra cai sozinha na fatura certa."
+            explicacao="Cadastre o primeiro cartão."
           />
         </Cartao>
       ) : (
@@ -155,20 +148,19 @@ export function ListaDeCartoes({
                       {c.nome}
                     </h2>
                     <p className="text-ink-3 text-sm">
-                      {c.empresa} · paga pela conta {c.conta}
+                      {c.empresa} · {c.conta}
                     </p>
                   </div>
                   {!c.ativo && <Etiqueta tom="neutro">Inativo</Etiqueta>}
                 </div>
                 <p className="text-ink-2 text-sm">
-                  Fecha no dia {c.diaFechamento} · vence no dia{" "}
-                  {c.diaVencimento}
+                  Fecha dia {c.diaFechamento} · vence dia {c.diaVencimento}
                 </p>
                 <div className="border-line border-t pt-3">
                   {c.proxima ? (
                     <>
                       <p className="text-ink-3 text-xs font-semibold">
-                        Próxima fatura a pagar ·{" "}
+                        Próxima fatura ·{" "}
                         {nomeDaReferencia(c.proxima.referencia)}
                       </p>
                       <p className="mt-0.5 text-2xl font-semibold tabular-nums">
@@ -181,7 +173,7 @@ export function ListaDeCartoes({
                           {ETIQUETA_DA_FATURA[c.proxima.situacao].texto}
                         </Etiqueta>
                         <span className="text-ink-2 tabular-nums">
-                          vence em {formatarDia(c.proxima.vencimento, "ano")}
+                          vence {formatarDia(c.proxima.vencimento, "ano")}
                         </span>
                       </p>
                     </>
@@ -193,24 +185,24 @@ export function ListaDeCartoes({
                 </div>
                 <p className="text-ink-2 text-sm tabular-nums">
                   {c.faturasEmAberto > 1
-                    ? `${moedaDeCentavos(c.usadoCentavos)} a pagar em ${c.faturasEmAberto} faturas`
+                    ? `${moedaDeCentavos(c.usadoCentavos)} em ${c.faturasEmAberto} faturas`
                     : c.usadoCentavos > 0
-                      ? `${moedaDeCentavos(c.usadoCentavos)} a pagar no total`
+                      ? `${moedaDeCentavos(c.usadoCentavos)} em aberto`
                       : "Nada em aberto"}
                   {c.limiteCentavos
-                    ? ` · limite de ${moedaDeCentavos(c.limiteCentavos)} (${
+                    ? ` · ${
                         c.usadoCentavos > c.limiteCentavos
-                          ? `acima em ${moedaDeCentavos(c.usadoCentavos - c.limiteCentavos)}`
+                          ? `acima do limite em ${moedaDeCentavos(c.usadoCentavos - c.limiteCentavos)}`
                           : `livre ${moedaDeCentavos(c.limiteCentavos - c.usadoCentavos)}`
-                      })`
-                    : " · limite não informado"}
+                      }`
+                    : ""}
                 </p>
                 <div className="mt-auto flex flex-wrap gap-2 pt-1">
                   <Link
                     href={`/financeiro/cartoes/${c.id}`}
                     className={`${estiloDeBotao("secundario")} max-md:h-11 max-md:flex-1`}
                   >
-                    Ver faturas e compras
+                    Ver faturas
                   </Link>
                   {dados.permissoes.lancar && (
                     <Botao
@@ -329,11 +321,6 @@ function FormularioDoCartao({
               </option>
             ))}
           </select>
-          {cartao && (
-            <span className="text-ink-3 text-xs font-normal">
-              A empresa não muda depois do cadastro.
-            </span>
-          )}
         </label>
         <label className={rotulo}>
           Conta que paga a fatura
@@ -366,10 +353,6 @@ function FormularioDoCartao({
             defaultValue={cartao?.diaFechamento ?? ""}
             placeholder="1 a 31"
           />
-          <span className="text-ink-3 text-xs font-normal">
-            Compras até este dia entram na fatura que fecha. Em mês curto vale o
-            último dia.
-          </span>
         </label>
         <label className={rotulo}>
           Dia do vencimento
@@ -384,9 +367,6 @@ function FormularioDoCartao({
             defaultValue={cartao?.diaVencimento ?? ""}
             placeholder="1 a 31"
           />
-          <span className="text-ink-3 text-xs font-normal">
-            O dia em que a fatura sai da conta.
-          </span>
         </label>
         <label className={rotulo}>
           Limite (R$) — opcional
@@ -399,9 +379,6 @@ function FormularioDoCartao({
             }
             placeholder="0,00"
           />
-          <span className="text-ink-3 text-xs font-normal">
-            Só para mostrar quanto está tomado. Não bloqueia compra.
-          </span>
         </label>
         {cartao && (
           <label className="flex min-h-11 items-center gap-2 text-sm font-semibold md:col-span-2 xl:col-span-3">
@@ -411,14 +388,13 @@ function FormularioDoCartao({
               defaultChecked={cartao.ativo}
               className="size-5"
             />
-            Cartão ativo (aceita novas compras)
+            Cartão ativo
           </label>
         )}
       </fieldset>
       {cartao && (
         <p className="text-ink-3 text-sm">
-          Mudar os dias vale para as próximas faturas; as que já existem ficam
-          com as datas que têm.
+          Novos dias valem só para as próximas faturas.
         </p>
       )}
       {erro && (

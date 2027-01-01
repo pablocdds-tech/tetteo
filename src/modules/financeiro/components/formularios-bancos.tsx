@@ -340,8 +340,7 @@ export function FormContaBanco({
         Conta ativa
       </label>
       <p className="text-ink-3 text-sm">
-        Depois de movimentar, saldo e dados bancários ficam protegidos. Para
-        corrigir uma transferência, registre um estorno.
+        Depois de movimentar, saldo e dados bancários não mudam mais.
       </p>
       <Retorno estado={estado} />
       <div>
@@ -438,10 +437,6 @@ export function FormTransferenciaBanco({
         minLength={3}
         required
       />
-      <p className="text-ink-3 text-sm">
-        Atualiza os dois extratos e não entra no DRE. Para outro CNPJ, use
-        compensação e registre o repasse a pagar/receber.
-      </p>
       <Retorno estado={estado} />
       <div>
         <Botao

@@ -68,13 +68,12 @@ export function CascataDoResultado({
         timeZone: "UTC",
       }).format(new Date(`${periodo.de}T00:00:00Z`))
     : `${formatarDia(periodo.de, "ano")} a ${formatarDia(periodo.ate, "ano")}`;
-  const cmvLigado = linhas.find((l) => l.chave === "cmv")!.valor !== null;
 
   return (
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
       <CabecalhoDePagina
         titulo="Resultado (DRE)"
-        contexto={`Por competência · ${dados.unidade} · ${rotuloDoPeriodo}`}
+        contexto={`${dados.unidade} · ${rotuloDoPeriodo}`}
         acao={
           <Link
             href={comFiltros("/financeiro/canais", periodo)}
@@ -158,7 +157,7 @@ export function CascataDoResultado({
 
       {dados.quantidade === 0 && (
         <p className="bg-surface-2 text-ink-2 rounded-md px-3 py-2 text-sm">
-          Nenhum lançamento com competência neste período.
+          Nenhum lançamento neste período.
           {dados.semCompetencia > 0 && (
             <>
               {" "}
@@ -172,8 +171,8 @@ export function CascataDoResultado({
                   "lançamentos estão",
                 )}{" "}
                 sem competência
-              </Link>{" "}
-              e não entram em nenhum mês.
+              </Link>
+              .
             </>
           )}
         </p>
@@ -190,7 +189,7 @@ export function CascataDoResultado({
               "lançamentos sem competência",
             )}
           </Link>{" "}
-          não {dados.semCompetencia === 1 ? "entra" : "entram"} em nenhum mês.
+          {dados.semCompetencia === 1 ? "fica" : "ficam"} de fora.
         </p>
       )}
 
@@ -226,66 +225,66 @@ export function CascataDoResultado({
             />
           ))}
         </ul>
-        {!cmvLigado && (
-          <p className="text-ink-3 border-line border-t px-4 py-2 text-xs leading-[18px]">
-            Lucro bruto e resultados ficam em “—” enquanto o CMV não chega do
-            Estoque: sem o custo da mercadoria eles mostrariam um lucro que não
-            existe.
-          </p>
-        )}
       </Cartao>
-
-      {dados.cartao.quantidade > 0 && (
-        <p className="text-ink-3 text-sm">
-          Inclui {formatarMoeda(dados.cartao.centavos / 100)} de{" "}
-          {plural(
-            dados.cartao.quantidade,
-            "compra no cartão de crédito",
-            "compras no cartão de crédito",
-          )}
-          , pela data da compra. O pagamento da fatura não entra de novo; as
-          compras ficam em{" "}
-          <Link
-            className="text-accent font-semibold underline-offset-2 hover:underline"
-            href="/financeiro/cartoes"
-          >
-            Cartões
-          </Link>
-          , não na lista de lançamentos.
-        </p>
-      )}
 
       {cmvDetalhe}
 
       <section aria-labelledby="dre-a-parte" className="flex flex-col gap-2">
         <h2 id="dre-a-parte" className="text-ink-2 text-sm font-semibold">
-          À parte — não entram no resultado
+          Fora do resultado
         </h2>
         <div className="grid gap-3 md:grid-cols-3">
           <Parte
-            rotulo="Compras de mercadoria do período"
+            rotulo="Compras de mercadoria"
             valor={dados.atual.comprasIgnoradas}
             anterior={dados.anterior.comprasIgnoradas}
-            explicacao="O que foi comprado, não o que foi consumido. O custo entra pelo CMV."
             href={lista({ grupoDre: "MERCADORIA" })}
           />
           <Parte
             rotulo="Investimentos"
             valor={dados.atual.investimentos}
             anterior={dados.anterior.investimentos}
-            explicacao="Forno, reforma, móvel: sai do caixa, não do lucro."
             href={lista({ grupoDre: "INVESTIMENTO", dre: "1" })}
           />
           <Parte
             rotulo="Sem classificação"
             valor={dados.atual.semClassificacao}
             anterior={dados.anterior.semClassificacao}
-            explicacao="Lançado sem categoria ou em categoria sem linha do resultado."
             href={lista({ pendencia: "sem-grupo-dre", dre: "1" })}
             atencao={dados.atual.semClassificacao !== 0}
           />
         </div>
       </section>
+
+      {/* As regras do resultado ficam recolhidas, num lugar só. */}
+      <details className="text-ink-3 text-xs leading-[18px]">
+        <summary className="focus-visible:outline-accent flex min-h-11 w-fit cursor-pointer items-center font-semibold focus-visible:outline-2 md:min-h-8">
+          Como foi calculado
+        </summary>
+        <p className="max-w-[72ch]">
+          Por competência. O CMV vem do Estoque: compra de mercadoria e
+          investimento não são custo do período.
+          {dados.cartao.quantidade > 0 && (
+            <>
+              {" "}
+              Inclui {formatarMoeda(dados.cartao.centavos / 100)} de{" "}
+              {plural(
+                dados.cartao.quantidade,
+                "compra no cartão",
+                "compras no cartão",
+              )}
+              , pela data da compra (
+              <Link
+                className="text-accent font-semibold underline underline-offset-2"
+                href="/financeiro/cartoes"
+              >
+                Cartões
+              </Link>
+              ); o pagamento da fatura não entra de novo.
+            </>
+          )}
+        </p>
+      </details>
     </div>
   );
 }
@@ -331,11 +330,8 @@ function Linha({
   const negativo = total && l.valor !== null && l.valor < 0;
   const prefixo =
     l.tipo === "soma" ? (l.chave === "receita" ? "" : "= ") : "− ";
-  const rotulo = ehCmv
-    ? l.valor === null
-      ? "CMV — indisponível nesta tela (vem do Estoque)"
-      : (cmv?.rotulo ?? "CMV")
-    : l.rotulo;
+  // O selo ao lado já diz se o CMV é real, estimado ou indisponível.
+  const rotulo = ehCmv ? "CMV" : l.rotulo;
   const colunas = (
     valor: number | null,
     percentual: number | null,
@@ -439,14 +435,12 @@ function Parte({
   rotulo,
   valor,
   anterior,
-  explicacao,
   href,
   atencao = false,
 }: {
   rotulo: string;
   valor: number;
   anterior: number;
-  explicacao: string;
   href: string;
   atencao?: boolean;
 }) {
@@ -462,8 +456,8 @@ function Parte({
         {formatarMoeda(valor)}
       </p>
       <p className="text-ink-3 text-xs leading-[18px]">
-        {atencao ? "Classifique para entrar no resultado. " : ""}
-        {explicacao} Período anterior: {formatarMoeda(anterior)}.
+        {atencao ? "Falta classificar · " : ""}
+        antes {formatarMoeda(anterior)}
       </p>
     </Link>
   );

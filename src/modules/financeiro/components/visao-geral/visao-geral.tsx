@@ -40,21 +40,16 @@ export function VisaoGeral({
       ...filtros,
       empresaId: dados.empresaId,
     });
-  const ate7 = formatarDia(visao.projecao.dias[7].dia);
-  const ate30 = formatarDia(visao.projecao.dias[30].dia);
 
   if (dados.primeiroUso)
     return (
       <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
-        <CabecalhoDePagina
-          titulo="Financeiro"
-          contexto={`Visão geral · ${dados.unidade}`}
-        />
+        <CabecalhoDePagina titulo="Financeiro" contexto={dados.unidade} />
         <Cartao>
           <Vazio
             icone="moeda"
             titulo="Cadastre uma conta para começar"
-            explicacao="Com a empresa (CNPJ) e uma conta bancária ou caixa cadastradas, esta tela passa a mostrar o saldo disponível, o que vence e o caixa projetado."
+            explicacao="Falta uma empresa e uma conta."
             acao={
               <Link
                 href="/financeiro/contas"
@@ -73,7 +68,7 @@ export function VisaoGeral({
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
       <CabecalhoDePagina
         titulo="Financeiro"
-        contexto={`Visão geral · ${dados.unidade} · hoje, ${formatarDia(dados.hoje, "semana")}`}
+        contexto={`${dados.unidade} · ${formatarDia(dados.hoje, "semana")}`}
         acao={
           dados.permissoes.editar ? (
             <Link
@@ -148,11 +143,11 @@ export function VisaoGeral({
                   : "Falta cadastrar uma conta"
                 : saldo.falta === "so-compensacao"
                   ? "Só há contas de compensação"
-                  : `Soma de ${plural(
+                  : plural(
                       saldo.contas!.filter((c) => !c.compensacao).length,
                       "conta",
                       "contas",
-                    )}, hoje`
+                    )
           }
         />
         <Numero
@@ -177,13 +172,13 @@ export function VisaoGeral({
           rotulo="A pagar em 7 dias"
           href={lista({ recorte: "7dias", direcao: "PAGAR" })}
           valor={moedaDeCentavos(visao.pagar.seteDias.centavos)}
-          apoio={`${contas(visao.pagar.seteDias)} · de amanhã a ${ate7}`}
+          apoio={contas(visao.pagar.seteDias)}
         />
         <Numero
           rotulo="A pagar em 30 dias"
           href={lista({ recorte: "30dias", direcao: "PAGAR" })}
           valor={moedaDeCentavos(visao.pagar.trintaDias.centavos)}
-          apoio={`${contas(visao.pagar.trintaDias)} · até ${ate30}, inclui os 7 dias`}
+          apoio={contas(visao.pagar.trintaDias)}
         />
         <div className="bg-surface border-line flex flex-col rounded-lg border">
           <h2 className="text-ink-2 px-4 pt-3 text-sm leading-5 font-semibold">
@@ -259,9 +254,7 @@ export function VisaoGeral({
 
         <div className="flex min-w-0 flex-col gap-4">
           <Cartao como="section">
-            <TituloDeSecao apoio="O que está incompleto ou parado">
-              Pede atenção
-            </TituloDeSecao>
+            <TituloDeSecao>Pede atenção</TituloDeSecao>
             <ul className="divide-line divide-y">
               <Pendencia
                 n={pendencias.vencidas}
@@ -390,14 +383,9 @@ function Projecao({ dados }: { dados: DadosDaVisaoGeral }) {
   const temSaldo = dados.saldo.centavos !== null;
   const negativo = projecao.primeiroNegativo;
   const menor = projecao.menorSaldo;
-  const diaCritico = negativo
-    ? projecao.dias.find((d) => d.dia === negativo.dia)
-    : null;
   return (
     <Cartao como="section" className="min-w-0">
-      <TituloDeSecao apoio="Saldo de hoje + recebimentos previstos − pagamentos previstos">
-        Caixa projetado · próximos 30 dias
-      </TituloDeSecao>
+      <TituloDeSecao>Caixa projetado · 30 dias</TituloDeSecao>
 
       <div className="border-line grid gap-x-6 gap-y-2 border-b px-4 py-3 sm:grid-cols-2">
         <div>
@@ -421,12 +409,6 @@ function Projecao({ dados }: { dados: DadosDaVisaoGeral }) {
               Não fica negativo em 30 dias
             </p>
           )}
-          {diaCritico && (
-            <p className="text-ink-3 text-xs">
-              Nesse dia saem {moedaDeCentavos(diaCritico.saidas)} e entram{" "}
-              {moedaDeCentavos(diaCritico.entradas)}.
-            </p>
-          )}
         </div>
         <div>
           <p className="text-ink-3 text-xs">Menor saldo do período</p>
@@ -440,8 +422,8 @@ function Projecao({ dados }: { dados: DadosDaVisaoGeral }) {
           {!temSaldo && (
             <p className="text-ink-3 text-xs">
               {dados.saldo.falta === "restrito"
-                ? "O saldo é restrito ao diretor; abaixo, só o movimento previsto."
-                : "Falta uma conta com saldo; abaixo, só o movimento previsto."}
+                ? "Saldo restrito ao diretor"
+                : "Falta uma conta com saldo"}
             </p>
           )}
         </div>
@@ -482,11 +464,6 @@ function Projecao({ dados }: { dados: DadosDaVisaoGeral }) {
                   {formatarDia(s.de)}
                   {s.ate !== s.de && ` a ${formatarDia(s.ate)}`}
                 </span>
-                {s.critica && negativo && (
-                  <span className="text-bad block text-xs font-semibold">
-                    Fica negativo em {formatarDia(negativo.dia, "semana")}
-                  </span>
-                )}
                 <span className="text-ink-3 block text-xs tabular-nums sm:hidden">
                   + {moedaDeCentavos(s.entradas)} · −{" "}
                   {moedaDeCentavos(s.saidas)}
@@ -508,15 +485,22 @@ function Projecao({ dados }: { dados: DadosDaVisaoGeral }) {
         </tbody>
       </table>
 
-      <p className="text-ink-3 border-line border-t px-4 py-2 text-xs leading-[18px]">
-        {projecao.vencidoConsiderado > 0
-          ? `O a pagar vencido (${moedaDeCentavos(projecao.vencidoConsiderado)}) entra como saída de hoje. `
-          : ""}
-        {projecao.atrasadoIgnorado > 0
-          ? `O a receber atrasado (${moedaDeCentavos(projecao.atrasadoIgnorado)}) não entra na projeção. `
-          : ""}
-        Previsto é o que está lançado em aberto; vendas futuras não entram.
-      </p>
+      {/* A regra da projeção fica recolhida: existe, mas não ocupa a tela. */}
+      <details className="border-line text-ink-3 border-t px-4 text-xs leading-[18px]">
+        <summary className="focus-visible:outline-accent flex min-h-11 cursor-pointer items-center font-semibold focus-visible:outline-2 md:min-h-9">
+          Como foi calculado
+        </summary>
+        <p className="pb-3">
+          Saldo de hoje + recebimentos − pagamentos lançados em aberto.
+          {projecao.vencidoConsiderado > 0
+            ? ` O a pagar vencido (${moedaDeCentavos(projecao.vencidoConsiderado)}) sai hoje.`
+            : ""}
+          {projecao.atrasadoIgnorado > 0
+            ? ` O a receber atrasado (${moedaDeCentavos(projecao.atrasadoIgnorado)}) não entra.`
+            : ""}{" "}
+          Vendas futuras não entram.
+        </p>
+      </details>
     </Cartao>
   );
 }

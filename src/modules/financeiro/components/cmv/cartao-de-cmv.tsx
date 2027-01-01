@@ -56,8 +56,8 @@ export function CartaoDeCmv({
       {indicador.percentualBps === null ? (
         <p className="text-ink-2 mt-2 text-sm leading-5">
           {apuracao.cmv === null
-            ? "CMV indisponível — faltam dados para apuração."
-            : `${moeda(apuracao.cmv)} de consumo, sem receita registrada no período para calcular o percentual.`}
+            ? "Faltam dados para apurar."
+            : `${moeda(apuracao.cmv)} de consumo · sem receita no período`}
         </p>
       ) : (
         <>
@@ -79,8 +79,7 @@ export function CartaoDeCmv({
           {indicador.impactoAcimaDaMeta !== null &&
             indicador.impactoAcimaDaMeta > 0 && (
               <p className="text-ink-2 mt-1 text-sm leading-5">
-                {moeda(indicador.impactoAcimaDaMeta)} acima do que a meta
-                permitiria.
+                {moeda(indicador.impactoAcimaDaMeta)} acima da meta.
               </p>
             )}
         </>
@@ -91,27 +90,20 @@ export function CartaoDeCmv({
         Math.abs(receitaDaDre - receita.centavos) * 20 >
           Math.max(receitaDaDre, receita.centavos) && (
           <p className="border-warn/30 bg-warn-sub text-ink mt-3 rounded-lg border px-3 py-2 text-sm leading-5">
-            As vendas registradas no período somam{" "}
-            <strong className="tabular-nums">{moeda(receita.centavos)}</strong>;
-            a receita lançada no financeiro, acima, soma{" "}
-            <strong className="tabular-nums">{moeda(receitaDaDre)}</strong>. O
-            percentual do CMV usa as vendas. Uma diferença pequena é esperada
-            (taxa de entrega e de serviço ficam fora da base do CMV); desse
-            tamanho, indica venda ainda não lançada ou sem competência — e o
-            lucro bruto desta tela fica distorcido.
+            Vendas (
+            <strong className="tabular-nums">{moeda(receita.centavos)}</strong>)
+            e receita lançada (
+            <strong className="tabular-nums">{moeda(receitaDaDre)}</strong>) não
+            batem.
           </p>
         )}
 
-      <p className="text-ink-3 mt-2 text-xs leading-[18px]">
-        Calculado pelo Estoque (inventário, compras recebidas e vendas). Compra
-        paga não é custo: o custo é o que foi consumido.
-      </p>
       {href && (
         <Link
           href={href}
           className="text-accent mt-1 inline-flex min-h-11 items-center text-sm leading-5 font-semibold underline underline-offset-2"
         >
-          Ver a conta e a origem
+          Ver a conta
         </Link>
       )}
     </section>

@@ -111,7 +111,7 @@ export function FaturaDoCartao({
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
       <CabecalhoDePagina
         titulo={cartao.nome}
-        contexto={`Financeiro · ${unidade} · ${cartao.empresa} · fecha no dia ${cartao.diaFechamento}, vence no dia ${cartao.diaVencimento}`}
+        contexto={`${unidade} · ${cartao.empresa}`}
         acao={
           podeLancar ? (
             <Botao
@@ -138,8 +138,7 @@ export function FaturaDoCartao({
 
       {!cartao.ativo && (
         <p className="bg-surface-2 text-ink-2 rounded-lg p-3 text-sm">
-          Cartão inativo: não aceita novas compras. As faturas continuam aqui
-          para pagar.
+          Cartão inativo: não aceita novas compras.
         </p>
       )}
 
@@ -192,7 +191,7 @@ export function FaturaDoCartao({
         <Cartao>
           <Vazio
             titulo="Nenhuma compra neste cartão"
-            explicacao="Lance a primeira compra: ela cai na fatura do ciclo e, se for parcelada, cada parcela na fatura do seu mês."
+            explicacao="Lance a primeira compra."
           />
         </Cartao>
       ) : (
@@ -201,7 +200,7 @@ export function FaturaDoCartao({
             <h2 className="text-ink-2 mb-2 text-sm font-semibold">
               Faturas · {plural(dados.faturas.length, "mês", "meses")}
               {cartao.usadoCentavos > 0 &&
-                ` · ${moedaDeCentavos(cartao.usadoCentavos)} a pagar no total`}
+                ` · ${moedaDeCentavos(cartao.usadoCentavos)} em aberto`}
               {cartao.limiteCentavos
                 ? ` · limite de ${moedaDeCentavos(cartao.limiteCentavos)}`
                 : ""}
@@ -249,13 +248,10 @@ export function FaturaDoCartao({
                 <p className="mt-1 text-3xl font-semibold tabular-nums">
                   {moedaDeCentavos(fatura.totalCentavos)}
                 </p>
-                <p className="mt-2 flex flex-wrap items-center gap-2 text-sm">
+                <p className="mt-2">
                   <Etiqueta tom={ETIQUETA_DA_FATURA[fatura.situacao].tom}>
                     {ETIQUETA_DA_FATURA[fatura.situacao].texto}
                   </Etiqueta>
-                  <span className="text-ink-2">
-                    {ETIQUETA_DA_FATURA[fatura.situacao].explicacao}
-                  </span>
                 </p>
               </div>
               {podePagar && (
@@ -298,9 +294,7 @@ export function FaturaDoCartao({
                 </dd>
               </div>
             </dl>
-            <p className="text-ink-3 mt-3 text-sm">
-              A fatura é uma conta a pagar que não entra no resultado: a despesa
-              já entrou pela data de cada compra.{" "}
+            <p className="mt-3 text-sm">
               <Link
                 className="text-accent font-semibold underline-offset-2 hover:underline"
                 href={`/financeiro/lancamentos/${fatura.lancamentoId}`}
@@ -315,7 +309,7 @@ export function FaturaDoCartao({
               id="compras-da-fatura"
               className="text-ink-2 mb-2 text-sm font-semibold"
             >
-              Compras desta fatura ·{" "}
+              Compras ·{" "}
               {plural(
                 fatura.compras.filter((c) => !c.cancelada).length,
                 "lançamento",
@@ -337,8 +331,8 @@ export function FaturaDoCartao({
                     <p className="text-ink-3 text-sm tabular-nums md:text-xs">
                       {formatarDia(c.data, "ano")} · {c.categoria}
                       {c.vezes > 1
-                        ? ` · parcela ${c.numero} de ${c.vezes} (compra de ${moedaDeCentavos(c.totalDaCompraCentavos)})`
-                        : " · à vista"}
+                        ? ` · ${c.numero}/${c.vezes} de ${moedaDeCentavos(c.totalDaCompraCentavos)}`
+                        : ""}
                       {!c.composeDre && " · fora do resultado"}
                     </p>
                   </div>
@@ -375,10 +369,6 @@ export function FaturaDoCartao({
                           ? ` (${c.vezes} parcelas, ${moedaDeCentavos(c.totalDaCompraCentavos)})`
                           : ""}
                         ?
-                      </p>
-                      <p className="text-ink-2 mt-1">
-                        Ela sai das faturas que ainda não receberam pagamento e
-                        do resultado. Parcelas de faturas já pagas ficam.
                       </p>
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Botao
@@ -419,9 +409,7 @@ export function FaturaDoCartao({
               Pagamentos
             </h2>
             {fatura.pagamentos.length === 0 ? (
-              <p className="text-ink-2 text-sm">
-                Nenhum pagamento registrado nesta fatura.
-              </p>
+              <p className="text-ink-2 text-sm">Nenhum pagamento.</p>
             ) : (
               <ul className="border-line bg-surface divide-line divide-y rounded-lg border">
                 {fatura.pagamentos.map((p) => (
@@ -430,7 +418,7 @@ export function FaturaDoCartao({
                     className="flex items-center justify-between gap-3 p-3 text-sm md:px-4"
                   >
                     <span className="tabular-nums">
-                      {formatarDia(p.data, "ano")} · saiu de {p.conta}
+                      {formatarDia(p.data, "ano")} · {p.conta}
                     </span>
                     <span className="font-semibold tabular-nums">
                       {moedaDeCentavos(p.centavos)}
@@ -439,19 +427,19 @@ export function FaturaDoCartao({
                 ))}
               </ul>
             )}
-            {fatura.pagamentos.length > 0 && (
-              <p className="text-ink-3 mt-2 text-sm">
-                Para desfazer um pagamento, estorne a baixa na{" "}
-                <Link
-                  className="text-accent font-semibold underline-offset-2 hover:underline"
-                  href={`/financeiro/lancamentos/${fatura.lancamentoId}`}
-                >
-                  conta a pagar da fatura
-                </Link>
-                .
-              </p>
-            )}
           </section>
+
+          {/* A regra do cartão fica recolhida, num lugar só. */}
+          <details className="text-ink-3 text-xs leading-[18px]">
+            <summary className="focus-visible:outline-accent flex min-h-11 w-fit cursor-pointer items-center font-semibold focus-visible:outline-2 md:min-h-8">
+              Como foi calculado
+            </summary>
+            <p className="max-w-[72ch]">
+              A compra é despesa na data em que foi feita. A fatura só sai do
+              caixa: pagar não cria outra despesa. Para desfazer um pagamento,
+              estorne a baixa na conta a pagar.
+            </p>
+          </details>
         </>
       )}
     </div>
@@ -623,9 +611,6 @@ function FormularioDeCompra({
               setPrimeira("");
             }}
           />
-          <span className="text-ink-3 text-xs font-normal">
-            É a data em que a despesa entra no resultado.
-          </span>
         </label>
         <label className={rotulo}>
           Categoria
@@ -648,16 +633,12 @@ function FormularioDeCompra({
           >
             {opcoes?.todas.map((o) => (
               <option key={o.referencia} value={o.referencia}>
-                {nomeDaReferencia(o.referencia)} — vence em{" "}
+                {nomeDaReferencia(o.referencia)} — vence{" "}
                 {formatarDia(o.vencimento, "ano")}
-                {o.referencia === opcoes.natural ? " (pelo fechamento)" : ""}
+                {o.referencia === opcoes.natural ? " (sugerida)" : ""}
               </option>
             ))}
           </select>
-          <span className="text-ink-3 text-xs font-normal">
-            Sugerida pelo dia do fechamento. Mude se o banco colocou a compra em
-            outra fatura.
-          </span>
         </label>
         <label className="flex min-h-11 items-center gap-2 text-sm font-semibold md:col-span-2 xl:col-span-4">
           <input
@@ -666,16 +647,14 @@ function FormularioDeCompra({
             defaultChecked
             className="size-5"
           />
-          Compõe o resultado (desmarque para gasto que não é da operação)
+          Compõe o resultado
         </label>
       </fieldset>
 
       {previa && (
         <div className="bg-surface-2 rounded-md p-3 text-sm">
           <p className="font-semibold">
-            {previa.length > 1
-              ? `${previa.length} parcelas — uma em cada fatura`
-              : "Cai em uma fatura"}
+            {previa.length > 1 ? `${previa.length} parcelas` : "Fatura"}
           </p>
           <ol className="mt-1 grid gap-x-6 gap-y-0.5 tabular-nums sm:grid-cols-2 xl:grid-cols-3">
             {previa.map((p) => (
@@ -771,7 +750,7 @@ function FormularioDePagamento({
       });
       aoSalvar(
         centavos === fatura.saldoCentavos
-          ? `Fatura paga: ${moedaDeCentavos(centavos)} saíram da conta. Nenhuma despesa nova no resultado.`
+          ? `Fatura paga: ${moedaDeCentavos(centavos)}.`
           : `Pagamento de ${moedaDeCentavos(centavos)} registrado. Faltam ${moedaDeCentavos(fatura.saldoCentavos - centavos)}.`,
       );
     } catch (falha) {
@@ -836,16 +815,13 @@ function FormularioDePagamento({
           />
         </label>
       </fieldset>
-      <p className="text-ink-2 text-sm">
-        Falta pagar {moedaDeCentavos(fatura.saldoCentavos)}.{" "}
-        {resta === null
-          ? ""
-          : resta === 0
-            ? "Este pagamento quita a fatura."
-            : `Depois deste pagamento ficam ${moedaDeCentavos(resta)}.`}{" "}
-        O pagamento é uma saída da conta; a despesa já está no resultado pelas
-        compras.
-      </p>
+      {resta !== null && (
+        <p className="text-ink-2 text-sm">
+          {resta === 0
+            ? "Quita a fatura."
+            : `Ficam ${moedaDeCentavos(resta)} a pagar.`}
+        </p>
+      )}
       {erro && (
         <p role="alert" className="bg-bad-sub text-bad rounded-md p-3 text-sm">
           {erro}

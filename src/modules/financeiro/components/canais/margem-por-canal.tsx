@@ -95,7 +95,7 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
       <CabecalhoDePagina
         titulo="Margem por canal"
-        contexto={`Financeiro · ${dados.unidade} · vendas de ${formatarDia(periodo.de, "ano")} a ${formatarDia(periodo.ate, "ano")}`}
+        contexto={`${dados.unidade} · ${formatarDia(periodo.de, "ano")} a ${formatarDia(periodo.ate, "ano")}`}
         acao={
           <Link
             href={`/financeiro/dre?de=${periodo.de}&ate=${periodo.ate}`}
@@ -148,31 +148,26 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
         )}
       </form>
 
-      <Cartao como="section" className="p-4">
+      <Cartao como="section" className="px-4 pt-4 pb-1">
         <p className="flex flex-wrap items-center gap-2 text-sm">
           <Etiqueta tom={selo.tom}>{selo.texto}</Etiqueta>
           <span className="font-semibold">
             {temCmv
-              ? `${pct(margem.cmvBps)} da receita de produtos, aplicado igualmente a todos os canais`
-              : "Sem CMV no período: a margem para na sobra depois da taxa"}
+              ? `${pct(margem.cmvBps)} da receita, igual em todos os canais`
+              : "Sem CMV no período"}
           </span>
         </p>
-        <p className="text-ink-2 mt-2 max-w-[90ch] text-sm">
-          O CMV por canal não existe: as vendas não são ligadas à ficha técnica
-          de cada produto. O custo de mercadoria mostrado aqui é o CMV do
-          período inteiro repartido pela receita de cada canal — todo canal fica
-          com o mesmo percentual. A receita e a taxa, essas sim, são de cada
-          canal.
-          {cmv.tipo === "ESTIMADO" &&
-            " O CMV é estimado: falta contagem de parte dos itens."}
-          {cmv.tipo === "INDISPONIVEL" &&
-            " Para haver CMV é preciso contagem aprovada ou compra lançada no Estoque."}
-        </p>
-        <p className="text-ink-3 mt-2 max-w-[90ch] text-sm">
-          Ainda ficam de fora: entrega, embalagem, taxa da maquininha e impostos
-          sobre a venda. A margem de contribuição aqui é antes desses custos e
-          antes das despesas comuns (aluguel, folha), que continuam na DRE.
-        </p>
+        {/* O rateio e o que fica de fora: recolhidos, mas sempre à mão. */}
+        <details className="text-ink-3 mt-1 text-xs leading-[18px]">
+          <summary className="focus-visible:outline-accent flex min-h-11 w-fit cursor-pointer items-center font-semibold focus-visible:outline-2 md:min-h-8">
+            Como foi calculado
+          </summary>
+          <p className="max-w-[72ch]">
+            Receita e taxa são de cada canal. O CMV é o do período, rateado pela
+            receita: não há CMV por canal. Ficam de fora entrega, embalagem,
+            maquininha, impostos e despesas fixas.
+          </p>
+        </details>
       </Cartao>
 
       {aviso && (
@@ -216,7 +211,7 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
         <Cartao>
           <Vazio
             titulo="Nenhuma venda neste período"
-            explicacao="As vendas vêm da Saipos e do PDV do Tetteo. Escolha outro período ou confira se a importação das vendas está em dia."
+            explicacao="Escolha outro período."
           />
         </Cartao>
       ) : (
@@ -230,20 +225,12 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
                   "canais sem taxa cadastrada",
                 )}
                 : {total.canaisSemTaxa.map(nomeDoCanal).join(", ")}.
-              </span>{" "}
-              Enquanto faltar, esses canais e o total não têm margem. Canal sem
-              comissão (salão, balcão) se cadastra com 0%.
+              </span>
             </p>
           )}
           {dados.semOrigem > 0 && (
             <p className="text-ink-2 text-sm">
-              {plural(
-                dados.semOrigem,
-                "venda veio sem origem",
-                "vendas vieram sem origem",
-              )}{" "}
-              da Saipos e {dados.semOrigem === 1 ? "fica" : "ficam"} no canal
-              “Sem origem informada”, para conferência.
+              {plural(dados.semOrigem, "venda", "vendas")} sem origem informada.
             </p>
           )}
 
@@ -298,9 +285,7 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
                     </div>
                     <div className="col-span-2">
                       <dt className="text-ink-3">
-                        {temCmv
-                          ? "Margem de contribuição"
-                          : "Margem (só depois da taxa; sem CMV)"}
+                        {temCmv ? "Margem de contribuição" : "Margem (sem CMV)"}
                       </dt>
                       <dd className="text-lg font-semibold tabular-nums">
                         {temCmv
@@ -352,9 +337,6 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
                         : `${moedaDeCentavos(total.margemCentavos)} · ${pct(total.margemBps)}`
                       : dinheiro(total.depoisDaTaxaCentavos)}
                   </span>
-                </p>
-                <p className="text-ink-3 text-xs">
-                  Soma dos valores dos canais; o percentual sai da soma.
                 </p>
               </Cartao>
             </li>
@@ -477,9 +459,6 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
                 <tr className="border-line bg-surface-2 border-t font-semibold">
                   <th scope="row" className="px-4 py-2.5 whitespace-normal">
                     Todos os canais
-                    <span className="text-ink-3 block text-xs font-normal">
-                      soma dos valores; o percentual sai da soma
-                    </span>
                   </th>
                   <td className="px-3 py-2.5 text-right">
                     {moedaDeCentavos(total.receitaCentavos)}
@@ -522,12 +501,6 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
               </tfoot>
             </table>
           </div>
-          {!temCmv && (
-            <p className="text-ink-3 text-sm">
-              Sem CMV no período, a coluna de margem fica em “—”: a última conta
-              que dá para fazer é a sobra depois da taxa.
-            </p>
-          )}
         </>
       )}
 
@@ -537,7 +510,7 @@ export function MargemPorCanalTela({ dados }: { dados: DadosDosCanais }) {
             id="taxas-cadastradas"
             className="text-ink-2 mb-2 text-sm font-semibold"
           >
-            Taxas cadastradas e vigências
+            Taxas cadastradas
           </h2>
           <ul className="border-line bg-surface divide-line divide-y rounded-lg border text-sm">
             {canaisDasTaxas.map((canal) => (
@@ -615,17 +588,18 @@ function FormularioDaTaxa({
 
   return (
     <form onSubmit={enviar} className="flex flex-col gap-4">
-      <p className="text-ink-2 text-sm">
-        {atual
-          ? `Hoje vale ${regraEmTexto(atual)} desde ${formatarDia(atual.vigenteDesde, "ano")}. Uma data nova cria outra vigência; a mesma data corrige a regra.`
-          : "Informe a comissão que o canal cobra. Canal sem comissão: 0."}
-      </p>
+      {atual && (
+        <p className="text-ink-2 text-sm">
+          Hoje: {regraEmTexto(atual)} desde{" "}
+          {formatarDia(atual.vigenteDesde, "ano")}
+        </p>
+      )}
       <fieldset
         disabled={ocupado}
         className="grid min-w-0 gap-4 md:grid-cols-3"
       >
         <label className={rotulo}>
-          Percentual sobre a venda (%)
+          Percentual da venda (%)
           <input
             className={`${campo} text-right tabular-nums`}
             name="percentual"
@@ -640,7 +614,7 @@ function FormularioDaTaxa({
           />
         </label>
         <label className={rotulo}>
-          Valor fixo por pedido (R$) — opcional
+          Fixo por pedido (R$) — opcional
           <input
             className={`${campo} text-right tabular-nums`}
             name="fixo"
@@ -662,10 +636,6 @@ function FormularioDaTaxa({
             required
             defaultValue={vigenteDesde}
           />
-          <span className="text-ink-3 text-xs font-normal">
-            Vendas anteriores a esta data ficam com a regra antiga (ou sem
-            taxa).
-          </span>
         </label>
       </fieldset>
       {erro && (

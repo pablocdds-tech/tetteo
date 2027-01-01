@@ -462,7 +462,7 @@ export function FinanceiroIntegrado({
     >
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-ink-3 text-sm">Financeiro · {dados.unidade}</p>
+          <p className="text-ink-3 text-sm">{dados.unidade}</p>
           <h1 className="mt-1 text-[24px] leading-[30px] font-semibold tracking-tight md:text-[28px] md:leading-[34px]">
             {titulos[secao] ?? "Financeiro"}
           </h1>
@@ -726,7 +726,7 @@ export function FinanceiroIntegrado({
                 },
                 {
                   nome: "envKey",
-                  rotulo: "Identificador das credenciais (ex.: LOJA_CENTRO)",
+                  rotulo: "Identificador das credenciais",
                   valor: String(edicao?.envKey ?? ""),
                 },
                 {
@@ -835,7 +835,7 @@ export function FinanceiroIntegrado({
           </nav>
           {filtrosEspeciais.length > 0 && (
             <p className="bg-info-sub text-info flex flex-wrap items-center gap-x-3 gap-y-1 rounded-md px-3 py-2 text-sm">
-              <span>Mostrando só: {filtrosEspeciais.join(" · ")}.</span>
+              <span>Só: {filtrosEspeciais.join(" · ")}</span>
               <button
                 type="button"
                 className="min-h-11 font-semibold underline underline-offset-2 md:min-h-0"
@@ -960,9 +960,7 @@ export function FinanceiroIntegrado({
                 </div>
                 <p className="text-ink-3 mt-1 text-sm">
                   {selecionado.direcao === "PAGAR" ? "A pagar" : "A receber"} ·{" "}
-                  {selecionado.empresa?.nome ??
-                    "Revise a empresa do lançamento"}{" "}
-                  ·{" "}
+                  {selecionado.empresa?.nome ?? "Sem empresa"} ·{" "}
                   {selecionado.pessoa?.nome ??
                     selecionado.fornecedor?.nome ??
                     "Sem pessoa"}
@@ -1007,7 +1005,7 @@ export function FinanceiroIntegrado({
                 <p className="text-ink-3 text-sm">
                   {selecionado.composeDre
                     ? "Compõe o resultado"
-                    : "Fora do resultado; permanece no caixa"}
+                    : "Fora do resultado"}
                 </p>
                 {selecionado.observacao && (
                   <p className="mt-3 text-sm">{selecionado.observacao}</p>
@@ -1018,7 +1016,7 @@ export function FinanceiroIntegrado({
                       className="text-accent inline-flex min-h-11 items-center font-semibold underline-offset-2 hover:underline md:min-h-0"
                       href={`/financeiro/compras/${selecionado.notaEntradaId ?? grupo?.notaEntradaId}`}
                     >
-                      Ver a compra: nota, itens e pagamentos →
+                      Ver a compra →
                     </Link>
                   </p>
                 )}
@@ -1047,11 +1045,6 @@ export function FinanceiroIntegrado({
                         </dd>
                       </div>
                     </dl>
-                    <p className="text-ink-2 mt-2 text-sm">
-                      {grupo.resumo.proxima
-                        ? `Próxima: parcela ${grupo.resumo.proxima.parcela ?? "—"}, ${moedaDeCentavos(grupo.resumo.proxima.centavos)} em ${formatarDia(grupo.resumo.proxima.dia, "ano")}.`
-                        : "Nenhuma parcela em aberto."}
-                    </p>
                     <ol className="divide-line border-line mt-2 divide-y rounded-md border">
                       {grupo.parcelas.map((x) => (
                         <li key={x.id}>
@@ -1091,11 +1084,6 @@ export function FinanceiroIntegrado({
                         (x) => x.status === "ABERTO" && x.pagoCentavos === 0,
                       );
                       if (!p.editar || !livres.length) return null;
-                      const preservadas = grupo.parcelas.filter(
-                        (x) =>
-                          x.status === "QUITADO" ||
-                          (x.status === "ABERTO" && x.pagoCentavos > 0),
-                      ).length;
                       const valor = moedaDeCentavos(
                         livres.reduce((t, x) => t + x.liquidoCentavos, 0),
                       );
@@ -1111,10 +1099,7 @@ export function FinanceiroIntegrado({
                             aberto ({valor})?
                           </p>
                           <p className="text-ink-2 mt-1">
-                            {preservadas
-                              ? `${preservadas} ${preservadas === 1 ? "parcela já baixada fica como está" : "parcelas já baixadas ficam como estão"}. `
-                              : ""}
-                            Não dá para desfazer: para voltar, lance de novo.
+                            Não dá para desfazer.
                           </p>
                           <div className="mt-3 flex flex-wrap gap-2">
                             <button
@@ -1158,12 +1143,12 @@ export function FinanceiroIntegrado({
                     })()}
                   </section>
                 )}
-                <h3 className="mt-5 font-semibold">Histórico de baixas</h3>
+                <h3 className="mt-5 font-semibold">Baixas</h3>
                 {!selecionado.baixas.length && (
                   <p className="text-ink-3 mt-2 text-sm">
                     {selecionado.valorQuitado
                       ? `Baixa histórica: ${moeda(selecionado.valorQuitado)}`
-                      : "Nenhuma baixa registrada."}
+                      : "Nenhuma baixa."}
                   </p>
                 )}
                 {selecionado.baixas.map((b) => (
@@ -1184,11 +1169,7 @@ export function FinanceiroIntegrado({
                         disabled={ocupado}
                         className="text-bad mt-2 min-h-11 font-semibold md:min-h-0"
                         onClick={async () => {
-                          if (
-                            window.confirm(
-                              "Estornar esta baixa? O histórico será preservado.",
-                            )
-                          ) {
+                          if (window.confirm("Estornar esta baixa?")) {
                             if (await executar("estornar", { id: b.id }))
                               await abrir(selecionado.id);
                           }
@@ -1301,7 +1282,7 @@ export function FinanceiroIntegrado({
                 compacta={!!selecionado}
               />
               {!dados.lancamentos.length && (
-                <Vazio>Nenhum lançamento encontrado com estes filtros.</Vazio>
+                <Vazio>Nenhum lançamento com estes filtros.</Vazio>
               )}
               <div className="mt-3 flex flex-wrap items-center justify-between gap-3 text-sm">
                 <span>
@@ -1387,10 +1368,6 @@ export function FinanceiroIntegrado({
       )}
       {secao === "planos" && (
         <>
-          <p className="text-ink-3 text-sm">
-            Planos compartilhados pela organização. Cada plano pode ter um pai
-            da mesma operação.
-          </p>
           <Tabela
             colunas={[
               "Código",
@@ -1439,10 +1416,6 @@ export function FinanceiroIntegrado({
       )}
       {secao === "integracoes" && p.diretor && (
         <>
-          <p className="text-ink-3 text-sm">
-            Credenciais configuradas somente no host. Comece pelo sandbox;
-            testar a conexão apenas consulta o saldo.
-          </p>
           <Tabela
             colunas={[
               "Empresa / conta",
@@ -1515,19 +1488,12 @@ export function FinanceiroIntegrado({
             ))}
           </Tabela>
           {!dados.integracoes.length && (
-            <Vazio>
-              Nenhuma integração cadastrada. Cadastre a empresa com CNPJ e a
-              conta bancária primeiro.
-            </Vazio>
+            <Vazio>Nenhuma integração cadastrada.</Vazio>
           )}
         </>
       )}
       {secao === "conciliacao" && (
         <>
-          <p className="text-ink-3 text-sm">
-            O extrato não cria lançamentos. Cadastre a obrigação e vincule-a
-            aqui, ou reavalie as pendências. Exibidas até 200 por vez.
-          </p>
           <div className="flex flex-wrap gap-2">
             {p.baixar && (
               <button
@@ -1659,20 +1625,11 @@ export function FinanceiroIntegrado({
               </tr>
             ))}
           </Tabela>
-          {!dados.pendencias.length && (
-            <Vazio>
-              Nenhuma pendência. As transações aparecem após a sincronização do
-              Inter.
-            </Vazio>
-          )}
+          {!dados.pendencias.length && <Vazio>Nenhuma pendência.</Vazio>}
         </>
       )}
       {secao === "transferencias" && (
         <>
-          <p className="text-ink-3 text-sm">
-            Movimentações entre contas da unidade ativa, inclusive entre CNPJs.
-            Não compõem receitas, despesas ou resultado.
-          </p>
           <Tabela colunas={["Data", "Origem", "Destino", "Descrição", "Valor"]}>
             {dados.transferencias.map((x) => (
               <tr key={x.id}>
@@ -1685,7 +1642,7 @@ export function FinanceiroIntegrado({
             ))}
           </Tabela>
           {!dados.transferencias.length && (
-            <Vazio>Nenhuma transferência registrada.</Vazio>
+            <Vazio>Nenhuma transferência.</Vazio>
           )}
         </>
       )}
@@ -1747,23 +1704,16 @@ export function FinanceiroIntegrado({
             />
             <button className={botao}>Aplicar período</button>
           </form>
-          <p className="text-ink-3 text-sm">
-            Resumo dos lançamentos{" "}
-            {secao === "dre"
-              ? "por competência, com as exclusões do plano e do lançamento"
-              : "e das baixas registradas"}
-            . Não representa lucro contábil nem recalcula o CMV do estoque.
-          </p>
           {secao === "dre" ? (
             <ResumoResultado dados={dados} />
           ) : (
             <Tabela colunas={["Movimento de caixa", "Valor"]}>
               <tr>
-                <td>Recebimentos (inclui lançamentos fora do resultado)</td>
+                <td>Recebimentos</td>
                 <td>{moeda(dados.fluxo.entradas)}</td>
               </tr>
               <tr>
-                <td>Pagamentos (inclui baixas parciais)</td>
+                <td>Pagamentos</td>
                 <td>{moeda(dados.fluxo.saidas)}</td>
               </tr>
               <tr>
@@ -1780,7 +1730,7 @@ export function FinanceiroIntegrado({
             className="text-accent text-sm font-semibold"
             href="/financeiro/lancamentos"
           >
-            Consultar lançamentos e histórico →
+            Ver lançamentos →
           </Link>
         </>
       )}
@@ -1832,10 +1782,6 @@ function VincularPendencia({
   const [ocupado, setOcupado] = useState(false);
   return (
     <div className="space-y-4">
-      <p className="text-ink-3 text-sm">
-        Busque um lançamento existente. A vinculação exige a mesma empresa,
-        unidade e direção, e saldo suficiente.
-      </p>
       <form
         className="flex gap-2"
         onSubmit={async (e) => {

@@ -50,9 +50,8 @@ export function RastreioDaCompra({ dados }: { dados: Dados }) {
         titulo={`${nota.fornecedor}${nota.numero ? ` · NF ${nota.numero}` : ""}`}
         contexto={
           <>
-            Rastreio da compra · recebida em{" "}
-            {formatarDia(nota.recebidaEm, "ano")}
-            {nota.status === "CANCELADA" ? " · nota cancelada no Estoque" : ""}
+            Recebida em {formatarDia(nota.recebidaEm, "ano")}
+            {nota.status === "CANCELADA" ? " · nota cancelada" : ""}
           </>
         }
         acao={
@@ -60,14 +59,10 @@ export function RastreioDaCompra({ dados }: { dados: Dados }) {
             href={`/estoque/entradas/${nota.id}`}
             className={`${estiloDeBotao("secundario")} max-md:h-11`}
           >
-            Abrir a nota no Estoque
+            Abrir no Estoque
           </Link>
         }
       />
-      <p className="text-ink-2 bg-info-sub max-w-[90ch] rounded-md px-3 py-2 text-sm">
-        A compra entra no estoque; o custo só vira CMV quando a mercadoria é
-        consumida. Pagar esta nota muda o caixa, não o CMV.
-      </p>
 
       <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex min-w-0 flex-col gap-4">
@@ -117,13 +112,11 @@ export function RastreioDaCompra({ dados }: { dados: Dados }) {
           </Cartao>
 
           <Cartao como="section">
-            <TituloDeSecao
-              apoio={`${plural(dados.itens.length, "produto", "produtos")} · custo por unidade-base`}
-            >
-              Produtos, quantidades e custos
+            <TituloDeSecao>
+              {plural(dados.itens.length, "produto", "produtos")}
             </TituloDeSecao>
             {dados.itens.length === 0 ? (
-              <p className="text-ink-3 p-4 text-sm">Esta nota não tem itens.</p>
+              <p className="text-ink-3 p-4 text-sm">Nota sem itens.</p>
             ) : (
               <>
                 <ul className="divide-line divide-y md:hidden">
@@ -215,25 +208,17 @@ export function RastreioDaCompra({ dados }: { dados: Dados }) {
                   : undefined
               }
             >
-              Conta a pagar e parcelas
+              Conta a pagar
             </TituloDeSecao>
             {dados.situacao === "SEM_CONTA" && (
-              <div className="flex flex-wrap items-center justify-between gap-3 p-4 text-sm">
-                <p className="text-ink-2">
-                  Esta nota ainda não virou conta a pagar.
-                </p>
+              <div className="p-4">
                 <Link
                   href="/financeiro/compras"
                   className={`${estiloDeBotao("primario")} max-md:h-11`}
                 >
-                  Gerar em Notas de entrada
+                  Gerar conta a pagar
                 </Link>
               </div>
-            )}
-            {dados.situacao === "RESTRITA" && (
-              <p className="text-ink-3 p-4 text-sm">
-                A conta desta nota é restrita ao diretor.
-              </p>
             )}
             {resumo &&
               resumo.totalCentavos !== nota.valorCentavos &&
@@ -271,7 +256,6 @@ export function RastreioDaCompra({ dados }: { dados: Dados }) {
                             {c.competencia
                               ? ` · competência ${formatarDia(c.competencia, "ano")}`
                               : ""}
-                            {c.criadaPor ? ` · criada por ${c.criadaPor}` : ""}
                           </span>
                         </span>
                         <span className="flex flex-none items-center gap-3">
@@ -305,13 +289,9 @@ export function RastreioDaCompra({ dados }: { dados: Dados }) {
           </Cartao>
 
           <Cartao como="section">
-            <TituloDeSecao apoio="Data, conta usada e valor">
-              Baixas
-            </TituloDeSecao>
+            <TituloDeSecao>Baixas</TituloDeSecao>
             {dados.baixas.length === 0 ? (
-              <p className="text-ink-3 p-4 text-sm">
-                Nenhum pagamento registrado.
-              </p>
+              <p className="text-ink-3 p-4 text-sm">Nenhum pagamento.</p>
             ) : (
               <ul className="divide-line divide-y">
                 {dados.baixas.map((b) => (
@@ -352,9 +332,7 @@ export function RastreioDaCompra({ dados }: { dados: Dados }) {
         </div>
 
         <Cartao como="section" className="self-start">
-          <TituloDeSecao apoio="Do mais antigo ao mais recente">
-            Histórico
-          </TituloDeSecao>
+          <TituloDeSecao>Histórico</TituloDeSecao>
           <ol className="divide-line divide-y">
             {dados.historico.map((h, i) => (
               <li key={i} className="px-4 py-2.5 text-sm">

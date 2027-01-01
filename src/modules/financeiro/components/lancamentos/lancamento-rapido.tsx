@@ -21,7 +21,8 @@ import { formatarDia, moedaDeCentavos } from "../formatos";
  *
  * PARCELAS: "em N vezes" divide o valor em centavos (a soma fecha) e vence no
  * mesmo dia dos meses seguintes. A prévia aparece antes de salvar. A
- * competência é uma só — a da compra.
+ * competência é uma só — a da compra. Desconto, multa e juros de parcela
+ * entram na baixa, por isso os campos somem ao parcelar.
  *
  * O formulário se salva sozinho e mostra o próprio erro ao lado do botão, à
  * vista; o sucesso é devolvido a quem o abriu.
@@ -136,9 +137,6 @@ export function LancamentoRapido({
   const [categoriaId, setCategoriaId] = useState(
     texto("categoriaId", inicial?.categoriaId ?? ""),
   );
-  const [sugerida, setSugerida] = useState(
-    !edicao && !!inicial?.categoriaId && !!inicial?.pessoaId,
-  );
   const [valor, setValor] = useState(
     edicao
       ? emTexto(Math.round(Number(texto("valor", "0")) * 100))
@@ -180,10 +178,7 @@ export function LancamentoRapido({
         x.id === p.categoriaId &&
         x.tipo === (operacao === "PAGAR" ? "DESPESA" : "RECEITA"),
     );
-    if (plano) {
-      setCategoriaId(plano.id);
-      setSugerida(true);
-    }
+    if (plano) setCategoriaId(plano.id);
   }
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
@@ -258,11 +253,7 @@ export function LancamentoRapido({
         mensagem: edicao
           ? "Lançamento atualizado."
           : previa
-            ? `${previa.length} parcelas criadas: ${previa
-                .map((p) => moedaDeCentavos(p.centavos))
-                .join(
-                  " + ",
-                )}. A primeira vence em ${formatarDia(previa[0].vencimento, "ano")}.`
+            ? `${previa.length} parcelas criadas. A primeira vence em ${formatarDia(previa[0].vencimento, "ano")}.`
             : daNota
               ? "Conta a pagar criada para a nota."
               : "Lançamento salvo.",
@@ -317,7 +308,6 @@ export function LancamentoRapido({
                   onChange={() => {
                     setDirecao(v);
                     setCategoriaId("");
-                    setSugerida(false);
                   }}
                   className="sr-only"
                 />
@@ -328,7 +318,7 @@ export function LancamentoRapido({
         )}
 
         <label className={`${rotulo} xl:col-span-2`}>
-          Pessoa (fornecedor ou cliente)
+          Pessoa
           <input
             className={campo}
             list={`${id}-pessoas`}
@@ -394,10 +384,7 @@ export function LancamentoRapido({
             className={campo}
             required
             value={categoriaId}
-            onChange={(e) => {
-              setCategoriaId(e.target.value);
-              setSugerida(false);
-            }}
+            onChange={(e) => setCategoriaId(e.target.value)}
           >
             <option value="">Selecione</option>
             {planos.map((p) => (
@@ -407,11 +394,6 @@ export function LancamentoRapido({
               </option>
             ))}
           </select>
-          {sugerida && categoriaId && (
-            <span className="text-ink-3 text-xs font-normal">
-              Sugerida pelo cadastro da pessoa.
-            </span>
-          )}
         </label>
 
         <label className={rotulo}>
@@ -434,8 +416,7 @@ export function LancamentoRapido({
           </select>
           {dados.empresas.length === 0 && (
             <span className="text-bad text-xs font-normal">
-              Nenhuma empresa cadastrada. Cadastre em Cadastros › Empresas e
-              contas.
+              Nenhuma empresa cadastrada.
             </span>
           )}
         </label>
@@ -462,7 +443,7 @@ export function LancamentoRapido({
                   }
                 />
                 <span className="text-ink-2 font-normal">
-                  {vezes === 1 ? "vez (à vista)" : "vezes, mensais"}
+                  {vezes === 1 ? "vez" : "vezes"}
                 </span>
               </span>
             </label>
@@ -475,35 +456,27 @@ export function LancamentoRapido({
                   Prévia das parcelas
                 </p>
                 {previa ? (
-                  <>
-                    <ol className="divide-line max-h-56 divide-y overflow-y-auto">
-                      {previa.map((p) => (
-                        <li
-                          key={p.numero}
-                          className="flex items-baseline justify-between gap-3 px-3 py-1.5 text-sm tabular-nums"
-                        >
-                          <span>
-                            <span className="text-ink-3">
-                              {p.numero}/{previa.length}
-                            </span>{" "}
-                            · vence {formatarDia(p.vencimento, "ano")}
-                          </span>
-                          <span className="font-semibold">
-                            {moedaDeCentavos(p.centavos)}
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                    <p className="text-ink-3 border-line border-t px-3 py-2 text-xs">
-                      Soma: {moedaDeCentavos(centavos ?? 0)}. A despesa é uma
-                      só: todas as parcelas ficam na competência da compra; o
-                      caixa sai em {previa.length} datas.
-                    </p>
-                  </>
+                  <ol className="divide-line max-h-56 divide-y overflow-y-auto">
+                    {previa.map((p) => (
+                      <li
+                        key={p.numero}
+                        className="flex items-baseline justify-between gap-3 px-3 py-1.5 text-sm tabular-nums"
+                      >
+                        <span>
+                          <span className="text-ink-3">
+                            {p.numero}/{previa.length}
+                          </span>{" "}
+                          · vence {formatarDia(p.vencimento, "ano")}
+                        </span>
+                        <span className="font-semibold">
+                          {moedaDeCentavos(p.centavos)}
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
                 ) : (
                   <p className="text-ink-3 px-3 py-2 text-sm">
-                    Informe o valor e o primeiro vencimento para ver as
-                    parcelas.
+                    Informe o valor.
                   </p>
                 )}
               </div>
@@ -517,9 +490,6 @@ export function LancamentoRapido({
         >
           <summary className="focus-visible:outline-accent flex min-h-11 cursor-pointer items-center px-3 text-sm font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2">
             Mais detalhes
-            <span className="text-ink-3 ml-2 font-normal">
-              centro de custo, competência, nota fiscal, desconto e juros
-            </span>
           </summary>
           <div className="border-line grid gap-4 border-t p-3 md:grid-cols-2 xl:grid-cols-4">
             <label className={rotulo}>
@@ -534,9 +504,6 @@ export function LancamentoRapido({
                   inicial?.competencia ?? dados.hoje,
                 ).slice(0, 10)}
               />
-              <span className="text-ink-3 text-xs font-normal">
-                O mês a que a despesa ou receita pertence.
-              </span>
             </label>
             <label className={rotulo}>
               Forma de pagamento
@@ -581,9 +548,6 @@ export function LancamentoRapido({
                   </option>
                 ))}
               </select>
-              <span className="text-ink-3 text-xs font-normal">
-                Em vez do centro único, não junto.
-              </span>
             </label>
             <label className={rotulo}>
               Nota fiscal
@@ -628,7 +592,8 @@ export function LancamentoRapido({
                 ))}
               </select>
             </label>
-            {vezes === 1 && !daNota ? (
+            {vezes === 1 &&
+              !daNota &&
               ["desconto", "multa", "juros"].map((nome) => (
                 <label key={nome} className={rotulo}>
                   {nome[0].toUpperCase() + nome.slice(1)} (R$)
@@ -641,13 +606,7 @@ export function LancamentoRapido({
                     )}
                   />
                 </label>
-              ))
-            ) : (
-              <p className="text-ink-3 self-end text-xs md:col-span-2 xl:col-span-1">
-                Desconto, multa e juros entram na baixa de cada parcela, não
-                aqui.
-              </p>
-            )}
+              ))}
             <label className={`${rotulo} md:col-span-2 xl:col-span-4`}>
               Observação
               <input
@@ -668,15 +627,7 @@ export function LancamentoRapido({
                     : (inicial?.composeDre ?? true)
                 }
               />
-              <span>
-                Compõe o resultado
-                {daNota && (
-                  <span className="text-ink-3 block text-xs">
-                    Desmarcado para nota de entrada: o custo da mercadoria entra
-                    no resultado pelo CMV, quando ela é consumida.
-                  </span>
-                )}
-              </span>
+              Compõe o resultado
             </label>
             {dados.diretor && (
               <label className="flex min-h-11 items-center gap-2 text-sm md:col-span-2">

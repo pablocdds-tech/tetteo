@@ -12,9 +12,7 @@ export function AvisoUnidade({ acao }: { acao: string }) {
       </p>
       <p className="mt-2 font-semibold">Escolha uma unidade primeiro</p>
       <p className="text-ink-3 mx-auto mt-1 max-w-md text-sm">
-        {acao} é de loja: a gaveta do caixa fica num endereço e o boleto vence
-        no CNPJ de uma unidade. Um saldo somado da rede não paga a conta de luz
-        de nenhuma delas. Use o seletor no topo para escolher onde você está.
+        {acao} é por loja. Use o seletor no topo.
       </p>
     </div>
   );

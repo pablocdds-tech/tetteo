@@ -96,15 +96,10 @@ export function RegrasDeRateio({
   return (
     <section>
       <h2 className="font-semibold">Regras de rateio</h2>
-      <p className="text-ink-3 mt-1 text-sm">
-        Divida uma despesa entre vários centros de custo pela mesma receita.
-        Energia 70% cozinha / 30% salão vira uma regra reaproveitada em todo
-        lançamento de energia.
-      </p>
 
       {!centros.length && (
         <p className="bg-warn-sub text-warn mt-3 rounded-md px-3 py-2 text-sm">
-          Cadastre pelo menos dois centros de custo antes de criar uma regra.
+          Cadastre pelo menos dois centros de custo antes.
         </p>
       )}
 
