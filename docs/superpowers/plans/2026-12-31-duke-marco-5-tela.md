@@ -4010,7 +4010,9 @@ Conferir que a `main` não andou (`git fetch origin main`; se andou, integrar se
 
 Como foi: a `main` tinha andado nove commits (a página de links dentro do Tetteo, com duas migrações que só criam tabelas `links_*`). O ramo foi posto em cima dela sem conflito (o único arquivo em comum era `src/registro-de-apps.ts`), `npm run check` passou com 1.449 testes e `npm run build` listou `/duke` e `/duke/historico`. Integrado pelo pull request 45.
 
-- [ ] **Step 8: Conferir a tela em produção**
+A publicação não começou sozinha: o aviso do GitHub ao Dokploy ainda apontava para a porta direta do painel, fechada pelo firewall do servidor naquela noite. O dono apontou o aviso para o domínio do painel; a publicação seguinte da `main` subiu o contêiner com a tela.
+
+- [x] **Step 8: Conferir a tela em produção**
 
 Com a sessão do dono no Tetteo, só olhando e com um único clique sem efeito:
 
@@ -4024,6 +4026,8 @@ Com a sessão do dono no Tetteo, só olhando e com um único clique sem efeito:
 
 Ficam para o dono, porque mexem no que está funcionando ou são a confirmação dele: **Entendi**, **Pausar o Duke** e **Retomar o Duke**, **Gerar código**, **Revogar o aparelho**, **Ligar ao Duke** e **Desconectar**.
 
+Como foi: o dono entrou no Tetteo e os sete pontos conferiram. Salvar o mesmo modelo não escreve linha no registro, porque nada mudou. Um ajuste saiu dessa conferência: o painel mostrava a hora da última mensagem de cada conversa e o histórico a do começo; o painel passou a mostrar a do começo.
+
 - [ ] **Step 9: A prova final (§17 do desenho)**
 
 1. Uma pergunta real por texto pelo WhatsApp; a resposta e o modelo aparecem no histórico da tela.
@@ -4035,10 +4039,12 @@ Ficam para o dono, porque mexem no que está funcionando ou são a confirmação
 
 Os itens 1, 2 e 4 dependem do aparelho do dono. O que já foi provado nos marcos 3 e 4 (texto, áudio e outro número) vale; falta a foto pelo WhatsApp e ver a conversa no histórico. Os itens 3, 5 e 6 não dependem dele.
 
-- [ ] **Step 10: Registrar o que a prova mostrou**
+Como foi: os itens 1, 3, 4, 5 e 6 fecharam (a pergunta por texto e a por áudio aparecem no histórico da tela, com a resposta e o modelo). Do item 2 falta a foto pelo WhatsApp, que depende do aparelho do dono; por isso este passo continua aberto.
+
+- [x] **Step 10: Registrar o que a prova mostrou**
 
 Acrescentar a `docs/duke.md` a seção "O que a prova final mostrou", marcar os passos deste plano e publicar por um pull request só de documentação.
 
-- [ ] **Step 11: Diário, Notion e resumo ao dono**
+- [x] **Step 11: Diário, Notion e resumo ao dono**
 
 Uma linha no diário compartilhado; o cartão DUKE-05 com o histórico do avanço e, se a prova fechou, Concluído; e o resumo de até 5 linhas do item 6.

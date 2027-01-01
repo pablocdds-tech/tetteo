@@ -419,12 +419,12 @@ a dona da conexão da organização.
 
 ### O painel
 
-| Bloco                 | O que mostra                                                                                                               | O que faz                                                                               |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| Conexão com o ChatGPT | Situação, conta, modelo, validade do acesso e última renovação                                                             | **Gerenciar uso**, **Trocar** o modelo, o passo a passo de entrar e **Desconectar**     |
-| Número do Duke        | Conta de origem, se o número está no WhatsApp, se as mensagens chegam ao Duke, o aparelho pareado e a última mensagem lida | Gerar o código de pareamento, **Revogar o aparelho** e ligar ou trocar o número         |
-| Preferências          | A unidade padrão                                                                                                           | Escolher ou limpar. Quem enxerga uma unidade só não precisa escolher: ela já é a padrão |
-| Últimas conversas     | As cinco mais recentes, com as consultas, o modelo e o consumo                                                             | Abre o histórico                                                                        |
+| Bloco                 | O que mostra                                                                                                                   | O que faz                                                                               |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Conexão com o ChatGPT | Situação, conta, modelo, validade do acesso e última renovação                                                                 | **Gerenciar uso**, **Trocar** o modelo, o passo a passo de entrar e **Desconectar**     |
+| Número do Duke        | Conta de origem, se o número está no WhatsApp, se as mensagens chegam ao Duke, o aparelho pareado e a última mensagem recebida | Gerar o código de pareamento, **Revogar o aparelho** e ligar ou trocar o número         |
+| Preferências          | A unidade padrão                                                                                                               | Escolher ou limpar. Quem enxerga uma unidade só não precisa escolher: ela já é a padrão |
+| Últimas conversas     | As cinco mais recentes, com as consultas, o modelo e o consumo                                                                 | Abre o histórico                                                                        |
 
 No alto fica **Pausar o Duke**. Pausado, ele não lê nem responde, e o painel
 mostra uma faixa com **Retomar o Duke**. É o que o dono usa se perder o
@@ -764,3 +764,59 @@ para PDF e figurinha, foto encaminhada, foto de visualização única e várias
 fotos de uma vez. Não se sabe em que formato o WhatsApp entrega as fotos
 escolhidas juntas na galeria, nem quanto leva o download de uma foto real. O
 pedido no limite (quatro fotos de 5 MB) também não foi medido.
+
+## O que a prova final mostrou
+
+Registrado em 31/12/2026, depois da publicação da tela (marco 5). É a prova de
+ponta a ponta da fase 1, item por item do desenho (§17).
+
+- **Publicação:** sem migração e sem variável nova. A publicação automática
+  não começou depois da integração: o aviso do GitHub ao Dokploy ainda
+  apontava para a porta direta do painel, que o firewall do servidor deixou
+  de aceitar naquela noite. O dono apontou o aviso para o domínio do painel e
+  a publicação seguinte trouxe a tela. O canal ficou como estava: número
+  conectado, aparelho pareado, sem pausa.
+- **Sem sessão:** `/duke` e `/duke/historico` mandam para o login no
+  endereço do sistema e respondem 404 nos endereços do cardápio e da página
+  de links. Uma ação enviada sem sessão também vai para o login.
+- **O painel, com a sessão do dono:** a situação "Conectada", a conta, o
+  modelo, a validade do acesso e a última renovação; o aviso "Você está
+  usando o seu plano do ChatGPT", com **Entendi**; o número com a conta de
+  origem, "Conectado", as mensagens chegando e o aparelho só pelos quatro
+  últimos dígitos; a unidade única como padrão; as duas últimas conversas.
+- **Trocar o modelo:** a lista veio da conta na hora, com nove modelos e o
+  atual marcado. Salvar o mesmo modelo respondeu "Modelo salvo.", a lista
+  continuou no modelo escolhido e nada mudou na conexão nem nos registros.
+- **O histórico:** as conversas dos marcos 3 e 4, com a pergunta por texto e
+  a pergunta por áudio feitas pelo WhatsApp, as consultas com os argumentos,
+  o modelo, os tokens e a duração de cada resposta. Nenhum resultado bruto
+  de consulta.
+- **A página não leva segredo:** no HTML e nos dados de navegação das duas
+  páginas não há token, chave, campo cifrado nem telefone inteiro.
+- **Renovação seguida de pergunta:** com o acesso vencido havia dez horas,
+  uma pergunta pelo comando foi respondida em 6,3 s, com uma consulta, e o
+  servidor renovou o acesso sozinho na mesma hora, por mais uma hora. Depois
+  da publicação, outra pergunta pelo comando, já no contêiner novo, foi
+  respondida em 3,5 s, também com uma consulta.
+- **O que não é do aparelho pareado:** provado no marco 3. Na noite da prova,
+  uma entrega que não virou conversa chegou ao número e foi descartada na
+  entrada, sem resposta e sem registro de conteúdo; o painel mostrou só a
+  hora em "Última mensagem recebida".
+- **Tokens:** a varredura do histórico inteiro do Git não achou token nem
+  chave. Os registros dos dois contêineres daquela noite não têm token,
+  chave nem telefone inteiro; as únicas linhas `[duke]` são as das
+  perguntas da prova.
+- **Verificações:** `npm run check` com 1.472 testes de unidade e
+  `npm run build`, depois de juntar a `main`; 690 testes com banco em
+  ambiente descartável, antes de juntar (a `main` só trouxe tabelas de outro
+  módulo).
+- **Ajuste depois de olhar a tela:** a mesma conversa aparecia com a hora da
+  última mensagem no painel e com a hora do começo no histórico. O painel
+  passou a mostrar a hora do começo, como o histórico.
+
+Ainda não exercitado em produção, só pelos testes automáticos:
+**Desconectar** (a revogação de verdade na OpenAI), a faixa de "Limite de uso
+atingido" e a de conexão caída, **Entendi**, **Pausar** e **Retomar**, **Gerar
+código**, **Revogar o aparelho**, **Trocar o número** e a tela vista por outro
+diretor. Esses botões são do dono. A foto pelo WhatsApp segue pendente, como
+está na seção anterior.
