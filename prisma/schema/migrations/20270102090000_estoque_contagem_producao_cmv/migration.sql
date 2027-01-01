@@ -9,7 +9,7 @@
 --   · embalagem antiga segue valendo na compra e passa a valer na contagem;
 --   · contagem FECHADA continua significando "aplicada ao saldo".
 --
--- Para desfazer, ver docs/estoque-financeiro-refatoracao.md ("Plano de
+-- Para desfazer, ver docs/refatoracao-estoque-financeiro/REVERSAO.md ("Plano de
 -- reversão"): as tabelas novas podem ser removidas sem tocar nas antigas, e
 -- as colunas novas podem ficar — o código anterior simplesmente as ignora.
 
