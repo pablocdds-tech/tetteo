@@ -27,6 +27,19 @@ const ICONE: Partial<Record<EtapaDoCliente, NomeDeIcone>> = {
   A_CAMINHO: "entrega",
 };
 
+/**
+ * O relógio do aparelho pode estar errado: a conta parte da hora do servidor.
+ * A diferença fica guardada por página montada porque voltar e avançar no
+ * navegador reaproveita a mesma `agoraInicial`, que então já é passado.
+ */
+const diferencas = new Map<string, number>();
+const horaDoServidor = (agoraInicial: string) => {
+  const diferenca = diferencas.get(agoraInicial);
+  return diferenca === undefined
+    ? Date.parse(agoraInicial)
+    : Date.now() + diferenca;
+};
+
 function Linha({
   icone,
   texto,
@@ -84,16 +97,16 @@ export function AcompanharPedido({
   agoraInicial: string;
 }) {
   const [pedido, setPedido] = useState(inicial);
-  const [agora, setAgora] = useState(() => Date.parse(agoraInicial));
+  const [agora, setAgora] = useState(() => horaDoServidor(agoraInicial));
   const acabou = FIM.includes(pedido.etapa);
   useEffect(() => {
     if (acabou) return;
     let parado = false;
-    // O relógio do aparelho pode estar errado: a conta parte do servidor.
-    const diferenca = Date.parse(agoraInicial) - Date.now();
+    if (!diferencas.has(agoraInicial))
+      diferencas.set(agoraInicial, Date.parse(agoraInicial) - Date.now());
     const conferir = async () => {
       if (document.visibilityState !== "visible") return;
-      setAgora(Date.now() + diferenca);
+      setAgora(horaDoServidor(agoraInicial));
       try {
         const r = await fetch(`/api/pedido/${codigo}`, { cache: "no-store" });
         if (r.ok && !parado) setPedido(await r.json());
