@@ -498,7 +498,7 @@ export default async function PainelDoDuke({
                 <li key={conversa.id} className="px-4 py-3">
                   <p className="text-sm">
                     <span className="font-semibold">
-                      {quando(conversa.ultimaMensagemEm)}
+                      {quando(conversa.iniciadaEm)}
                     </span>
                     <span className="text-ink-3">
                       {" · "}
