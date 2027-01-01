@@ -39,7 +39,7 @@ export function SeletorDeCmv({
   function aplicar() {
     const q = new URLSearchParams({ de: inicial, ate: final });
     if (faturado.trim()) q.set("faturamento", faturado.trim());
-    router.push(`/estoque/cmv?${q.toString()}`);
+    router.push(`/estoque/cmv/comparar?${q.toString()}`);
   }
 
   return (

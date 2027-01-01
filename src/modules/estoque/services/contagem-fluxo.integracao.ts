@@ -677,3 +677,53 @@ test("26 permissões: quem conta não aprova, não corrige e não recebe custo",
   };
   await assert.rejects(fecharContagem(intruso, contagem.id), /permissão/);
 });
+
+test("recontagem que confirma o MESMO número vale como recontada", async () => {
+  const c = await cenario();
+  const contagem = await c.abrir(c.ana);
+  await registrarItem(c.ana, contagem.id, escrita(c.mussarela.id, 42));
+  await enviarContagem(c.ana, contagem.id);
+  await pedirRecontagem(c.gerente, contagem.id, [
+    { insumoId: c.mussarela.id, motivo: "" },
+  ]);
+
+  // Recontou e deu os mesmos 42 kg: a escrita acontece, e o envio aceita.
+  const igual = await registrarItem(
+    c.ana,
+    contagem.id,
+    escrita(c.mussarela.id, 42, {
+      base: { milesimos: 42_000, marcacao: null },
+    }),
+  );
+  assert.equal(igual.situacao, "GRAVADO");
+  await enviarContagem(c.ana, contagem.id);
+
+  const depois = await db.contagem.findUniqueOrThrow({
+    where: { id: contagem.id },
+  });
+  assert.equal(depois.status, "ENVIADA");
+});
+
+test("a memória da conversão usa o fator congelado, não o de hoje", async () => {
+  const c = await cenario();
+  const contagem = await c.abrir(c.ana);
+  await registrarItem(
+    c.ana,
+    contagem.id,
+    escrita(c.refrigerante.id, null, {
+      parcelas: [{ apresentacaoId: c.fardo.id, milesimos: 2000 }],
+    }),
+  );
+  await enviarContagem(c.ana, contagem.id);
+
+  // Depois da contagem, o fardo passa a ter 10.
+  await db.embalagemCompra.update({
+    where: { id: c.fardo.id },
+    data: { fator: "10" },
+  });
+
+  const conferencia = (await obterConferencia(c.gerente, contagem.id))!;
+  const linha = conferencia.linhas.find((l) => l.nome === "Refrigerante")!;
+  assert.equal(linha.contadoMilesimos, 24_000);
+  assert.equal(linha.memoria, "2 × Fardo c/ 12 = 24 un");
+});

@@ -1,5 +1,10 @@
 import { pode, type ContextoSessao } from "@/core/sessao/contexto";
-import { emCustoExato, emMilesimos, emQuantidade } from "@/lib/exato";
+import {
+  emCustoExato,
+  emMilesimos,
+  emQuantidade,
+  multiplicarPorFator,
+} from "@/lib/exato";
 import { SemPermissao } from "@/lib/erros";
 import { db } from "@/server/db";
 import { transacaoSerializavel } from "@/server/transacao-serializavel";
@@ -117,7 +122,12 @@ export async function obterConferencia(
           },
           lancamentos: {
             orderBy: { ordem: "asc" },
-            select: { embalagemId: true, rotulo: true, quantidade: true },
+            select: {
+              embalagemId: true,
+              rotulo: true,
+              quantidade: true,
+              fator: true,
+            },
           },
         },
       },
@@ -273,20 +283,13 @@ export async function obterConferencia(
         (parcelas.length === 1 && parcelas[0].apresentacaoId !== null);
 
       // O que as parcelas somavam — pode ser diferente do número de agora, se
-      // o gerente corrigiu. A memória é a da contagem ORIGINAL.
+      // o gerente corrigiu. A memória é a da contagem ORIGINAL, e a conta usa
+      // o fator CONGELADO em cada linha: se o fardo virou de 10 depois, a
+      // contagem feita com o fardo de 12 continua somando 24.
       const somaDasParcelas = item.lancamentos.reduce(
-        (s, l) =>
-          s +
-          Math.round(
-            (emMilesimos(l.quantidade) *
-              (l.embalagemId === null
-                ? 10_000
-                : emCustoExato(
-                    item.insumo.embalagens.find((e) => e.id === l.embalagemId)
-                      ?.fator ?? 1,
-                  ))) /
-              10_000,
-          ),
+        (soma, l) =>
+          soma +
+          multiplicarPorFator(emMilesimos(l.quantidade), emCustoExato(l.fator)),
         0,
       );
 

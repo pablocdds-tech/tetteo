@@ -142,6 +142,12 @@ export function Contador({
   );
 
   const [itens, setItens] = useState<ItemDaFolha[]>(folha.itens);
+  // O que o SERVIDOR confirmou de cada item. A tela mostra na hora o que a
+  // pessoa contou; se a escrita for recusada, é para cá que o item volta —
+  // senão a lista afirmaria um número que nunca foi gravado.
+  const confirmados = useRef(new Map(folha.itens.map((i) => [i.insumoId, i])));
+  // Itens da recontagem que já foram confirmados nesta sessão.
+  const reconfirmados = useRef(new Set<string>());
   const [rascunhos, setRascunhos] = useState<Record<string, Rascunho>>(() =>
     Object.fromEntries(folha.itens.map((i) => [i.insumoId, rascunhoDoItem(i)])),
   );
@@ -192,6 +198,14 @@ export function Contador({
   const aplicarResposta = useCallback(
     (insumoId: string, resposta: ResultadoDaEscrita) => {
       if (resposta.situacao === "RECUSADO") {
+        // Não gravou: o item volta ao que o servidor tem. O que a pessoa
+        // digitou continua nos campos, para ela tentar de novo.
+        const anterior = confirmados.current.get(insumoId);
+        if (anterior) {
+          setItens((lista) =>
+            lista.map((i) => (i.insumoId === insumoId ? anterior : i)),
+          );
+        }
         setAndamentos((a) => ({
           ...a,
           [insumoId]: { tipo: "ERRO", motivo: resposta.motivo },
@@ -199,6 +213,11 @@ export function Contador({
         return;
       }
       if (resposta.situacao === "CONFLITO") {
+        // Outra pessoa gravou antes: o que vale, por enquanto, é o dela.
+        confirmados.current.set(insumoId, resposta.item);
+        setItens((lista) =>
+          lista.map((i) => (i.insumoId === insumoId ? resposta.item : i)),
+        );
         setAndamentos((a) => ({
           ...a,
           [insumoId]: { tipo: "CONFLITO", noServidor: resposta.item },
@@ -206,6 +225,7 @@ export function Contador({
         return;
       }
       // Gravado (ou repetido): o item passa a ser o que o servidor devolveu.
+      confirmados.current.set(insumoId, resposta.item);
       setItens((lista) =>
         lista.map((i) => (i.insumoId === insumoId ? resposta.item : i)),
       );
@@ -410,7 +430,17 @@ export function Contador({
       }));
       return false;
     }
-    if (!mudou(leitura, rascunhoAtual, atual)) {
+    // NA RECONTAGEM, CONFIRMAR O MESMO NÚMERO TAMBÉM É RECONTAR. Quem recontou
+    // e achou os mesmos 42 kg precisa que isso fique gravado — senão o envio
+    // recusa com "falta recontar" um item que foi recontado.
+    const confirmaRecontagem =
+      emRecontagem &&
+      atual.recontar &&
+      !leitura.vazio &&
+      !reconfirmados.current.has(atual.insumoId);
+    if (confirmaRecontagem) reconfirmados.current.add(atual.insumoId);
+
+    if (!mudou(leitura, rascunhoAtual, atual) && !confirmaRecontagem) {
       // Campos apagados num item já contado não "descontam" a contagem:
       // voltam a mostrar o que está gravado.
       if (leitura.vazio) mudarRascunho(atual.insumoId, rascunhoDoItem(atual));
@@ -521,7 +551,7 @@ export function Contador({
     if (!leitura.ok) return;
     escrever(
       item,
-      item.marcacao === "NAO_LOCALIZADO"
+      leitura.vazio
         ? {
             acao: "NAO_LOCALIZADO",
             parcelas: [],
@@ -581,6 +611,13 @@ export function Contador({
     return true;
   });
 
+  // Escritas que o servidor recusou, ou que bateram com a de outra pessoa.
+  const naoResolvidos = itens.filter((i) => {
+    const a = andamentos[i.insumoId];
+    return a?.tipo === "ERRO" || a?.tipo === "CONFLITO";
+  });
+  const semResolver = naoResolvidos.length;
+
   // ---- Enviar ----
   const enviando = useRef(false);
   const [envio, setEnvio] = useState<"PARADO" | "ENVIANDO">("PARADO");
@@ -592,6 +629,9 @@ export function Contador({
     // de o React redesenhar o botão como desabilitado.
     if (enviando.current) return;
     if (filaRef.current.length > 0) return;
+    // Conflito ou recusa sem resolver: o que a tela mostra não é o que o
+    // servidor tem, e enviar assim mandaria para a conferência outro número.
+    if (semResolver > 0) return;
     enviando.current = true;
     setEnvio("ENVIANDO");
     setErroDoEnvio(null);
@@ -979,6 +1019,35 @@ export function Contador({
               O envio libera quando aparecer “Tudo salvo”.
             </p>
           )}
+          {semResolver > 0 && (
+            <div
+              role="alert"
+              className="border-bad/30 bg-bad-sub mt-4 rounded-xl border p-4"
+            >
+              <p className="text-bad text-sm leading-5 font-semibold">
+                {semResolver === 1
+                  ? "1 item não foi gravado"
+                  : `${semResolver} itens não foram gravados`}
+              </p>
+              <p className="text-ink-2 mt-1 text-sm leading-5">
+                O sistema recusou a contagem, ou outra pessoa contou o mesmo
+                item. Abra cada um e resolva antes de enviar.
+              </p>
+              <ul className="mt-2 flex flex-col">
+                {naoResolvidos.map((i) => (
+                  <li key={i.insumoId}>
+                    <button
+                      type="button"
+                      onClick={() => irPara(i.insumoId)}
+                      className="text-accent min-h-11 text-left text-sm leading-5 font-semibold underline underline-offset-2"
+                    >
+                      Resolver {i.nome}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {erroDoEnvio && (
             <p
               role="alert"
@@ -996,6 +1065,7 @@ export function Contador({
               carregando={envio === "ENVIANDO"}
               disabled={
                 pendentesNaFila > 0 ||
+                semResolver > 0 ||
                 resumo.resolvidos === 0 ||
                 (resumo.pendentes > 0 && !cienteDosPendentes)
               }
