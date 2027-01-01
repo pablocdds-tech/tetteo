@@ -51,6 +51,25 @@ describe("a exceção do assistente privado no proxy", () => {
     ])
       assert.equal(exigeLogin(caminho), true);
   });
+  test("Open Delivery libera só as rotas de máquina de uma conexão", () => {
+    const conexao = "0b8f6f2e-7a35-4c1d-9b1f-2f4c6f0a9d11";
+    for (const caminho of [
+      `/api/opendelivery/${conexao}/v1/merchant`,
+      `/api/opendelivery/${conexao}/v1/newEvent`,
+      `/api/opendelivery/${conexao}/foto/cmabcdefghij0123456789xyz`,
+    ])
+      assert.equal(exigeLogin(caminho), false);
+    for (const caminho of [
+      "/api/opendelivery",
+      `/api/opendelivery/${conexao}`,
+      `/api/opendelivery/${conexao}/v1/merchant/admin`,
+      `/api/opendelivery/${conexao}/v1/orders`,
+      `/api/opendelivery/nao-e-uuid/v1/merchant`,
+      `/api/opendelivery/${conexao}/foto/../../segredo`,
+      "/configuracoes/integracoes/opendelivery",
+    ])
+      assert.equal(exigeLogin(caminho), true);
+  });
   test("Saipos libera só o prefixo de máquina; operadores e vizinhos exigem sessão", () => {
     assert.equal(exigeLogin("/api/saipos/maquina/oauth/token"), false);
     assert.equal(

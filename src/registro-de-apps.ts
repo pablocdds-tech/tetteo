@@ -225,6 +225,11 @@ export const APPS_REGISTRADOS: ManifestoDoApp[] = [
         nome: "Cardápio Web",
         permissao: "configuracoes.cardapioweb",
       },
+      {
+        rota: "/configuracoes/integracoes/opendelivery",
+        nome: "Open Delivery",
+        permissao: "configuracoes.opendelivery",
+      },
     ],
     permissaoParaVer: "configuracoes.ver",
     permissoes: [...PERMISSOES_CONFIGURACOES],

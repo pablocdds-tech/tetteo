@@ -1,0 +1,131 @@
+// Open Delivery 1.7.1 — o Tetteo no papel de Software Service.
+// Desenho: docs/superpowers/specs/2026-12-31-open-delivery-design.md
+
+/// O que o padrão exige da loja e o Tetteo não guarda em outro lugar.
+/// Um por unidade, igual para todos os aplicativos.
+model OpenDeliveryLoja {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  unidade Unidade @relation(fields: [organizacaoId, unidadeId], references: [organizacaoId, id], onDelete: Restrict)
+  /// CNPJ + "-" + UUID. Nunca muda: é a identidade da loja nos aplicativos.
+  merchantId String @unique
+  dados Json
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  @@unique([organizacaoId, unidadeId])
+  @@map("opendelivery_loja")
+}
+
+/// Um aplicativo ligado a uma unidade. Segredos nunca voltam para a tela.
+model OpenDeliveryConexao {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  unidade Unidade @relation(fields: [organizacaoId, unidadeId], references: [organizacaoId, id], onDelete: Restrict)
+  nome String
+  /// AppId do aplicativo; quando informado, o aviso precisa trazer o mesmo.
+  appId String?
+  baseUrl String
+  authBaseUrl String?
+  clientId String
+  clientSecretCifrado String
+  /// SHA-256 da chave que o aplicativo usa para ler o cardápio.
+  apiKeyHash String
+  tokenCifrado String?
+  tokenExpiraEm DateTime?
+  ativa Boolean @default(true)
+  usarPolling Boolean @default(false)
+  revisao Int @default(1)
+  concessaoDono String?
+  concessaoAte DateTime?
+  ultimaConsultaEm DateTime?
+  ultimoEventoEm DateTime?
+  ultimoErro String?
+  criadoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  eventos OpenDeliveryEvento[]
+  pedidos OpenDeliveryPedido[]
+  @@unique([organizacaoId, unidadeId, id])
+  @@unique([organizacaoId, unidadeId, nome])
+  @@index([ativa, concessaoAte])
+  @@map("opendelivery_conexao")
+}
+
+/// Caixa de entrada durável: o aviso é gravado antes de ser respondido.
+model OpenDeliveryEvento {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  conexaoId String
+  conexao OpenDeliveryConexao @relation(fields: [organizacaoId, unidadeId, conexaoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  eventId String
+  origem String @default("WEBHOOK")
+  tipo String
+  orderId String
+  ocorridoEm DateTime
+  recebidoEm DateTime @default(now())
+  estado String @default("PENDENTE")
+  tentativas Int @default(0)
+  proximaTentativaEm DateTime @default(now())
+  processadoEm DateTime?
+  /// Só para eventos lidos por consulta: quando o aplicativo foi avisado.
+  confirmadoEm DateTime?
+  ultimoErro String?
+  @@unique([conexaoId, eventId])
+  @@index([conexaoId, estado, proximaTentativaEm])
+  @@map("opendelivery_evento")
+}
+
+model OpenDeliveryPedido {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  conexaoId String
+  conexao OpenDeliveryConexao @relation(fields: [organizacaoId, unidadeId, conexaoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  orderId String
+  displayId String
+  /// RECEBIDO | ACEITO | AGUARDANDO_EQUIPE | RECUSADO | CANCELADO_APP | CONCLUIDO
+  estado String @default("RECEBIDO")
+  motivo String?
+  /// O pedido como o aplicativo mandou. Tem nome, telefone e endereço.
+  detalheCifrado String
+  /// O que o painel mostra sem abrir o detalhe: itens, total, modalidade.
+  resumo Json
+  vendaId String?
+  /// Último status do PDV já enfileirado para o aplicativo.
+  statusEnviado String?
+  /// O aplicativo pediu para cancelar e a equipe ainda não respondeu.
+  cancelamentoPedido Boolean @default(false)
+  criadoNoAplicativoEm DateTime
+  recebidoEm DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+  acoes OpenDeliveryAcao[]
+  @@unique([conexaoId, orderId])
+  @@unique([organizacaoId, unidadeId, id])
+  @@index([organizacaoId, unidadeId, estado, recebidoEm])
+  @@index([vendaId])
+  @@map("opendelivery_pedido")
+}
+
+/// Caixa de saída: o que o Tetteo precisa dizer ao aplicativo sobre o pedido.
+model OpenDeliveryAcao {
+  id String @id @default(uuid())
+  organizacaoId String
+  unidadeId String
+  pedidoId String
+  pedido OpenDeliveryPedido @relation(fields: [organizacaoId, unidadeId, pedidoId], references: [organizacaoId, unidadeId, id], onDelete: Restrict)
+  /// CONFIRM | READY_FOR_PICKUP | DISPATCH | DELIVERED | REQUEST_CANCELLATION
+  /// | ACCEPT_CANCELLATION | DENY_CANCELLATION
+  tipo String
+  corpo Json
+  estado String @default("PENDENTE")
+  tentativas Int @default(0)
+  proximaTentativaEm DateTime @default(now())
+  enviadaEm DateTime?
+  ultimoErro String?
+  criadoEm DateTime @default(now())
+  @@unique([pedidoId, tipo])
+  @@index([estado, proximaTentativaEm])
+  @@map("opendelivery_acao")
+}
