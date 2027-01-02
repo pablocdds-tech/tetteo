@@ -176,6 +176,134 @@ export function planejarCompraNoCartao({
   });
 }
 
+/**
+ * O que pode entrar numa fatura.
+ *
+ * EM_ANDAMENTO e PAGO_ANTES existem para começar a usar o controle com a
+ * fatura no meio do caminho: a despesa foi feita antes, então entra na dívida
+ * e NUNCA no resultado.
+ */
+export const TIPOS_NO_CARTAO = [
+  "COMPRA",
+  "EM_ANDAMENTO",
+  "ENCARGO",
+  "ESTORNO",
+  "PAGO_ANTES",
+] as const;
+export type TipoNoCartao = (typeof TIPOS_NO_CARTAO)[number];
+
+export const FINALIDADES = ["OPERACAO", "PESSOAL", "A_IDENTIFICAR"] as const;
+export type Finalidade = (typeof FINALIDADES)[number];
+
+/** Estorno e pagamento anterior diminuem a fatura. */
+export const abateFatura = (tipo: string) =>
+  tipo === "ESTORNO" || tipo === "PAGO_ANTES";
+
+/** Anterior ao controle: dívida, não despesa nova. */
+export const ehAbertura = (tipo: string) =>
+  tipo === "EM_ANDAMENTO" || tipo === "PAGO_ANTES";
+
+/**
+ * As parcelas que faltam de uma compra já em andamento: da atual até a
+ * última, uma por fatura, começando na fatura em que a atual cai. As
+ * anteriores não são criadas — já foram pagas antes do controle.
+ */
+export function planejarParcelasRestantes({
+  parcelaCentavos,
+  parcelaAtual,
+  vezes,
+  referencia,
+  diaFechamento,
+  diaVencimento,
+}: {
+  parcelaCentavos: number;
+  parcelaAtual: number;
+  vezes: number;
+  referencia: string;
+  diaFechamento: number;
+  diaVencimento: number;
+}): ParcelaNoCartao[] {
+  if (parcelaCentavos <= 0) throw new Error("Informe o valor da parcela.");
+  if (parcelaAtual < 1 || parcelaAtual > vezes)
+    throw new Error("A parcela atual não pode passar do total de parcelas.");
+  const [ano, mes] = referencia.split("-").map(Number);
+  return Array.from({ length: vezes - parcelaAtual + 1 }, (_, i) => {
+    const m = somarMeses(ano, mes, i);
+    return {
+      numero: parcelaAtual + i,
+      centavos: parcelaCentavos,
+      ...cicloDaReferencia(
+        `${m.ano}-${dois(m.mes)}`,
+        diaFechamento,
+        diaVencimento,
+      ),
+    };
+  });
+}
+
+/** Quanto falta de uma compra: as parcelas em faturas ainda não pagas. */
+export function andamentoDaCompra(
+  parcelas: { referencia: string; centavos: number; paga: boolean }[],
+) {
+  const faltam = parcelas.filter((p) => !p.paga);
+  return {
+    faltam: faltam.length,
+    centavos: faltam.reduce((s, p) => s + p.centavos, 0),
+    ultima:
+      parcelas
+        .map((p) => p.referencia)
+        .sort()
+        .at(-1) ?? null,
+  };
+}
+
+/**
+ * O calendário até a última parcela: o que falta pagar em cada mês e quanto
+ * deixa de vencer porque uma compra parcelada acabou no mês anterior. Vai um
+ * mês além da última fatura, para mostrar o alívio da última compra.
+ */
+export function calendarioDeCompromissos(
+  faturas: { referencia: string; saldoCentavos: number }[],
+  parcelas: {
+    compraId: string;
+    vezes: number;
+    referencia: string;
+    centavos: number;
+  }[],
+) {
+  const comSaldo = faturas.filter((f) => f.saldoCentavos > 0);
+  if (!comSaldo.length) return [];
+  const refs = comSaldo.map((f) => f.referencia).sort();
+  const fim = new Map<string, { referencia: string; centavos: number }>();
+  for (const p of parcelas) {
+    if (p.vezes < 2) continue;
+    const atual = fim.get(p.compraId);
+    if (!atual || p.referencia > atual.referencia)
+      fim.set(p.compraId, { referencia: p.referencia, centavos: p.centavos });
+  }
+  const [ano, mes] = refs[0].split("-").map(Number);
+  const quantos = mesesEntre(refs[0], refs.at(-1)!) + 2;
+  const nomeDoMes = (i: number) => {
+    const m = somarMeses(ano, mes, i);
+    return `${m.ano}-${dois(m.mes)}`;
+  };
+  return Array.from({ length: quantos }, (_, i) => {
+    const referencia = nomeDoMes(i);
+    return {
+      referencia,
+      centavos: comSaldo
+        .filter((f) => f.referencia === referencia)
+        .reduce((s, f) => s + f.saldoCentavos, 0),
+      liberaCentavos:
+        i === 0
+          ? 0
+          : [...fim.values()]
+              .filter((f) => f.referencia === nomeDoMes(i - 1))
+              .reduce((s, f) => s + f.centavos, 0),
+    };
+  }).filter((m) => m.centavos > 0 || m.liberaCentavos > 0);
+}
+
 /** O total de uma fatura: as parcelas que não foram canceladas. */
 export function totalDaFatura(
   parcelas: { centavos: number; cancelada: boolean }[],
@@ -249,6 +377,14 @@ export const cartaoEntrada = z.object({
   nome: texto(60).min(2, "Dê um nome ao cartão."),
   empresaId: id,
   contaId: id,
+  titularTipo: z.enum(["PJ", "PF"]).default("PJ"),
+  titularNome: texto(120).default(""),
+  emissor: texto(60).default(""),
+  final: z
+    .string()
+    .trim()
+    .regex(/^(\d{4})?$/, "Informe só os 4 últimos números.")
+    .default(""),
   diaFechamento: diaDoMes,
   diaVencimento: diaDoMes,
   /** Vazio = sem limite informado. */
@@ -262,11 +398,21 @@ export const cartaoEntrada = z.object({
 export const compraNoCartaoEntrada = z.object({
   chave: z.uuid(),
   cartaoId: id,
-  descricao: texto(300).min(2, "Descreva a compra."),
+  tipo: z.enum(TIPOS_NO_CARTAO).default("COMPRA"),
+  finalidade: z.enum(FINALIDADES).default("OPERACAO"),
+  descricao: texto(300).min(2, "Descreva o lançamento."),
+  /** Em compra já em andamento, é o valor de CADA parcela. */
   valor: dinheiroIntegrado,
   vezes: z.coerce.number().int().min(1).max(60).default(1),
+  /** Só na compra já em andamento: a parcela que cai na fatura escolhida. */
+  parcelaAtual: z.coerce.number().int().min(1).max(60).default(1),
+  /** Só no estorno. */
+  compraDeOrigemId: texto(128)
+    .nullish()
+    .transform((v) => v || null),
   data: diaIntegrado,
-  categoriaId: id,
+  /** Só a compra da operação pede categoria; o resto tem a sua própria. */
+  categoriaId: texto(128).default(""),
   composeDre: z.boolean().default(true),
   observacao: texto(2000).default(""),
   primeiraReferencia: z
@@ -274,6 +420,12 @@ export const compraNoCartaoEntrada = z.object({
     .regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Informe a fatura como AAAA-MM.")
     .nullish()
     .transform((v) => v || null),
+});
+
+export const classificacaoEntrada = z.object({
+  compraId: id,
+  finalidade: z.enum(FINALIDADES),
+  categoriaId: texto(128).default(""),
 });
 
 export const pagamentoDeFaturaEntrada = z.object({

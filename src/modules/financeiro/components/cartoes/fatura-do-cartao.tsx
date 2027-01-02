@@ -15,6 +15,9 @@ import {
   faturaDaCompra,
   nomeDaReferencia,
   planejarCompraNoCartao,
+  planejarParcelasRestantes,
+  type Finalidade,
+  type TipoNoCartao,
 } from "../../schemas/cartoes";
 import type { DadosDoCartao } from "../../services/cartoes";
 import { enviarAoFinanceiro } from "../enviar";
@@ -29,10 +32,24 @@ import { ETIQUETA_DA_FATURA } from "./situacao";
  * vencimento vêm primeiro, depois as compras que formam o total. A faixa de
  * faturas é o calendário até a última parcela.
  *
- * Duas ações, em formulários que abrem à vista: lançar uma compra (com a
+ * Duas ações, em formulários que abrem à vista: lançar no cartão (com a
  * prévia de em qual fatura cai cada parcela) e pagar a fatura.
  */
 type Fatura = NonNullable<DadosDoCartao["fatura"]>;
+type Compra = Fatura["compras"][number];
+
+const TIPO: Record<TipoNoCartao, string> = {
+  COMPRA: "Compra",
+  EM_ANDAMENTO: "Compra já em andamento",
+  ENCARGO: "Juros ou encargo",
+  ESTORNO: "Estorno",
+  PAGO_ANTES: "Pagamento anterior ao controle",
+};
+const FINALIDADE: Record<Finalidade, string> = {
+  OPERACAO: "Operação",
+  PESSOAL: "Pessoal",
+  A_IDENTIFICAR: "A identificar",
+};
 
 const campo =
   "border-line-2 bg-surface text-ink focus-visible:outline-accent h-11 w-full min-w-0 rounded-md border px-3 text-base focus-visible:outline-2 focus-visible:outline-offset-2 md:h-10 md:text-sm";
@@ -57,6 +74,7 @@ export function FaturaDoCartao({
   const [aviso, setAviso] = useState("");
   const [erro, setErro] = useState("");
   const [confirmando, setConfirmando] = useState<string | null>(null);
+  const [classificando, setClassificando] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const formRef = useRef<HTMLElement>(null);
   const avisoRef = useRef<HTMLParagraphElement>(null);
@@ -111,7 +129,7 @@ export function FaturaDoCartao({
     <div className="mx-auto flex w-full max-w-[1440px] flex-col gap-4">
       <CabecalhoDePagina
         titulo={cartao.nome}
-        contexto={`${unidade} · ${cartao.empresa}`}
+        contexto={`${unidade} · ${cartao.titularTipo === "PF" ? `PF ${cartao.titularNome}` : cartao.empresa}${cartao.final ? ` · final ${cartao.final}` : ""}`}
         acao={
           podeLancar ? (
             <Botao
@@ -122,7 +140,7 @@ export function FaturaDoCartao({
                 setForm("compra");
               }}
             >
-              Lançar compra
+              Lançar no cartão
             </Botao>
           ) : undefined
         }
@@ -156,10 +174,10 @@ export function FaturaDoCartao({
         <section
           ref={formRef}
           tabIndex={-1}
-          aria-label="Lançar compra no cartão"
+          aria-label="Lançar no cartão"
           className="border-line bg-surface scroll-mt-20 rounded-xl border p-4 focus-visible:outline-none md:p-5"
         >
-          <h2 className="mb-4 text-lg font-semibold">Compra no cartão</h2>
+          <h2 className="mb-4 text-lg font-semibold">Lançar no cartão</h2>
           <FormularioDeCompra
             dados={dados}
             aoCancelar={() => setForm(null)}
@@ -293,6 +311,14 @@ export function FaturaDoCartao({
                   {moedaDeCentavos(fatura.saldoCentavos)}
                 </dd>
               </div>
+              {fatura.encargosCentavos > 0 && (
+                <div>
+                  <dt className="text-ink-3">Juros e encargos</dt>
+                  <dd className="text-bad font-semibold tabular-nums">
+                    {moedaDeCentavos(fatura.encargosCentavos)}
+                  </dd>
+                </div>
+              )}
             </dl>
             <p className="mt-3 text-sm">
               <Link
@@ -309,18 +335,13 @@ export function FaturaDoCartao({
               id="compras-da-fatura"
               className="text-ink-2 mb-2 text-sm font-semibold"
             >
-              Compras ·{" "}
-              {plural(
-                fatura.compras.filter((c) => !c.cancelada).length,
-                "lançamento",
-                "lançamentos",
-              )}
+              Lançamentos
             </h2>
             <ul className="border-line bg-surface divide-line divide-y rounded-lg border">
               {fatura.compras.map((c) => (
                 <li
                   key={c.parcelaId}
-                  className="flex flex-col gap-2 p-3 md:flex-row md:items-center md:gap-4 md:px-4"
+                  className="flex flex-col gap-2 p-3 md:flex-row md:flex-wrap md:items-center md:gap-4 md:px-4"
                 >
                   <div className="min-w-0 flex-1">
                     <p
@@ -329,20 +350,54 @@ export function FaturaDoCartao({
                       {c.descricao}
                     </p>
                     <p className="text-ink-3 text-sm tabular-nums md:text-xs">
-                      {formatarDia(c.data, "ano")} · {c.categoria}
-                      {c.vezes > 1
-                        ? ` · ${c.numero}/${c.vezes} de ${moedaDeCentavos(c.totalDaCompraCentavos)}`
-                        : ""}
-                      {!c.composeDre && " · fora do resultado"}
+                      {formatarDia(c.data, "ano")}
+                      {c.tipo === "EM_ANDAMENTO"
+                        ? " · já em andamento"
+                        : c.finalidade === "OPERACAO" &&
+                          c.tipo !== "PAGO_ANTES" &&
+                          ` · ${c.categoria}`}
+                      {c.origem && ` · estorno de ${c.origem}`}
+                      {c.tipo === "ENCARGO" &&
+                        c.observacao &&
+                        ` · ${c.observacao}`}
                     </p>
+                    {c.vezes > 1 && !c.cancelada && (
+                      <p className="text-ink-3 text-sm tabular-nums md:text-xs">
+                        Parcela {c.numero}/{c.vezes}
+                        {c.andamento.faltam > 0 && c.andamento.ultima
+                          ? ` · faltam ${c.andamento.faltam}, ${moedaDeCentavos(c.andamento.centavos)} até ${nomeDaReferencia(c.andamento.ultima)}`
+                          : " · quitada"}
+                      </p>
+                    )}
                   </div>
-                  <div className="flex items-center justify-between gap-3 md:justify-end">
-                    {c.cancelada && <Etiqueta tom="neutro">Cancelada</Etiqueta>}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 md:justify-end max-md:[&>span:last-of-type]:mr-auto">
+                    {c.cancelada ? (
+                      <Etiqueta tom="neutro">Cancelada</Etiqueta>
+                    ) : c.finalidade === "A_IDENTIFICAR" ? (
+                      <Etiqueta tom="aviso">A identificar</Etiqueta>
+                    ) : c.finalidade === "PESSOAL" ? (
+                      <Etiqueta tom="neutro">Pessoal</Etiqueta>
+                    ) : null}
                     <span
                       className={`text-base font-semibold tabular-nums md:text-sm ${c.cancelada ? "text-ink-3 line-through" : ""}`}
                     >
                       {moedaDeCentavos(c.centavos)}
                     </span>
+                    {!c.cancelada &&
+                      dados.permissoes.lancar &&
+                      (c.tipo === "COMPRA" ||
+                        c.tipo === "EM_ANDAMENTO" ||
+                        c.tipo === "ENCARGO") &&
+                      classificando !== c.parcelaId && (
+                        <Botao
+                          peso="fantasma"
+                          tamanho="pequeno"
+                          className="max-md:h-11"
+                          onClick={() => setClassificando(c.parcelaId)}
+                        >
+                          Classificar
+                        </Botao>
+                      )}
                     {!c.cancelada &&
                       dados.permissoes.lancar &&
                       fatura.pagoCentavos === 0 &&
@@ -353,18 +408,29 @@ export function FaturaDoCartao({
                           className="max-md:h-11"
                           onClick={() => setConfirmando(c.compraId)}
                         >
-                          Cancelar compra…
+                          Cancelar…
                         </Botao>
                       )}
                   </div>
+                  {classificando === c.parcelaId && !c.cancelada && (
+                    <Classificar
+                      compra={c}
+                      dados={dados}
+                      aoCancelar={() => setClassificando(null)}
+                      aoSalvar={(m) => {
+                        setClassificando(null);
+                        concluir(m);
+                      }}
+                    />
+                  )}
                   {confirmando === c.compraId && !c.cancelada && (
                     <div
                       role="alertdialog"
-                      aria-label="Confirmar cancelamento da compra"
+                      aria-label="Confirmar cancelamento"
                       className="bg-bad-sub rounded-md p-3 text-sm md:basis-full"
                     >
                       <p className="text-bad font-semibold">
-                        Cancelar a compra “{c.descricao}”
+                        Cancelar “{c.descricao}”
                         {c.vezes > 1
                           ? ` (${c.vezes} parcelas, ${moedaDeCentavos(c.totalDaCompraCentavos)})`
                           : ""}
@@ -377,7 +443,7 @@ export function FaturaDoCartao({
                           className="max-md:h-11"
                           onClick={() => cancelarCompra(c.compraId)}
                         >
-                          Sim, cancelar a compra
+                          Sim, cancelar
                         </Botao>
                         <Botao
                           peso="secundario"
@@ -392,6 +458,14 @@ export function FaturaDoCartao({
                   )}
                 </li>
               ))}
+              {fatura.restritoCentavos !== 0 && (
+                <li className="text-ink-2 flex items-center justify-between gap-3 p-3 text-sm md:px-4">
+                  <span>Itens pessoais</span>
+                  <span className="tabular-nums">
+                    {moedaDeCentavos(fatura.restritoCentavos)}
+                  </span>
+                </li>
+              )}
               <li className="flex items-center justify-between gap-3 p-3 text-sm font-semibold md:px-4">
                 <span>Total da fatura</span>
                 <span className="tabular-nums">
@@ -436,8 +510,9 @@ export function FaturaDoCartao({
             </summary>
             <p className="max-w-[72ch]">
               A compra é despesa na data em que foi feita. A fatura só sai do
-              caixa: pagar não cria outra despesa. Para desfazer um pagamento,
-              estorne a baixa na conta a pagar.
+              caixa: pagar não cria outra despesa. Gasto pessoal, a identificar
+              ou anterior ao controle fica fora do resultado. Para desfazer um
+              pagamento, estorne a baixa na conta a pagar.
             </p>
           </details>
         </>
@@ -457,14 +532,19 @@ function FormularioDeCompra({
 }) {
   const { cartao } = dados;
   const [chave] = useState(() => crypto.randomUUID());
+  const [tipo, setTipo] = useState<TipoNoCartao>("COMPRA");
+  const [finalidade, setFinalidade] = useState<Finalidade>("OPERACAO");
+  const [parcelaAtual, setParcelaAtual] = useState(1);
   const [valor, setValor] = useState("");
   const [vezes, setVezes] = useState(1);
+  const parcelavel = tipo === "COMPRA" || tipo === "EM_ANDAMENTO";
   const [data, setData] = useState(dados.hoje);
   const [primeira, setPrimeira] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   const emVoo = useRef(false);
 
+  const naTela = dados.fatura?.referencia;
   // As faturas possíveis para a 1ª parcela: a do ciclo e as vizinhas.
   const opcoes = useMemo(() => {
     try {
@@ -478,25 +558,56 @@ function FormularioDeCompra({
         const i = ano * 12 + (mes - 1) + n;
         return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}`;
       };
+      // Fora da compra nova, a pessoa está com uma fatura na mão: a sugerida é
+      // a que está aberta na tela, e as vizinhas de hoje também servem.
+      const sugerida =
+        tipo === "COMPRA" ? natural.referencia : (naTela ?? natural.referencia);
+      const refs =
+        tipo === "COMPRA"
+          ? [vizinha(-1), natural.referencia, vizinha(1)]
+          : [
+              ...new Set([
+                ...[-2, -1, 0, 1, 2].map(vizinha),
+                sugerida,
+                ...dados.faturas.map((f) => f.referencia),
+              ]),
+            ].sort();
       return {
-        natural: natural.referencia,
-        todas: [vizinha(-1), natural.referencia, vizinha(1)].map((r) =>
+        natural: sugerida,
+        todas: refs.map((r) =>
           cicloDaReferencia(r, cartao.diaFechamento, cartao.diaVencimento),
         ),
       };
     } catch {
       return null;
     }
-  }, [data, cartao.diaFechamento, cartao.diaVencimento]);
+  }, [
+    data,
+    tipo,
+    naTela,
+    dados.faturas,
+    cartao.diaFechamento,
+    cartao.diaVencimento,
+  ]);
   const primeiraValida =
     opcoes?.todas.find((o) => o.referencia === primeira)?.referencia ??
     opcoes?.natural ??
     "";
 
+  const pedeCategoria = tipo === "COMPRA" && finalidade === "OPERACAO";
   const centavos = lerCentavos(valor);
   const previa = useMemo(() => {
-    if (!centavos || !opcoes) return null;
+    if (!centavos || !opcoes || !parcelavel) return null;
     try {
+      if (tipo === "EM_ANDAMENTO")
+        return planejarParcelasRestantes({
+          parcelaCentavos: centavos,
+          parcelaAtual,
+          vezes,
+          referencia: primeiraValida,
+          diaFechamento: cartao.diaFechamento,
+          diaVencimento: cartao.diaVencimento,
+        });
       return planejarCompraNoCartao({
         totalCentavos: centavos,
         vezes,
@@ -508,7 +619,17 @@ function FormularioDeCompra({
     } catch {
       return null;
     }
-  }, [centavos, vezes, data, opcoes, primeiraValida, cartao]);
+  }, [
+    centavos,
+    vezes,
+    data,
+    opcoes,
+    primeiraValida,
+    cartao,
+    tipo,
+    parcelavel,
+    parcelaAtual,
+  ]);
 
   async function enviar(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -518,7 +639,7 @@ function FormularioDeCompra({
       string
     >;
     if (centavos === null || centavos <= 0) {
-      setErro("Informe o valor da compra, como 129,90.");
+      setErro("Informe o valor, como 129,90.");
       return;
     }
     emVoo.current = true;
@@ -528,19 +649,25 @@ function FormularioDeCompra({
       await enviarAoFinanceiro("compras-no-cartao", {
         chave,
         cartaoId: cartao.id,
-        descricao: f.descricao,
+        tipo,
+        finalidade,
+        parcelaAtual,
+        compraDeOrigemId: f.compraDeOrigemId ?? null,
+        observacao: f.observacao ?? "",
+        descricao: f.descricao || TIPO[tipo],
         valor: emTexto(centavos),
-        vezes,
+        vezes: parcelavel ? vezes : 1,
         data,
-        categoriaId: f.categoriaId,
-        composeDre: f.composeDre === "on",
+        categoriaId: f.categoriaId ?? "",
+        // A caixa só existe na compra da operação.
+        composeDre: pedeCategoria ? f.composeDre === "on" : true,
         primeiraReferencia: primeiraValida || null,
       });
       aoSalvar(
         previa && previa.length > 1
-          ? `Compra lançada em ${previa.length} parcelas: de ${nomeDaReferencia(previa[0].referencia)} a ${nomeDaReferencia(previa.at(-1)!.referencia)}.`
-          : `Compra lançada na fatura de ${nomeDaReferencia(previa?.[0].referencia ?? primeiraValida)}.`,
-        previa?.[0].referencia,
+          ? `Lançado em ${previa.length} parcelas: de ${nomeDaReferencia(previa[0].referencia)} a ${nomeDaReferencia(previa.at(-1)!.referencia)}.`
+          : `Lançado na fatura de ${nomeDaReferencia(previa?.[0].referencia ?? primeiraValida)}.`,
+        previa?.[0].referencia ?? primeiraValida,
       );
     } catch (falha) {
       setErro(
@@ -558,19 +685,98 @@ function FormularioDeCompra({
         disabled={ocupado}
         className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-4"
       >
-        <label className={`${rotulo} xl:col-span-2`}>
-          O que foi comprado
-          <input
+        <label className={`${rotulo} md:col-span-2`}>
+          Tipo
+          <select
             className={campo}
-            name="descricao"
-            required
-            minLength={2}
-            maxLength={300}
-            placeholder="Ex.: conserto do forno"
-          />
+            value={tipo}
+            onChange={(e) => {
+              const novo = e.target.value as TipoNoCartao;
+              setTipo(novo);
+              setPrimeira("");
+              setVezes(novo === "EM_ANDAMENTO" ? 10 : 1);
+              setParcelaAtual(1);
+            }}
+          >
+            {(Object.keys(TIPO) as TipoNoCartao[]).map((t) => (
+              <option key={t} value={t}>
+                {TIPO[t]}
+              </option>
+            ))}
+          </select>
         </label>
+        {tipo === "ESTORNO" && (
+          <label className={`${rotulo} md:col-span-2`}>
+            Compra estornada
+            <select
+              className={campo}
+              name="compraDeOrigemId"
+              required
+              defaultValue=""
+            >
+              <option value="">Selecione</option>
+              {dados.estornaveis.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {formatarDia(c.data, "ano")} · {c.descricao} ·{" "}
+                  {moedaDeCentavos(c.totalCentavos)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {(parcelavel || tipo === "ENCARGO") && (
+          <label className={`${rotulo} md:col-span-2`}>
+            Descrição
+            <input
+              className={campo}
+              name="descricao"
+              required
+              minLength={2}
+              maxLength={300}
+              placeholder={
+                tipo === "ENCARGO"
+                  ? "Ex.: juros do rotativo"
+                  : "Ex.: conserto do forno"
+              }
+            />
+          </label>
+        )}
+        {tipo === "ENCARGO" && (
+          <label className={`${rotulo} md:col-span-2`}>
+            Onde aparece na fatura
+            <input
+              className={campo}
+              name="observacao"
+              required
+              maxLength={300}
+              placeholder="Ex.: página 2, encargos do mês"
+            />
+          </label>
+        )}
+        {(parcelavel || tipo === "ENCARGO") && (
+          <label className={rotulo}>
+            De quem é
+            <select
+              className={campo}
+              value={finalidade}
+              onChange={(e) => setFinalidade(e.target.value as Finalidade)}
+            >
+              {(Object.keys(FINALIDADE) as Finalidade[])
+                .filter((x) => x !== "PESSOAL" || dados.permissoes.pessoal)
+                .map((x) => (
+                  <option key={x} value={x}>
+                    {FINALIDADE[x]}
+                  </option>
+                ))}
+            </select>
+          </label>
+        )}
         <label className={rotulo}>
-          {vezes > 1 ? "Valor total (R$)" : "Valor (R$)"}
+          {tipo === "EM_ANDAMENTO"
+            ? "Valor da parcela (R$)"
+            : vezes > 1
+              ? "Valor total (R$)"
+              : "Valor (R$)"}
           <input
             className={`${campo} text-right tabular-nums`}
             inputMode="decimal"
@@ -584,23 +790,48 @@ function FormularioDeCompra({
             }}
           />
         </label>
+        {tipo === "EM_ANDAMENTO" && (
+          <label className={rotulo}>
+            Parcela atual
+            <select
+              className={campo}
+              value={parcelaAtual}
+              onChange={(e) => setParcelaAtual(Number(e.target.value))}
+            >
+              {Array.from({ length: vezes }, (_, i) => i + 1).map((n) => (
+                <option key={n} value={n}>
+                  {n}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {parcelavel && (
+          <label className={rotulo}>
+            {tipo === "EM_ANDAMENTO" ? "Total de parcelas" : "Parcelas"}
+            <select
+              className={campo}
+              value={vezes}
+              onChange={(e) => {
+                const n = Number(e.target.value);
+                setVezes(n);
+                setParcelaAtual((p) => Math.min(p, n));
+              }}
+            >
+              <option value={1}>À vista (1×)</option>
+              {Array.from(
+                { length: tipo === "EM_ANDAMENTO" ? 59 : 23 },
+                (_, i) => i + 2,
+              ).map((n) => (
+                <option key={n} value={n}>
+                  {n}×
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className={rotulo}>
-          Parcelas
-          <select
-            className={campo}
-            value={vezes}
-            onChange={(e) => setVezes(Number(e.target.value))}
-          >
-            <option value={1}>À vista (1×)</option>
-            {Array.from({ length: 23 }, (_, i) => i + 2).map((n) => (
-              <option key={n} value={n}>
-                {n}×
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={rotulo}>
-          Data da compra
+          {parcelavel ? "Data da compra" : "Data"}
           <input
             className={campo}
             type="date"
@@ -612,20 +843,31 @@ function FormularioDeCompra({
             }}
           />
         </label>
+        {pedeCategoria && (
+          <label className={rotulo}>
+            Categoria
+            <select
+              className={campo}
+              name="categoriaId"
+              required
+              defaultValue=""
+            >
+              <option value="">Selecione</option>
+              {dados.categorias.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.codigo ? `${p.codigo} ` : ""}
+                  {p.nome}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         <label className={rotulo}>
-          Categoria
-          <select className={campo} name="categoriaId" required defaultValue="">
-            <option value="">Selecione</option>
-            {dados.categorias.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.codigo ? `${p.codigo} ` : ""}
-                {p.nome}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className={`${rotulo} xl:col-span-2`}>
-          {vezes > 1 ? "Fatura da 1ª parcela" : "Fatura"}
+          {tipo === "EM_ANDAMENTO"
+            ? "Fatura da parcela atual"
+            : vezes > 1
+              ? "Fatura da 1ª parcela"
+              : "Fatura"}
           <select
             className={campo}
             value={primeiraValida}
@@ -635,32 +877,35 @@ function FormularioDeCompra({
               <option key={o.referencia} value={o.referencia}>
                 {nomeDaReferencia(o.referencia)} — vence{" "}
                 {formatarDia(o.vencimento, "ano")}
-                {o.referencia === opcoes.natural ? " (sugerida)" : ""}
               </option>
             ))}
           </select>
         </label>
-        <label className="flex min-h-11 items-center gap-2 text-sm font-semibold md:col-span-2 xl:col-span-4">
-          <input
-            type="checkbox"
-            name="composeDre"
-            defaultChecked
-            className="size-5"
-          />
-          Compõe o resultado
-        </label>
+        {pedeCategoria && (
+          <label className="flex min-h-11 items-center gap-2 text-sm font-semibold md:col-span-2 xl:col-span-4">
+            <input
+              type="checkbox"
+              name="composeDre"
+              defaultChecked
+              className="size-5"
+            />
+            Compõe o resultado
+          </label>
+        )}
       </fieldset>
 
       {previa && (
         <div className="bg-surface-2 rounded-md p-3 text-sm">
           <p className="font-semibold">
-            {previa.length > 1 ? `${previa.length} parcelas` : "Fatura"}
+            {previa.length > 1
+              ? `${previa.length} ${tipo === "EM_ANDAMENTO" ? "parcelas a vencer" : "parcelas"}`
+              : "Fatura"}
           </p>
           <ol className="mt-1 grid gap-x-6 gap-y-0.5 tabular-nums sm:grid-cols-2 xl:grid-cols-3">
             {previa.map((p) => (
               <li key={p.numero} className="flex justify-between gap-3">
                 <span>
-                  {previa.length > 1 ? `${p.numero}/${previa.length} · ` : ""}
+                  {vezes > 1 ? `${p.numero}/${vezes} · ` : ""}
                   {nomeDaReferencia(p.referencia)}
                   <span className="text-ink-3">
                     {" "}
@@ -682,7 +927,7 @@ function FormularioDeCompra({
       )}
       <div className="flex flex-wrap gap-2">
         <Botao type="submit" disabled={ocupado} className="max-md:h-11">
-          {ocupado ? "Salvando…" : "Lançar compra"}
+          {ocupado ? "Salvando…" : "Lançar"}
         </Botao>
         <Botao
           type="button"
@@ -695,6 +940,106 @@ function FormularioDeCompra({
         </Botao>
       </div>
     </form>
+  );
+}
+
+/** De quem é o gasto e, na operação, em que categoria ele entra. */
+function Classificar({
+  compra,
+  dados,
+  aoSalvar,
+  aoCancelar,
+}: {
+  compra: Compra;
+  dados: DadosDoCartao;
+  aoSalvar: (mensagem: string) => void;
+  aoCancelar: () => void;
+}) {
+  const [finalidade, setFinalidade] = useState<Finalidade>(compra.finalidade);
+  const [categoriaId, setCategoriaId] = useState(
+    dados.categorias.some((c) => c.id === compra.categoriaId)
+      ? compra.categoriaId
+      : "",
+  );
+  const [ocupado, setOcupado] = useState(false);
+  const [erro, setErro] = useState("");
+  const pedeCategoria = compra.tipo === "COMPRA" && finalidade === "OPERACAO";
+  async function salvar() {
+    setOcupado(true);
+    setErro("");
+    try {
+      await enviarAoFinanceiro("classificar-no-cartao", {
+        compraId: compra.compraId,
+        finalidade,
+        categoriaId: pedeCategoria ? categoriaId : "",
+      });
+      aoSalvar("Classificação salva.");
+    } catch (falha) {
+      setErro(
+        falha instanceof Error ? falha.message : "Não foi possível salvar.",
+      );
+      setOcupado(false);
+    }
+  }
+  return (
+    <div className="bg-surface-2 flex flex-col gap-3 rounded-md p-3 md:basis-full md:flex-row md:items-end">
+      <label className={`${rotulo} md:w-44`}>
+        De quem é
+        <select
+          className={campo}
+          value={finalidade}
+          onChange={(e) => setFinalidade(e.target.value as Finalidade)}
+        >
+          {(Object.keys(FINALIDADE) as Finalidade[])
+            .filter((x) => x !== "PESSOAL" || dados.permissoes.pessoal)
+            .map((x) => (
+              <option key={x} value={x}>
+                {FINALIDADE[x]}
+              </option>
+            ))}
+        </select>
+      </label>
+      {pedeCategoria && (
+        <label className={`${rotulo} md:w-64`}>
+          Categoria
+          <select
+            className={campo}
+            value={categoriaId}
+            onChange={(e) => setCategoriaId(e.target.value)}
+          >
+            <option value="">Selecione</option>
+            {dados.categorias.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.codigo ? `${p.codigo} ` : ""}
+                {p.nome}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="flex gap-2">
+        <Botao
+          className="max-md:h-11"
+          disabled={ocupado || (pedeCategoria && !categoriaId)}
+          onClick={salvar}
+        >
+          Salvar
+        </Botao>
+        <Botao
+          peso="secundario"
+          className="max-md:h-11"
+          disabled={ocupado}
+          onClick={aoCancelar}
+        >
+          Voltar
+        </Botao>
+      </div>
+      {erro && (
+        <p role="alert" className="text-bad text-sm">
+          {erro}
+        </p>
+      )}
+    </div>
   );
 }
 

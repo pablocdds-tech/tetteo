@@ -7,14 +7,25 @@ import { pode, type ContextoSessao } from "@/core/sessao/nucleo";
 import { centavos, dataBancaria, diaNoFuso, reais } from "../schemas/bancos";
 import {
   CHAVE_DE_FATURA,
+  abateFatura,
+  andamentoDaCompra,
+  calendarioDeCompromissos,
   cartaoEntrada,
+  cicloDaReferencia,
+  classificacaoEntrada,
   compraNoCartaoEntrada,
+  ehAbertura,
+  faturaDaCompra,
   nomeDaReferencia,
   pagamentoDeFaturaEntrada,
   planejarCompraNoCartao,
+  planejarParcelasRestantes,
   situacaoDaFatura,
   totalDaFatura,
   type CicloDaFatura,
+  type Finalidade,
+  type ParcelaNoCartao,
+  type TipoNoCartao,
 } from "../schemas/cartoes";
 import { auditar, registrarBaixa, transacaoFinanceira } from "./integrado";
 import { fusoDaUnidade } from "./titulos-abertos";
@@ -42,6 +53,78 @@ type Tx = Prisma.TransactionClient;
  */
 
 const CATEGORIA_DA_FATURA = "Fatura de cartão de crédito";
+
+/**
+ * O que não é compra da operação tem categoria própria, criada na primeira
+ * vez. Só os encargos entram no resultado, em Financeiras.
+ */
+const CATEGORIAS_PROPRIAS = {
+  ENCARGO: "Juros e encargos do cartão",
+  ABERTURA: "Cartão: anterior ao controle",
+  PESSOAL: "Cartão: gasto pessoal",
+  A_IDENTIFICAR: "Cartão: a identificar",
+} as const;
+
+const CATEGORIAS_DO_SISTEMA = [
+  CATEGORIA_DA_FATURA,
+  ...Object.values(CATEGORIAS_PROPRIAS),
+];
+
+/**
+ * A categoria e o efeito no resultado, a partir do que o lançamento é e de
+ * quem o gasto é. Um lugar só: vale para lançar e para reclassificar.
+ */
+async function enquadrar(
+  tx: Tx,
+  ctx: ContextoSessao,
+  e: {
+    tipo: TipoNoCartao;
+    finalidade: Finalidade;
+    categoriaId: string;
+    composeDre: boolean;
+  },
+) {
+  const propria =
+    e.finalidade !== "OPERACAO"
+      ? e.finalidade
+      : ehAbertura(e.tipo)
+        ? "ABERTURA"
+        : e.tipo === "ENCARGO"
+          ? "ENCARGO"
+          : null;
+  if (propria) {
+    const encargo = propria === "ENCARGO";
+    const nome = CATEGORIAS_PROPRIAS[propria];
+    const categoria = await tx.categoriaFinanceira.upsert({
+      where: {
+        organizacaoId_nome: { organizacaoId: ctx.organizacao.id, nome },
+      },
+      update: {},
+      create: {
+        organizacaoId: ctx.organizacao.id,
+        nome,
+        tipo: "DESPESA",
+        grupo: "Cartões",
+        entraDre: encargo,
+        grupoDre: encargo ? "FINANCEIRA" : null,
+        ehSistema: true,
+      },
+    });
+    return { categoriaId: categoria.id, composeDre: encargo && e.composeDre };
+  }
+  const categoria = await tx.categoriaFinanceira.findFirst({
+    where: {
+      id: e.categoriaId,
+      organizacaoId: ctx.organizacao.id,
+      ativa: true,
+      tipo: "DESPESA",
+    },
+  });
+  if (!categoria) throw new Error("Escolha uma categoria de despesa ativa.");
+  return { categoriaId: categoria.id, composeDre: e.composeDre };
+}
+
+const SO_A_DIRECAO = "Só a direção lança ou altera gasto pessoal.";
 
 const escopo = (ctx: ContextoSessao, unidadeId: string) => ({
   organizacaoId: ctx.organizacao.id,
@@ -73,6 +156,8 @@ export async function salvarCartao(ctx: ContextoSessao, entrada: unknown) {
   const limiteCentavos = dados.limite ? Number(centavos(dados.limite)) : null;
   if (limiteCentavos !== null && limiteCentavos <= 0)
     throw new Error("O limite precisa ser maior que zero, ou fique em branco.");
+  if (dados.titularTipo === "PF" && !dados.titularNome)
+    throw new Error("Informe o nome do titular do cartão pessoal.");
   return transacaoFinanceira(ctx, "financeiro.lancar", async (tx, u) => {
     if (!dados.id) {
       const anterior = await tx.cartaoDeCredito.findUnique({
@@ -105,6 +190,10 @@ export async function salvarCartao(ctx: ContextoSessao, entrada: unknown) {
     const campos = {
       nome: dados.nome,
       contaId: dados.contaId,
+      titularTipo: dados.titularTipo,
+      titularNome: dados.titularNome || null,
+      emissor: dados.emissor || null,
+      final: dados.final || null,
       diaFechamento: dados.diaFechamento,
       diaVencimento: dados.diaVencimento,
       limiteCentavos,
@@ -245,6 +334,10 @@ async function sincronizarFatura(tx: Tx, faturaId: string) {
     })),
   );
   const pago = pagoDe(fatura.lancamento);
+  if (total < 0)
+    throw new Error(
+      `O valor passa do total da fatura de ${nomeDaReferencia(fatura.referencia)}. Escolha outra fatura.`,
+    );
   if (total < pago)
     throw new Error(
       "A fatura já tem pagamento maior que o novo total. Estorne o pagamento antes.",
@@ -266,9 +359,10 @@ async function sincronizarFatura(tx: Tx, faturaId: string) {
 // ---------------------------------------------------------------------------
 
 /**
- * Lança uma despesa no cartão, à vista ou parcelada. Cada parcela cai na
- * fatura do seu ciclo; as faturas (e os lançamentos a pagar delas) nascem
- * conforme a necessidade.
+ * Lança no cartão: compra (à vista ou parcelada), compra que já estava em
+ * andamento, encargo, estorno ou pagamento anterior ao controle. Cada parcela
+ * cai na fatura do seu ciclo; as faturas (e os lançamentos a pagar delas)
+ * nascem conforme a necessidade.
  *
  * IDEMPOTÊNCIA: a chave do formulário é única por unidade. Repetir devolve a
  * compra já criada; reusar a chave com outros dados é recusado.
@@ -282,6 +376,11 @@ export async function lancarCompraNoCartao(
   const assinatura = createHash("sha256")
     .update(JSON.stringify(corpo))
     .digest("hex");
+  const valorCentavos = Number(centavos(dados.valor));
+  if (dados.tipo === "ENCARGO" && !dados.observacao)
+    throw new Error("Informe onde o encargo aparece na fatura.");
+  if (dados.finalidade === "PESSOAL" && !ctx.ehDiretor)
+    throw new Error(SO_A_DIRECAO);
   return transacaoFinanceira(ctx, "financeiro.lancar", async (tx, u) => {
     const anterior = await tx.compraNoCartao.findUnique({
       where: { unidadeId_chave: { unidadeId: u, chave } },
@@ -304,33 +403,101 @@ export async function lancarCompraNoCartao(
     if (!cartao) throw new Error("Cartão não encontrado nesta unidade.");
     if (!cartao.ativo)
       throw new Error("Este cartão está inativo. Reative-o para lançar.");
-    const categoria = await tx.categoriaFinanceira.findFirst({
-      where: {
-        id: dados.categoriaId,
-        organizacaoId: ctx.organizacao.id,
-        ativa: true,
-        tipo: "DESPESA",
-      },
-    });
-    if (!categoria) throw new Error("Escolha uma categoria de despesa ativa.");
-    const parcelas = planejarCompraNoCartao({
-      totalCentavos: Number(centavos(dados.valor)),
-      vezes: dados.vezes,
-      dia: dados.data,
+    const dias = {
       diaFechamento: cartao.diaFechamento,
       diaVencimento: cartao.diaVencimento,
-      primeiraReferencia: dados.primeiraReferencia,
-    });
+    };
+    let parcelas: ParcelaNoCartao[];
+    let totalCentavos = valorCentavos;
+    if (dados.tipo === "COMPRA") {
+      parcelas = planejarCompraNoCartao({
+        totalCentavos,
+        vezes: dados.vezes,
+        dia: dados.data,
+        ...dias,
+        primeiraReferencia: dados.primeiraReferencia,
+      });
+    } else {
+      // Os demais caem na fatura que a pessoa lê no documento do banco.
+      const referencia =
+        dados.primeiraReferencia ??
+        faturaDaCompra(dados.data, dias.diaFechamento, dias.diaVencimento)
+          .referencia;
+      if (dados.tipo === "EM_ANDAMENTO") {
+        parcelas = planejarParcelasRestantes({
+          parcelaCentavos: valorCentavos,
+          parcelaAtual: dados.parcelaAtual,
+          vezes: dados.vezes,
+          referencia,
+          ...dias,
+        });
+        totalCentavos = valorCentavos * dados.vezes;
+      } else {
+        if (valorCentavos <= 0)
+          throw new Error("Informe um valor maior que zero.");
+        if (abateFatura(dados.tipo)) totalCentavos = -valorCentavos;
+        parcelas = [
+          {
+            numero: 1,
+            centavos: totalCentavos,
+            ...cicloDaReferencia(
+              referencia,
+              dias.diaFechamento,
+              dias.diaVencimento,
+            ),
+          },
+        ];
+      }
+    }
+    // O estorno é da compra: herda a categoria e a finalidade dela.
+    let finalidade: Finalidade = dados.finalidade;
+    let enquadramento: { categoriaId: string; composeDre: boolean };
+    if (dados.tipo === "ESTORNO") {
+      const origem = dados.compraDeOrigemId
+        ? await tx.compraNoCartao.findFirst({
+            where: {
+              id: dados.compraDeOrigemId,
+              unidadeId: u,
+              cartaoId: cartao.id,
+              canceladaEm: null,
+              tipo: { notIn: ["ESTORNO", "PAGO_ANTES"] },
+            },
+            include: { estornos: { where: { canceladaEm: null } } },
+          })
+        : null;
+      if (!origem) throw new Error("Escolha a compra que foi estornada.");
+      if (origem.finalidade === "PESSOAL" && !ctx.ehDiretor)
+        throw new Error(SO_A_DIRECAO);
+      const jaEstornado = origem.estornos.reduce(
+        (s, e) => s - e.totalCentavos,
+        0,
+      );
+      if (jaEstornado + valorCentavos > origem.totalCentavos)
+        throw new Error("O estorno passa do valor da compra.");
+      finalidade = origem.finalidade as Finalidade;
+      enquadramento = {
+        categoriaId: origem.categoriaId,
+        composeDre: origem.composeDre,
+      };
+    } else {
+      enquadramento = await enquadrar(tx, ctx, dados);
+    }
     const compra = await tx.compraNoCartao.create({
       data: {
         ...escopo(ctx, u),
         cartaoId: cartao.id,
         descricao: dados.descricao,
         data: dataBancaria(dados.data),
-        totalCentavos: Number(centavos(dados.valor)),
-        vezes: dados.vezes,
-        categoriaId: categoria.id,
-        composeDre: dados.composeDre,
+        totalCentavos,
+        vezes:
+          dados.tipo === "COMPRA" || dados.tipo === "EM_ANDAMENTO"
+            ? dados.vezes
+            : 1,
+        tipo: dados.tipo,
+        finalidade,
+        compraDeOrigemId:
+          dados.tipo === "ESTORNO" ? dados.compraDeOrigemId : null,
+        ...enquadramento,
         observacao: dados.observacao || null,
         chave,
         assinatura,
@@ -375,6 +542,7 @@ export async function cancelarCompraNoCartao(ctx: ContextoSessao, id: string) {
     const compra = await tx.compraNoCartao.findFirst({
       where: { id, unidadeId: u },
       include: {
+        estornos: { where: { canceladaEm: null }, select: { id: true } },
         parcelas: {
           include: {
             fatura: {
@@ -389,6 +557,10 @@ export async function cancelarCompraNoCartao(ctx: ContextoSessao, id: string) {
       },
     });
     if (!compra) throw new Error("Compra não encontrada.");
+    if (compra.finalidade === "PESSOAL" && !ctx.ehDiretor)
+      throw new Error(SO_A_DIRECAO);
+    if (compra.estornos.length)
+      throw new Error("Esta compra tem estorno. Cancele o estorno antes.");
     const vivas = compra.parcelas.filter((p) => !p.canceladaEm);
     const livres = vivas.filter(
       (p) =>
@@ -415,6 +587,51 @@ export async function cancelarCompraNoCartao(ctx: ContextoSessao, id: string) {
         preservadas,
       });
     return { canceladas: livres.length, preservadas };
+  });
+}
+
+/**
+ * Diz de quem é o gasto (operação, pessoal ou a identificar) e, na operação,
+ * a categoria. Muda o resultado, nunca a dívida: a fatura não se mexe. Os
+ * estornos da compra acompanham.
+ */
+export async function classificarNoCartao(
+  ctx: ContextoSessao,
+  entrada: unknown,
+) {
+  const dados = classificacaoEntrada.parse(entrada);
+  return transacaoFinanceira(ctx, "financeiro.lancar", async (tx, u) => {
+    const compra = await tx.compraNoCartao.findFirst({
+      where: {
+        id: dados.compraId,
+        unidadeId: u,
+        canceladaEm: null,
+        tipo: { notIn: ["ESTORNO", "PAGO_ANTES"] },
+      },
+    });
+    if (!compra) throw new Error("Compra não encontrada.");
+    if (
+      !ctx.ehDiretor &&
+      (compra.finalidade === "PESSOAL" || dados.finalidade === "PESSOAL")
+    )
+      throw new Error(SO_A_DIRECAO);
+    const enquadramento = await enquadrar(tx, ctx, {
+      tipo: compra.tipo as TipoNoCartao,
+      finalidade: dados.finalidade,
+      categoriaId: dados.categoriaId,
+      // Quem já tinha tirado a compra do resultado continua decidindo isso.
+      composeDre: compra.finalidade === "OPERACAO" ? compra.composeDre : true,
+    });
+    const novo = { finalidade: dados.finalidade, ...enquadramento };
+    await tx.compraNoCartao.updateMany({
+      where: {
+        unidadeId: u,
+        OR: [{ id: compra.id }, { compraDeOrigemId: compra.id }],
+      },
+      data: novo,
+    });
+    await auditar(tx, ctx, "CompraNoCartao", compra.id, compra, novo);
+    return { id: compra.id };
   });
 }
 
@@ -502,6 +719,22 @@ export async function listarCartoes(ctx: ContextoSessao) {
         empresa: { select: { nome: true } },
         conta: { select: { nome: true } },
         faturas: { orderBy: { vencimento: "asc" }, include: incluirValores },
+        _count: {
+          select: {
+            compras: {
+              where: { finalidade: "A_IDENTIFICAR", canceladaEm: null },
+            },
+          },
+        },
+      },
+    });
+    const parceladas = await tx.parcelaDeCartao.findMany({
+      where: { unidadeId: u, canceladaEm: null, compra: { vezes: { gt: 1 } } },
+      select: {
+        compraId: true,
+        centavos: true,
+        compra: { select: { vezes: true } },
+        fatura: { select: { referencia: true } },
       },
     });
     const empresas = await tx.empresaFinanceira.findMany({
@@ -519,7 +752,7 @@ export async function listarCartoes(ctx: ContextoSessao) {
         organizacaoId: ctx.organizacao.id,
         ativa: true,
         tipo: "DESPESA",
-        nome: { not: CATEGORIA_DA_FATURA },
+        nome: { notIn: CATEGORIAS_DO_SISTEMA },
       },
       orderBy: [{ codigo: "asc" }, { nome: "asc" }],
       select: { id: true, nome: true, codigo: true },
@@ -533,6 +766,16 @@ export async function listarCartoes(ctx: ContextoSessao) {
         lancar: pode(ctx, "financeiro.lancar"),
         quitar: pode(ctx, "financeiro.quitar"),
       },
+      /** Todos os cartões somados, até a última parcela. */
+      calendario: calendarioDeCompromissos(
+        cartoes.flatMap((c) => c.faturas.map((f) => resumoDaFatura(f, hoje))),
+        parceladas.map((p) => ({
+          compraId: p.compraId,
+          vezes: p.compra.vezes,
+          referencia: p.fatura.referencia,
+          centavos: p.centavos,
+        })),
+      ),
       cartoes: cartoes.map((c) => {
         const faturas = c.faturas.map((f) => resumoDaFatura(f, hoje));
         const emAberto = faturas.filter((f) => f.saldoCentavos > 0);
@@ -545,6 +788,11 @@ export async function listarCartoes(ctx: ContextoSessao) {
           empresa: c.empresa.nome,
           contaId: c.contaId,
           conta: c.conta.nome,
+          titularTipo: c.titularTipo as "PJ" | "PF",
+          titularNome: c.titularNome,
+          emissor: c.emissor,
+          final: c.final,
+          aIdentificar: c._count.compras,
           diaFechamento: c.diaFechamento,
           diaVencimento: c.diaVencimento,
           limiteCentavos: c.limiteCentavos,
@@ -583,9 +831,12 @@ export async function consultarCartao(
     });
     if (!cartao) return null;
     const faturas = cartao.faturas
-      .map((f) => resumoDaFatura(f, hoje))
       // Fatura que ficou sem compra nenhuma (tudo cancelado) não polui a lista.
-      .filter((f) => f.totalCentavos > 0 || f.referencia === referencia);
+      .filter(
+        (f) =>
+          f.parcelas.some((p) => !p.canceladaEm) || f.referencia === referencia,
+      )
+      .map((f) => resumoDaFatura(f, hoje));
     const escolhida =
       faturas.find((f) => f.referencia === referencia) ??
       faturas.find((f) => f.saldoCentavos > 0) ??
@@ -600,11 +851,42 @@ export async function consultarCartao(
           ],
           include: {
             compra: {
-              include: { categoria: { select: { nome: true } } },
+              include: {
+                categoria: { select: { nome: true } },
+                compraDeOrigem: { select: { descricao: true } },
+                parcelas: {
+                  where: { canceladaEm: null },
+                  select: {
+                    centavos: true,
+                    fatura: {
+                      select: {
+                        referencia: true,
+                        lancamento: { select: { status: true } },
+                      },
+                    },
+                  },
+                },
+              },
             },
           },
         })
       : []);
+    // Gasto pessoal: quem não é da direção vê quanto pesa na fatura, e só.
+    const visivel = (p: (typeof parcelas)[number]) =>
+      ctx.ehDiretor || p.compra.finalidade !== "PESSOAL";
+    const vivas = parcelas.filter((p) => !p.canceladaEm);
+    const estornaveis = await tx.compraNoCartao.findMany({
+      where: {
+        unidadeId: u,
+        cartaoId: cartao.id,
+        canceladaEm: null,
+        tipo: { notIn: ["ESTORNO", "PAGO_ANTES"] },
+        ...(ctx.ehDiretor ? {} : { finalidade: { not: "PESSOAL" } }),
+      },
+      orderBy: [{ data: "desc" }, { criadoEm: "desc" }],
+      take: 200,
+      select: { id: true, descricao: true, data: true, totalCentavos: true },
+    });
     const baixas = await (escolhida
       ? tx.baixaFinanceira.findMany({
           where: {
@@ -626,7 +908,7 @@ export async function consultarCartao(
         organizacaoId: ctx.organizacao.id,
         ativa: true,
         tipo: "DESPESA",
-        nome: { not: CATEGORIA_DA_FATURA },
+        nome: { notIn: CATEGORIAS_DO_SISTEMA },
       },
       orderBy: [{ codigo: "asc" }, { nome: "asc" }],
       select: { id: true, nome: true, codigo: true },
@@ -641,6 +923,9 @@ export async function consultarCartao(
         empresa: cartao.empresa.nome,
         contaId: cartao.contaId,
         conta: cartao.conta.nome,
+        titularTipo: cartao.titularTipo as "PJ" | "PF",
+        titularNome: cartao.titularNome,
+        final: cartao.final,
         diaFechamento: cartao.diaFechamento,
         diaVencimento: cartao.diaVencimento,
         limiteCentavos: cartao.limiteCentavos,
@@ -649,12 +934,31 @@ export async function consultarCartao(
       faturas,
       fatura: escolhida && {
         ...escolhida,
-        compras: parcelas.map((p) => ({
+        encargosCentavos: vivas
+          .filter((p) => p.compra.tipo === "ENCARGO")
+          .reduce((s, p) => s + p.centavos, 0),
+        /** A soma do que esta pessoa não pode ver item a item. */
+        restritoCentavos: vivas
+          .filter((p) => !visivel(p))
+          .reduce((s, p) => s + p.centavos, 0),
+        compras: parcelas.filter(visivel).map((p) => ({
           parcelaId: p.id,
           compraId: p.compraId,
           descricao: p.compra.descricao,
           data: dia(p.compra.data),
           categoria: p.compra.categoria.nome,
+          categoriaId: p.compra.categoriaId,
+          tipo: p.compra.tipo as TipoNoCartao,
+          finalidade: p.compra.finalidade as Finalidade,
+          observacao: p.compra.observacao,
+          origem: p.compra.compraDeOrigem?.descricao ?? null,
+          andamento: andamentoDaCompra(
+            p.compra.parcelas.map((x) => ({
+              referencia: x.fatura.referencia,
+              centavos: x.centavos,
+              paga: x.fatura.lancamento.status === "QUITADO",
+            })),
+          ),
           numero: p.numero,
           vezes: p.compra.vezes,
           centavos: p.centavos,
@@ -671,9 +975,11 @@ export async function consultarCartao(
       },
       contas,
       categorias,
+      estornaveis: estornaveis.map((c) => ({ ...c, data: dia(c.data) })),
       permissoes: {
         lancar: pode(ctx, "financeiro.lancar"),
         quitar: pode(ctx, "financeiro.quitar"),
+        pessoal: ctx.ehDiretor,
       },
     };
   });
@@ -705,22 +1011,27 @@ export async function comprasNoCartaoDoPeriodo(
     },
     select: {
       composeDre: true,
+      finalidade: true,
       parcelas: { select: { centavos: true, canceladaEm: true } },
       categoria: {
         select: { id: true, nome: true, grupoDre: true, entraDre: true },
       },
     },
   });
-  return compras
-    .map((c) => ({
-      centavos: totalDaFatura(
-        c.parcelas.map((p) => ({
-          centavos: p.centavos,
-          cancelada: !!p.canceladaEm,
-        })),
-      ),
-      composeDre: c.composeDre,
-      categoria: c.categoria,
-    }))
-    .filter((c) => c.centavos > 0);
+  return (
+    compras
+      .map((c) => ({
+        centavos: totalDaFatura(
+          c.parcelas.map((p) => ({
+            centavos: p.centavos,
+            cancelada: !!p.canceladaEm,
+          })),
+        ),
+        composeDre: c.composeDre,
+        aIdentificar: c.finalidade === "A_IDENTIFICAR",
+        categoria: c.categoria,
+      }))
+      // Estorno é negativo e abate a despesa; só o que zerou sai.
+      .filter((c) => c.centavos !== 0)
+  );
 }

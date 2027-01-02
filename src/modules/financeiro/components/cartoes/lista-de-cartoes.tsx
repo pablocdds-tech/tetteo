@@ -20,8 +20,8 @@ import { ETIQUETA_DA_FATURA } from "./situacao";
  * CARTÕES DE CRÉDITO — o índice.
  *
  * Cada cartão diz o que importa antes de abrir: quanto vence, quando, e
- * quanto do limite está tomado. O cadastro pede seis coisas; os rótulos
- * bastam, sem texto de apoio.
+ * quanto do limite está tomado. Embaixo, o calendário até a última parcela:
+ * quanto sai em cada mês e quanto deixa de vencer.
  */
 type Cartao_ = DadosDosCartoes["cartoes"][number];
 
@@ -148,10 +148,21 @@ export function ListaDeCartoes({
                       {c.nome}
                     </h2>
                     <p className="text-ink-3 text-sm">
-                      {c.empresa} · {c.conta}
+                      {c.titularTipo === "PF" ? `PF · ${c.titularNome}` : "PJ"}
+                      {" · "}
+                      {c.empresa}
+                      {c.final ? ` · final ${c.final}` : ""}
                     </p>
                   </div>
-                  {!c.ativo && <Etiqueta tom="neutro">Inativo</Etiqueta>}
+                  {!c.ativo ? (
+                    <Etiqueta tom="neutro">Inativo</Etiqueta>
+                  ) : (
+                    c.aIdentificar > 0 && (
+                      <Etiqueta tom="aviso">
+                        {c.aIdentificar} a identificar
+                      </Etiqueta>
+                    )
+                  )}
                 </div>
                 <p className="text-ink-2 text-sm">
                   Fecha dia {c.diaFechamento} · vence dia {c.diaVencimento}
@@ -222,6 +233,46 @@ export function ListaDeCartoes({
           ))}
         </ul>
       )}
+
+      {dados.calendario.length > 0 && (
+        <section aria-labelledby="calendario" className="max-w-2xl min-w-0">
+          <h2 id="calendario" className="mb-2 text-base font-semibold">
+            Próximos meses
+          </h2>
+          <div className="border-line bg-surface overflow-hidden rounded-lg border">
+            <table className="w-full text-sm tabular-nums">
+              <thead className="text-ink-3 text-left text-xs">
+                <tr className="border-line border-b">
+                  <th className="px-3 py-2 font-semibold md:px-4">Mês</th>
+                  <th className="px-3 py-2 text-right font-semibold md:px-4">
+                    A pagar
+                  </th>
+                  <th className="px-3 py-2 text-right font-semibold md:px-4">
+                    Deixa de vencer
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-line divide-y">
+                {dados.calendario.map((m) => (
+                  <tr key={m.referencia}>
+                    <td className="px-3 py-2.5 font-semibold md:px-4">
+                      {nomeDaReferencia(m.referencia)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right md:px-4">
+                      {m.centavos > 0 ? moedaDeCentavos(m.centavos) : "—"}
+                    </td>
+                    <td className="text-ok px-3 py-2.5 text-right md:px-4">
+                      {m.liberaCentavos > 0
+                        ? moedaDeCentavos(m.liberaCentavos)
+                        : ""}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
     </div>
   );
 }
@@ -244,6 +295,7 @@ function FormularioDoCartao({
   );
   const contas = dados.contas.filter((c) => c.empresaId === empresaId);
   const [contaId, setContaId] = useState(cartao?.contaId ?? "");
+  const [titularTipo, setTitularTipo] = useState(cartao?.titularTipo ?? "PJ");
   const [ocupado, setOcupado] = useState(false);
   const [erro, setErro] = useState("");
   const emVoo = useRef(false);
@@ -268,6 +320,10 @@ function FormularioDoCartao({
         nome: f.nome,
         empresaId,
         contaId: contaEscolhida,
+        titularTipo,
+        titularNome: f.titularNome ?? "",
+        emissor: f.emissor ?? "",
+        final: f.final ?? "",
         diaFechamento: f.diaFechamento,
         diaVencimento: f.diaVencimento,
         limite: f.limite ?? "",
@@ -299,7 +355,52 @@ function FormularioDoCartao({
             minLength={2}
             maxLength={60}
             defaultValue={cartao?.nome ?? ""}
-            placeholder="Ex.: Nubank PJ final 1234"
+            placeholder="Ex.: Nubank da loja"
+          />
+        </label>
+        <label className={rotulo}>
+          Titular
+          <select
+            className={campo}
+            value={titularTipo}
+            onChange={(e) => setTitularTipo(e.target.value as "PJ" | "PF")}
+          >
+            <option value="PJ">Empresa (PJ)</option>
+            <option value="PF">Pessoa física (PF)</option>
+          </select>
+        </label>
+        {titularTipo === "PF" && (
+          <label className={rotulo}>
+            Nome do titular
+            <input
+              className={campo}
+              name="titularNome"
+              required
+              maxLength={120}
+              defaultValue={cartao?.titularNome ?? ""}
+            />
+          </label>
+        )}
+        <label className={rotulo}>
+          Banco — opcional
+          <input
+            className={campo}
+            name="emissor"
+            maxLength={60}
+            defaultValue={cartao?.emissor ?? ""}
+          />
+        </label>
+        <label className={rotulo}>
+          Final — opcional
+          <input
+            className={`${campo} tabular-nums`}
+            name="final"
+            inputMode="numeric"
+            pattern="\d{4}"
+            maxLength={4}
+            title="Os 4 últimos números"
+            defaultValue={cartao?.final ?? ""}
+            placeholder="1234"
           />
         </label>
         <label className={rotulo}>

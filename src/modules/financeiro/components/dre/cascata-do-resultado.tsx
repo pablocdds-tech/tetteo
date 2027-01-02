@@ -193,6 +193,22 @@ export function CascataDoResultado({
         </p>
       )}
 
+      {dados.cartao.aIdentificar > 0 && (
+        <p className="text-ink-3 text-sm">
+          <Link
+            className="text-accent font-semibold underline-offset-2 hover:underline"
+            href="/financeiro/cartoes"
+          >
+            {plural(
+              dados.cartao.aIdentificar,
+              "compra no cartão a identificar",
+              "compras no cartão a identificar",
+            )}
+          </Link>{" "}
+          {dados.cartao.aIdentificar === 1 ? "fica" : "ficam"} de fora.
+        </p>
+      )}
+
       <Cartao como="section" className="min-w-0">
         <div
           aria-hidden

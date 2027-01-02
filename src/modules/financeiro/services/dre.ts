@@ -104,6 +104,7 @@ export async function consultarDre(ctx: ContextoSessao, entrada: unknown = {}) {
         const categorias: Record<string, string> = {};
         let compras = 0;
         let cartaoNoResultado = 0;
+        let comprasNoResultado = 0;
         for (const [i, l] of linhas.entries()) {
           const reais = l.centavos / 100;
           const grupo = l.categoria?.grupoDre ?? null;
@@ -116,7 +117,10 @@ export async function consultarDre(ctx: ContextoSessao, entrada: unknown = {}) {
           // Receita soma na linha de receita; o resto soma como custo. Um
           // recebimento classificado num grupo de custo abate esse custo.
           const aFavor = (grupo === "RECEITA") === (l.direcao === "RECEBER");
-          if (i >= lancamentos.length) cartaoNoResultado += l.centavos;
+          if (i >= lancamentos.length) {
+            cartaoNoResultado += l.centavos;
+            comprasNoResultado += 1;
+          }
           movimentos.push({
             valor: aFavor || grupo === null ? reais : -reais,
             categoria: l.categoria
@@ -131,7 +135,9 @@ export async function consultarDre(ctx: ContextoSessao, entrada: unknown = {}) {
           cartao: {
             /** Quanto do resultado veio de compras no cartão. */
             centavos: cartaoNoResultado,
-            quantidade: noCartao.length,
+            quantidade: comprasNoResultado,
+            /** Fora do resultado até alguém dizer de quem é o gasto. */
+            aIdentificar: noCartao.filter((c) => c.aIdentificar).length,
           },
         };
       };

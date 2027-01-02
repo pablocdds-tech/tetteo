@@ -11,6 +11,7 @@ import { somarDias } from "../schemas/visao-geral";
 import { consultarMargemPorCanal, salvarTaxaDeCanal } from "./canais";
 import {
   cancelarCompraNoCartao,
+  classificarNoCartao,
   consultarCartao,
   lancarCompraNoCartao,
   listarCartoes,
@@ -351,7 +352,11 @@ test("a despesa do cartão entra UMA vez na DRE, pela data da compra; a fatura e
   // R$ 300 de despesa — não R$ 100 (só a 1ª parcela), não R$ 600 (compra + faturas).
   assert.equal(comCompra.atual.resultado, -300);
   assert.equal(comCompra.atual.totalDespesas, 300);
-  assert.deepEqual(comCompra.cartao, { centavos: 30_000, quantidade: 1 });
+  assert.deepEqual(comCompra.cartao, {
+    centavos: 30_000,
+    quantidade: 1,
+    aIdentificar: 0,
+  });
 
   const [fatura] = await f.faturas(id);
   await pagarFatura(f.ctx, {
@@ -388,7 +393,10 @@ test("visão geral: a fatura aparece no a pagar e na projeção, sem somar de no
   await lancarCompraNoCartao(f.ctx, f.compra(id));
   const v = await consultarVisaoGeral(f.ctx);
   // Três faturas de R$ 100: R$ 300 em aberto, e só a primeira nos próximos 30 dias.
-  assert.deepEqual(v.visao.pagar.emAberto, { centavos: 30_000, quantidade: 3 });
+  assert.deepEqual(v.visao.pagar.emAberto, {
+    centavos: 30_000,
+    quantidade: 3,
+  });
   assert.deepEqual(v.visao.pagar.seteDias, { centavos: 10_000, quantidade: 1 });
   assert.deepEqual(v.visao.pagar.trintaDias, {
     centavos: 10_000,
@@ -832,4 +840,204 @@ test("margem por canal: receita por origem da Saipos, taxa com vigência e conso
     }),
   );
   await assert.rejects(taxa({ percentual: "101" }), /percentual de 0 a 100/);
+});
+
+// --- PF, ABERTURA, ENCARGO E ESTORNO ----------------------------------------
+
+const naoDiretor = (ctx: ContextoSessao): ContextoSessao => ({
+  ...ctx,
+  ehDiretor: false,
+  permissoes: new Set([
+    "financeiro.ver",
+    "financeiro.lancar",
+    "financeiro.quitar",
+  ]),
+});
+
+test("fatura em andamento entra na dívida e não no resultado; pagar não muda a DRE", async () => {
+  const f = await fixture();
+  const { id } = await f.cartao({ titularTipo: "PF", titularNome: "Dona" });
+  const ref = faturaDaCompra(
+    f.hoje,
+    Number(f.hoje.slice(8)),
+    Number(somarDias(f.hoje, 5).slice(8)),
+  ).referencia;
+  const abertura = f.compra(id, {
+    tipo: "EM_ANDAMENTO",
+    valor: "300.00",
+    vezes: 10,
+    parcelaAtual: 4,
+    primeiraReferencia: ref,
+    categoriaId: "",
+  });
+  const [a, b] = await Promise.all([
+    lancarCompraNoCartao(f.ctx, abertura),
+    lancarCompraNoCartao(f.ctx, abertura),
+  ]);
+  assert.equal(a.id, b.id, "duplo clique não duplica");
+  assert.equal(a.faturas.length, 7, "só as parcelas 4 a 10");
+  // Parte da fatura aberta já tinha sido paga antes de começar o controle.
+  await lancarCompraNoCartao(
+    f.ctx,
+    f.compra(id, {
+      tipo: "PAGO_ANTES",
+      valor: "100.00",
+      vezes: 1,
+      primeiraReferencia: ref,
+      categoriaId: "",
+    }),
+  );
+  let tela = (await consultarCartao(f.ctx, id, ref))!;
+  assert.equal(tela.fatura!.totalCentavos, 20_000);
+  const semDespesa = await consultarDre(f.ctx, mesDe(f.hoje));
+  assert.equal(semDespesa.cartao.centavos, 0);
+
+  await pagarFatura(f.ctx, {
+    chave: randomUUID(),
+    faturaId: tela.fatura!.id,
+    contaId: f.conta.id,
+    valor: "200.00",
+    dataPagamento: f.hoje,
+  });
+  tela = (await consultarCartao(f.ctx, id, ref))!;
+  assert.equal(tela.fatura!.situacao, "PAGA");
+  const compra = tela.fatura!.compras.find((c) => c.tipo === "EM_ANDAMENTO")!;
+  assert.deepEqual(
+    [compra.andamento.faltam, compra.andamento.centavos],
+    [6, 180_000],
+  );
+  const lista = await listarCartoes(f.ctx);
+  assert.equal(lista.calendario.at(-1)!.liberaCentavos, 30_000);
+  assert.equal((await consultarDre(f.ctx, mesDe(f.hoje))).cartao.centavos, 0);
+  const baixas = await db.baixaFinanceira.count({
+    where: { lancamento: { unidadeId: f.unidade.id } },
+  });
+  assert.equal(baixas, 1, "o pagamento anterior não sai da conta de novo");
+});
+
+test("gasto pessoal pesa na fatura, só a direção vê e fica fora do resultado", async () => {
+  const f = await fixture();
+  const { id } = await f.cartao();
+  const equipe = naoDiretor(f.ctx);
+  const um = { vezes: 1, valor: "100.00" };
+  await lancarCompraNoCartao(f.ctx, f.compra(id, um));
+  const pessoal = await lancarCompraNoCartao(
+    f.ctx,
+    f.compra(id, {
+      ...um,
+      descricao: "Presente da filha",
+      valor: "50.00",
+      finalidade: "PESSOAL",
+      categoriaId: "",
+    }),
+  );
+  const duvida = await lancarCompraNoCartao(
+    equipe,
+    f.compra(id, {
+      ...um,
+      valor: "30.00",
+      finalidade: "A_IDENTIFICAR",
+      categoriaId: "",
+    }),
+  );
+  const dono = (await consultarCartao(f.ctx, id))!;
+  const time = (await consultarCartao(equipe, id))!;
+  assert.equal(dono.fatura!.totalCentavos, 18_000);
+  assert.equal(time.fatura!.totalCentavos, 18_000, "a dívida é a mesma");
+  assert.equal(time.fatura!.restritoCentavos, 5_000);
+  assert.ok(!JSON.stringify(time).includes("Presente da filha"));
+  assert.equal(dono.fatura!.restritoCentavos, 0);
+
+  let dre = await consultarDre(f.ctx, mesDe(f.hoje));
+  assert.equal(dre.cartao.centavos, 10_000);
+  assert.equal(dre.cartao.aIdentificar, 1);
+
+  const negado = /Só a direção/;
+  await assert.rejects(cancelarCompraNoCartao(equipe, pessoal.id), negado);
+  await assert.rejects(
+    classificarNoCartao(equipe, {
+      compraId: pessoal.id,
+      finalidade: "OPERACAO",
+      categoriaId: f.operacional.id,
+    }),
+    negado,
+  );
+  await assert.rejects(
+    lancarCompraNoCartao(
+      equipe,
+      f.compra(id, { ...um, finalidade: "PESSOAL", categoriaId: "" }),
+    ),
+    negado,
+  );
+  // Identificada como da operação, a compra passa a contar; a fatura não muda.
+  await classificarNoCartao(equipe, {
+    compraId: duvida.id,
+    finalidade: "OPERACAO",
+    categoriaId: f.operacional.id,
+  });
+  dre = await consultarDre(f.ctx, mesDe(f.hoje));
+  assert.equal(dre.cartao.centavos, 13_000);
+  assert.equal(dre.cartao.aIdentificar, 0);
+  assert.equal(
+    (await consultarCartao(f.ctx, id))!.fatura!.totalCentavos,
+    18_000,
+  );
+});
+
+test("encargo vai para Financeiras e pede evidência; estorno abate a compra de origem", async () => {
+  const f = await fixture();
+  const { id } = await f.cartao();
+  const um = { vezes: 1, categoriaId: "" };
+  const compra = await lancarCompraNoCartao(
+    f.ctx,
+    f.compra(id, { vezes: 1, valor: "200.00" }),
+  );
+  await assert.rejects(
+    lancarCompraNoCartao(
+      f.ctx,
+      f.compra(id, { ...um, tipo: "ENCARGO", valor: "15.00" }),
+    ),
+    /onde o encargo aparece/,
+  );
+  await lancarCompraNoCartao(
+    f.ctx,
+    f.compra(id, {
+      ...um,
+      tipo: "ENCARGO",
+      valor: "15.00",
+      observacao: "Página 2",
+    }),
+  );
+  const estorno = (valor: string) =>
+    lancarCompraNoCartao(
+      f.ctx,
+      f.compra(id, {
+        ...um,
+        tipo: "ESTORNO",
+        valor,
+        compraDeOrigemId: compra.id,
+      }),
+    );
+  const e = await estorno("50.00");
+  await assert.rejects(estorno("150.01"), /passa do valor da compra/);
+  const { fatura } = (await consultarCartao(f.ctx, id))!;
+  assert.equal(fatura!.totalCentavos, 16_500);
+  assert.equal(fatura!.encargosCentavos, 1_500);
+  assert.equal(
+    fatura!.compras.find((c) => c.tipo === "ESTORNO")!.origem,
+    "Conserto do forno",
+  );
+  const dre = await consultarDre(f.ctx, mesDe(f.hoje));
+  assert.equal(dre.cartao.centavos, 16_500);
+  await assert.rejects(
+    cancelarCompraNoCartao(f.ctx, compra.id),
+    /Cancele o estorno antes/,
+  );
+  await cancelarCompraNoCartao(f.ctx, e.id);
+  assert.equal(
+    (await consultarCartao(f.ctx, id))!.fatura!.totalCentavos,
+    21_500,
+  );
+  const pf = { titularTipo: "PF", titularNome: "" };
+  await assert.rejects(f.cartao(pf), /nome do titular/);
 });
