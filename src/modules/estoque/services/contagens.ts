@@ -10,6 +10,7 @@ import { transacaoSerializavel } from "@/server/transacao-serializavel";
 import { conferir, type Tolerancia } from "../schemas/conferencia";
 import type { DadosNovaContagem } from "../schemas/contagem";
 import { unidadeBase } from "../schemas/conversao";
+import { contouAContagem, exigirMotivo } from "../schemas/motivo";
 import {
   classificarEdicoes,
   type ConflitoNaFolha,
@@ -456,6 +457,11 @@ export type DecisoesDaAprovacao = {
    * acabou, e só quem confere pode dizer que foi.
    */
   naoLocalizadosComoZero?: string[];
+  /**
+   * Por que quem contou está aprovando a própria contagem. Obrigatório nesse
+   * caso, e só nele: aprovada por outra pessoa, o campo é ignorado.
+   */
+  motivoDaPropriaContagem?: string;
 };
 
 /**
@@ -518,6 +524,7 @@ export async function fecharContagem(
             marcacao: true,
             recontar: true,
             justificativa: true,
+            contadoPorId: true,
             insumo: {
               select: { nome: true, categoria: true, unidadeMedida: true },
             },
@@ -535,6 +542,17 @@ export async function fecharContagem(
         "Esta contagem aguarda recontagem. Aprove depois que ela voltar, ou desista do pedido de recontagem.",
       );
     }
+
+    // QUEM CONTOU PODE APROVAR, MAS DIZ POR QUÊ. Numa loja pequena é o turno
+    // de domingo, e proibir faria a contagem ficar parada. O motivo escrito é
+    // o que separa a exceção do costume, e fica no histórico da contagem.
+    const contouEAprova = contouAContagem(contexto.usuario.id, contagem);
+    const motivoDaPropriaContagem = contouEAprova
+      ? exigirMotivo(
+          decisoes.motivoDaPropriaContagem ?? "",
+          "por que você está aprovando a própria contagem",
+        )
+      : null;
 
     /**
      * A CONTAGEM CORRIGE A POSIÇÃO — mas só quando ela sabe ONDE.
@@ -757,9 +775,8 @@ export async function fecharContagem(
         valoresDepois: {
           status: "FECHADA",
           corte: corte.toISOString(),
-          // Quem contou e quem aprovou serem a mesma pessoa não é proibido —
-          // numa loja pequena é o turno de domingo —, mas fica escrito.
-          aprovadaPorQuemContou: contagem.enviadaPorId === contexto.usuario.id,
+          aprovadaPorQuemContou: contouEAprova,
+          motivoDaPropriaContagem,
           naoLocalizadosComoZero: [...comoZero],
         },
       },

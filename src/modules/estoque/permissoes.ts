@@ -10,6 +10,9 @@
  * eram uma permissão só, a mesma pessoa contava e aprovava a própria conta —
  * e uma contagem que ninguém mais olha não é um controle, é um registro.
  *
+ * Conferir mostra quanto vale cada DIFERENÇA em reais, para saber por onde
+ * começar. O custo unitário e o CMV continuam só em `estoque.custos`.
+ *
  * O Diretor tem as duas. Nos demais papéis, "conferir" precisa ser concedida
  * em Configurações › Papéis: ela não existia antes, então ninguém a herdou.
  */
@@ -21,7 +24,8 @@ export const PERMISSOES_ESTOQUE = [
   },
   {
     chave: "estoque.conferir",
-    descricao: "Conferir, pedir recontagem e aprovar contagens",
+    descricao:
+      "Conferir, ver o valor das diferenças, pedir recontagem e aprovar contagens",
   },
   { chave: "estoque.lancar", descricao: "Lançar notas de entrada" },
   { chave: "estoque.custos", descricao: "Ver custos, valores e o CMV" },

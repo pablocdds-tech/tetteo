@@ -7,6 +7,7 @@ import { CabecalhoDePagina } from "@/design-system/cabecalho-de-pagina";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { PainelDeConferencia } from "@/modules/estoque/components/conferencia/painel-de-conferencia";
 import { CancelarContagem } from "@/modules/estoque/components/contar/cancelar-contagem";
+import { ContagemEnviada } from "@/modules/estoque/components/contar/contagem-enviada";
 import { Contador } from "@/modules/estoque/components/contar/contador";
 import { obterConferencia } from "@/modules/estoque/services/conferencia";
 import { obterFolha } from "@/modules/estoque/services/folha";
@@ -16,7 +17,9 @@ import { fusoDaUnidade } from "@/modules/estoque/services/fuso";
  * UMA CONTAGEM — e a tela muda conforme de quem ela está nas mãos.
  *
  *   em andamento, ou em recontagem   → a tela de CONTAR, para quem conta
- *   enviada, ou aprovada             → a CONFERÊNCIA
+ *   enviada, para quem confere       → a CONFERÊNCIA
+ *   enviada, para quem só conta      → o que ele enviou, sem o esperado
+ *   aprovada                         → a CONFERÊNCIA, para todos
  *
  * Quem confere e também conta (o gerente sozinho no turno) chega na
  * conferência de uma recontagem e tem um atalho para contar ele mesmo.
@@ -121,8 +124,10 @@ export default async function PaginaContagem({
           fuso={fuso}
           usuarioNome={contexto.usuario.nome}
         />
-      ) : (
+      ) : podeConferir || folha.status === "FECHADA" ? (
         <Conferencia id={folha.id} fuso={fuso} />
+      ) : (
+        <ContagemEnviada folha={folha} />
       )}
     </div>
   );

@@ -437,7 +437,10 @@ test("edição e fechamento concorrentes preservam o mesmo número na folha e na
     salvarQuantidades(f.ctx, c.id, [
       { insumoId: f.insumo.id, base: 5, valor: 7 },
     ]),
-    fecharContagem(f.ctx, c.id),
+    // A edição concorrente pode gravar antes: aí quem aprova também contou.
+    fecharContagem(f.ctx, c.id, {
+      motivoDaPropriaContagem: "Teste de concorrência",
+    }),
   ]);
   assert.equal(resultados[1].status, "fulfilled");
   const item = await db.contagemItem.findFirstOrThrow({

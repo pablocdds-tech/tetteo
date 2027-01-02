@@ -34,3 +34,16 @@ Cada linha: a decisão, o porquê, e como mudar.
 16. **Foto do produto** — não implementada: exigiria coluna no `Insumo`, que é do Cardápio. Precisa de autorização.
 17. **Modo offline** — fila no aparelho e retentativa cobrem sinal instável durante a contagem. Abrir a página
     sem sinal nenhum exigiria service worker na casca global (fora do escopo).
+
+## 02/01/2027 — contagem confiável (aprovado pelo dono)
+
+18. **O saldo esperado só aparece para quem confere, até a aprovação.** Quem só conta vê o que enviou. A regra está
+    no servidor: `obterConferencia` recusa antes de ler qualquer saldo. Depois de aprovada, o resultado abre para
+    quem vê o estoque.
+19. **Aprovar a própria contagem exige motivo escrito.** Vale para quem enviou e para quem contou um item que seja.
+    O motivo fica na auditoria e no histórico da contagem. Substitui a regra anterior, que só marcava.
+20. **Quem confere vê o impacto em R$ de cada diferença**, mesmo sem `estoque.custos`. O custo unitário não é
+    mostrado nem enviado, mas dá para calculá-lo dividindo o impacto pela diferença.
+21. **Insumos e Visão geral não mostram o saldo a quem conta e não confere.** A situação "Repor" continua; o saldo, o
+    "faltam tantos" e o saldo por lugar não saem do servidor. Perdas, Produção e Sugestão de compra ainda mostram o
+    saldo a essas pessoas. Na mesma mudança, o custo deixou de ir ao navegador de quem não tem `estoque.custos`.

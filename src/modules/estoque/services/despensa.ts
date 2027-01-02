@@ -36,7 +36,22 @@ import { exigirUnidade } from "./contagens";
  * A embalagem só aparece quando ESTÁ CADASTRADA. Sem o fator, "2 caixas" não
  * vira quilo — é uma pergunta sem resposta ("quantos quilos tem a caixa?"
  * depende da caixa), e chutar transformaria uma compra em outra.
+ *
+ * ---------------------------------------------------------------------------
+ * QUEM CONTA E NÃO CONFERE NÃO VÊ O SALDO (decisão do dono, 02/01/2027).
+ *
+ * A contagem é cega, e deixar o número aqui era deixar a resposta na página
+ * ao lado. O que FALTA continua à vista — a situação "repor" é o que faz a
+ * cozinha pedir —, mas sem o saldo nem o "faltam tantos", que com o mínimo ao
+ * lado é o saldo escrito de outro jeito.
+ *
+ * O custo segue a regra de sempre: sem `estoque.custos` ele não sai daqui.
+ * ---------------------------------------------------------------------------
  */
+
+/** Conta e não confere: a contagem desta pessoa precisa ser cega. */
+export const saldoOcultoPara = (contexto: ContextoSessao) =>
+  pode(contexto, "estoque.contar") && !pode(contexto, "estoque.conferir");
 
 export type SituacaoDoItem =
   "repor" | "saudavel" | "sem-minimo" | "nunca-contado";
@@ -55,6 +70,9 @@ export type ItemDaDespensa = {
    * Vazio NÃO é zero. Zero é um fato ("acabou"); ausência é outro ("ninguém
    * contou ainda"). Escrever 0 aqui faria a tela afirmar que a câmara fria
    * está vazia, e alguém compraria em cima disso.
+   *
+   * Também `null` para quem não vê saldo — a lista diz qual dos dois em
+   * `saldoVisivel`, e a `situacao` continua certa.
    */
   disponivel: number | null;
 
@@ -70,9 +88,10 @@ export type ItemDaDespensa = {
    */
   sugestao: number | null;
 
-  custoMedio: number;
-  custoUltimo: number;
-  /** `null` quando não há saldo conhecido: sem quantidade não há valor. */
+  /** `null` para quem não tem `estoque.custos`. */
+  custoMedio: number | null;
+  custoUltimo: number | null;
+  /** `null` sem saldo conhecido, ou para quem não vê saldo ou custo. */
   valor: number | null;
 
   /** As embalagens de COMPRA cadastradas. Vazio quando não há nenhuma. */
@@ -82,7 +101,8 @@ export type ItemDaDespensa = {
   porLocal: {
     localId: string;
     local: string;
-    quantidade: number;
+    /** `null` para quem não vê saldo. */
+    quantidade: number | null;
     /** O mínimo DAQUELE lugar; `null` cai no mínimo geral do insumo. */
     minimo: number | null;
     faltando: boolean;
@@ -104,6 +124,8 @@ const PESO_DA_SITUACAO: Record<SituacaoDoItem, number> = {
 export async function listarDespensa(contexto: ContextoSessao) {
   if (!pode(contexto, "estoque.ver")) throw new SemPermissao("ver o estoque");
   const unidade = exigirUnidade(contexto);
+  const saldoVisivel = !saldoOcultoPara(contexto);
+  const verCustos = pode(contexto, "estoque.custos");
 
   // O catálogo é da ORGANIZAÇÃO e o saldo é da UNIDADE — por isso são duas
   // consultas e não um include. Um insumo cadastrado e nunca recebido nesta
@@ -153,6 +175,7 @@ export async function listarDespensa(contexto: ContextoSessao) {
     else porInsumo.set(p.insumoId, [p]);
   }
 
+  let valorTotal = 0;
   const itens: ItemDaDespensa[] = insumos.map((insumo) => {
     const suas = porInsumo.get(insumo.id) ?? [];
     const custoMedio = Number(insumo.custoMedio);
@@ -175,27 +198,33 @@ export async function listarDespensa(contexto: ContextoSessao) {
             ? "repor"
             : "saudavel";
 
+    // O mesmo arredondamento por linha que a Posição já usa, para os dois
+    // totais baterem com a soma que alguém faria na calculadora.
+    const valor =
+      disponivel === null
+        ? null
+        : Math.round(disponivel * custoMedio * 100) / 100;
+    valorTotal += valor ?? 0;
+
     return {
       insumoId: insumo.id,
       nome: insumo.nome,
       categoria: insumo.categoria,
       unidade: insumo.unidadeRotulo ?? insumo.unidadeMedida,
       unidadeMedida: insumo.unidadeMedida,
-      disponivel,
+      disponivel: saldoVisivel ? disponivel : null,
       minimo,
       situacao,
       sugestao:
-        situacao === "repor" && minimo !== null && disponivel !== null
+        saldoVisivel &&
+        situacao === "repor" &&
+        minimo !== null &&
+        disponivel !== null
           ? Math.round((minimo - disponivel) * 1000) / 1000
           : null,
-      custoMedio,
-      custoUltimo: Number(insumo.custoUltimo),
-      // O mesmo arredondamento por linha que a Posição já usa, para os dois
-      // totais baterem com a soma que alguém faria na calculadora.
-      valor:
-        disponivel === null
-          ? null
-          : Math.round(disponivel * custoMedio * 100) / 100,
+      custoMedio: verCustos ? custoMedio : null,
+      custoUltimo: verCustos ? Number(insumo.custoUltimo) : null,
+      valor: verCustos && saldoVisivel ? valor : null,
       embalagens: insumo.embalagens.map((e) => ({
         id: e.id,
         nome: e.nome,
@@ -211,7 +240,7 @@ export async function listarDespensa(contexto: ContextoSessao) {
           return {
             localId: p.local.id,
             local: p.local.nome,
-            quantidade,
+            quantidade: saldoVisivel ? quantidade : null,
             minimo: valeAqui,
             faltando:
               valeAqui !== null && valeAqui > 0 && quantidade < valeAqui,
@@ -239,6 +268,8 @@ export async function listarDespensa(contexto: ContextoSessao) {
 
   return {
     itens,
+    /** Falso para quem conta e não confere: a tela tira a coluna. */
+    saldoVisivel,
     categorias,
     ultimaContagem,
     aRepor: itens.filter((i) => i.situacao === "repor").length,
@@ -249,7 +280,9 @@ export async function listarDespensa(contexto: ContextoSessao) {
      * O valor soma só o que TEM saldo conhecido. Um insumo nunca contado não
      * entra como zero — ele não entra. Por isso a tela precisa dizer quantos
      * itens ficaram de fora, senão o total parece completo e não é.
+     *
+     * `null` para quem não tem `estoque.custos`.
      */
-    valorTotal: itens.reduce((soma, i) => soma + (i.valor ?? 0), 0),
+    valorTotal: verCustos ? valorTotal : null,
   };
 }

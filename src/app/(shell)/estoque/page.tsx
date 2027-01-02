@@ -327,10 +327,16 @@ export default async function PaginaDoEstoque({
                   {i.nome}
                 </span>
                 <span className="text-ink-2 flex-none text-sm leading-5 tabular-nums">
-                  <strong className="text-warn font-semibold">
-                    {i.disponivel}
-                  </strong>{" "}
-                  de {i.minimo}
+                  {i.disponivel === null ? (
+                    `mín. ${i.minimo}`
+                  ) : (
+                    <>
+                      <strong className="text-warn font-semibold">
+                        {i.disponivel}
+                      </strong>{" "}
+                      de {i.minimo}
+                    </>
+                  )}
                 </span>
               </li>
             ))}

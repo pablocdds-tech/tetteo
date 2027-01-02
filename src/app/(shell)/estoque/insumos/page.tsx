@@ -170,7 +170,7 @@ async function CorpoDaDespensa({
           comparacao=""
         />
 
-        {podeVerCustos && (
+        {despensa.valorTotal !== null && (
           <Indicador
             rotulo="Valor em estoque"
             valor={formatarMoeda(despensa.valorTotal)}
@@ -210,6 +210,7 @@ async function CorpoDaDespensa({
         categorias={despensa.categorias}
         unidadeId={contexto.unidadeAtiva.id}
         podeVerCustos={podeVerCustos}
+        saldoVisivel={despensa.saldoVisivel}
         podeCotar={pode(contexto, "compras.requisitar")}
         situacaoInicial={situacaoInicial}
         acaoDeCotar={criarCotacaoDaDespensa}
