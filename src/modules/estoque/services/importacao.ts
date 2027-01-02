@@ -51,6 +51,16 @@ export async function importarPlanilha(
     })),
     skipDuplicates: true,
   });
+  // Um lugar desativado que volta na planilha volta para a operação. Sem
+  // isto, o saldo importado ficaria num lugar que nenhuma tela mostra.
+  await db.localEstoque.updateMany({
+    where: {
+      unidadeId: unidade.id,
+      nome: { in: plano.locais },
+      ativo: false,
+    },
+    data: { ativo: true },
+  });
 
   const locais = await db.localEstoque.findMany({
     where: { unidadeId: unidade.id },

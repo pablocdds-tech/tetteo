@@ -515,9 +515,11 @@ function OrdemNaContagem({
                   <p className="text-ink text-sm leading-5 font-medium">
                     {lugar.local}
                   </p>
-                  <p className="text-ink-3 text-xs leading-[18px] tabular-nums">
-                    Saldo: {formatarQuantidade(lugar.milesimos / 1000)} {un}
-                  </p>
+                  {lugar.milesimos !== null && (
+                    <p className="text-ink-3 text-xs leading-[18px] tabular-nums">
+                      Saldo: {formatarQuantidade(lugar.milesimos / 1000)} {un}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-none items-center gap-2">
                   <label

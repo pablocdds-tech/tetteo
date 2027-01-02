@@ -13,6 +13,7 @@ import { formatarMoeda } from "@/lib/numero";
 import { AvisoUnidade } from "@/modules/estoque/components/aviso-unidade";
 import { Despensa } from "@/modules/estoque/components/despensa";
 import { listarDespensa } from "@/modules/estoque/services/despensa";
+import { podeVerPrecos } from "@/modules/estoque/services/precos";
 
 import { criarCotacaoDaDespensa } from "../acoes-da-despensa";
 
@@ -184,25 +185,28 @@ async function CorpoDaDespensa({
         )}
       </div>
 
-      {/* A lista abaixo parte do mínimo cadastrado. Quem quer a conta pelo
-          CONSUMO — quanto a loja gasta por dia, prazo e cobertura — vai para
-          a sugestão de compra. Validades mora ao lado: não tem lugar no menu. */}
+      {/* O que se consulta a partir daqui e não tem lugar no menu. */}
       <nav
-        aria-label="Compras e validade"
+        aria-label="Mais sobre os insumos"
         className="-my-2 flex flex-wrap gap-x-5"
       >
-        <Link
-          href="/estoque/compras"
-          className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
-        >
-          Sugestão de compra
-        </Link>
-        <Link
-          href="/estoque/validades"
-          className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
-        >
-          Validades
-        </Link>
+        {[
+          { rota: "/estoque/insumos/reposicao", nome: "Reposição" },
+          { rota: "/estoque/compras", nome: "Sugestão de compra" },
+          ...(podeVerPrecos(contexto)
+            ? [{ rota: "/estoque/insumos/precos", nome: "Preços" }]
+            : []),
+          { rota: "/estoque/validades", nome: "Validades" },
+          { rota: "/estoque/insumos/lugares", nome: "Lugares" },
+        ].map(({ rota, nome }) => (
+          <Link
+            key={rota}
+            href={rota}
+            className="text-accent focus-visible:outline-accent inline-flex min-h-11 items-center rounded-sm text-sm leading-5 font-semibold underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-3"
+          >
+            {nome}
+          </Link>
+        ))}
       </nav>
 
       <Despensa

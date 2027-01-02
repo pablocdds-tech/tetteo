@@ -8,6 +8,7 @@ import { db } from "@/server/db";
 import { lerFator, nomeNormalizado } from "../schemas/apresentacao";
 
 import { exigirUnidade } from "./contagens";
+import { saldoOcultoPara } from "./despensa";
 
 /**
  * AS APRESENTAÇÕES DE UM INSUMO — como ele é comprado e como ele é contado.
@@ -54,7 +55,8 @@ export type InsumoComApresentacoes = {
   lugares: {
     localId: string;
     local: string;
-    milesimos: number;
+    /** `null` para quem conta e não confere: a contagem dele é cega. */
+    milesimos: number | null;
     ordemNaContagem: number | null;
   }[];
 };
@@ -68,6 +70,7 @@ export async function obterInsumoComApresentacoes(
 ): Promise<InsumoComApresentacoes | null> {
   if (!pode(contexto, "estoque.ver")) throw new SemPermissao("ver o estoque");
   const unidade = exigirUnidade(contexto);
+  const saldoVisivel = !saldoOcultoPara(contexto);
 
   const insumo = await db.insumo.findFirst({
     where: {
@@ -116,7 +119,7 @@ export async function obterInsumoComApresentacoes(
       .map((p) => ({
         localId: p.localId,
         local: p.local.nome,
-        milesimos: emMilesimos(p.quantidade),
+        milesimos: saldoVisivel ? emMilesimos(p.quantidade) : null,
         ordemNaContagem: p.ordemNaContagem,
       })),
   };

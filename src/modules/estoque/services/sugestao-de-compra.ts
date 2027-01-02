@@ -355,9 +355,17 @@ export async function salvarParametrosDeCompra(
 
   const onde = { unidadeId_insumoId: { unidadeId: unidade.id, insumoId } };
   if (dados.prazoEntregaDias === null && dados.coberturaDias === null) {
-    await db.parametroDeCompra.deleteMany({
-      where: { unidadeId: unidade.id, insumoId },
-    });
+    // A linha também guarda o estoque máximo: voltar ao padrão aqui não pode
+    // apagá-lo. Ela só some quando não sobra nada nela.
+    await db.$transaction([
+      db.parametroDeCompra.deleteMany({
+        where: { unidadeId: unidade.id, insumoId, estoqueMaximo: null },
+      }),
+      db.parametroDeCompra.updateMany({
+        where: { unidadeId: unidade.id, insumoId },
+        data: { ...dados, atualizadoPorId: contexto.usuario.id },
+      }),
+    ]);
     return;
   }
   await db.parametroDeCompra.upsert({

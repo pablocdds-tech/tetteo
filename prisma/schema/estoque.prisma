@@ -929,6 +929,11 @@ model ParametroDeCompra {
   /// Para quantos dias de consumo se quer ter estoque depois que chega.
   coberturaDias    Int?
 
+  /// Acima disto, sobra: dinheiro parado e risco de vencer. `null` = sem
+  /// máximo. Mora aqui, e não no insumo, porque o que cabe na câmara fria de
+  /// uma loja não cabe na outra.
+  estoqueMaximo Decimal? @db.Decimal(14, 3)
+
   atualizadoPorId String?
 
   criadoEm     DateTime @default(now())

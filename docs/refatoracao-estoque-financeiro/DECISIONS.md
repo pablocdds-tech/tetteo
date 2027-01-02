@@ -47,3 +47,18 @@ Cada linha: a decisão, o porquê, e como mudar.
 21. **Insumos e Visão geral não mostram o saldo a quem conta e não confere.** A situação "Repor" continua; o saldo, o
     "faltam tantos" e o saldo por lugar não saem do servidor. Perdas, Produção e Sugestão de compra ainda mostram o
     saldo a essas pessoas. Na mesma mudança, o custo deixou de ir ao navegador de quem não tem `estoque.custos`.
+
+## 02/01/2027 — lugares, reposição e preços (escolhas de construção, à espera da revisão do dono)
+
+22. **Três telas dentro de Insumos**, e não no menu: `/estoque/insumos/lugares`, `/reposicao` e `/precos`. O menu do
+    Estoque continua com seis destinos.
+23. **Nível do estoque**: crítico é zerado ou abaixo de ¼ do mínimo; baixo é abaixo do mínimo; em excesso é acima do
+    máximo. A falta vem antes da sobra. Sem mínimo ou sem contagem o nível é dito como tal, nunca como adequado.
+24. **Estoque máximo é da loja** (`ParametroDeCompra.estoqueMaximo`, migração `20270105090000_estoque_maximo`, coluna
+    opcional), não pode ser menor que o mínimo e exige `estoque.lancar`. Ele só avisa: a sugestão de compra não muda.
+25. **Preço compara a última compra com a anterior** do mesmo insumo na mesma loja, pelas notas lançadas. Itens do mesmo
+    insumo na mesma nota são somados. Bonificação (valor zero) não entra. Vê quem tem `estoque.custos` ou `estoque.lancar`.
+26. **Lugar é desativado, nunca apagado.** Não se desativa com saldo, contagem em andamento, rotina ativa, caixa do PDV
+    aberto ou quando é o último. Lugar desativado que volta na planilha de importação é reativado.
+27. **O saldo por lugar na ficha do insumo** também deixa de sair do servidor para quem conta e não confere; faltava
+    nessa tela (completa a decisão 21).
