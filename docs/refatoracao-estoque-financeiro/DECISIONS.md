@@ -34,3 +34,13 @@ Cada linha: a decisão, o porquê, e como mudar.
 16. **Foto do produto** — não implementada: exigiria coluna no `Insumo`, que é do Cardápio. Precisa de autorização.
 17. **Modo offline** — fila no aparelho e retentativa cobrem sinal instável durante a contagem. Abrir a página
     sem sinal nenhum exigiria service worker na casca global (fora do escopo).
+
+## 02/01/2027 — contagem confiável (aprovado pelo dono)
+
+18. **O saldo esperado só aparece para quem confere, até a aprovação.** Quem só conta vê o que enviou. A regra está
+    no servidor: `obterConferencia` recusa antes de ler qualquer saldo. Depois de aprovada, o resultado abre para
+    quem vê o estoque. A Despensa continua mostrando o saldo a quem tem `estoque.ver`.
+19. **Aprovar a própria contagem exige motivo escrito.** Vale para quem enviou e para quem contou um item que seja.
+    O motivo fica na auditoria e no histórico da contagem. Substitui a regra anterior, que só marcava.
+20. **Quem confere vê o impacto em R$ de cada diferença**, mesmo sem `estoque.custos`. O custo unitário não é
+    mostrado nem enviado, mas dá para calculá-lo dividindo o impacto pela diferença.

@@ -6,6 +6,7 @@ import { z } from "zod";
 import { obterContexto } from "@/core/sessao/contexto";
 
 import { lerQuantidade } from "./schemas/conversao";
+import { LIMITE_DO_MOTIVO } from "./schemas/motivo";
 import {
   corrigirItem,
   desistirDaRecontagem,
@@ -235,19 +236,23 @@ export async function corrigirItemAcao(
 export async function aprovarContagemAcao(
   contagemId: string,
   naoLocalizadosComoZero: string[],
+  motivoDaPropriaContagem?: string,
 ): Promise<RespostaDeAcao> {
   const contexto = await obterContexto();
   if (!contexto) return { ok: false, erro: SEM_SESSAO };
 
-  const analise = z.array(id).max(500).safeParse(naoLocalizadosComoZero);
+  const analise = z
+    .object({
+      naoLocalizadosComoZero: z.array(id).max(500),
+      motivoDaPropriaContagem: z.string().max(LIMITE_DO_MOTIVO).optional(),
+    })
+    .safeParse({ naoLocalizadosComoZero, motivoDaPropriaContagem });
   if (!id.safeParse(contagemId).success || !analise.success) {
     return { ok: false, erro: "Dados inválidos." };
   }
 
   try {
-    await fecharContagem(contexto, contagemId, {
-      naoLocalizadosComoZero: analise.data,
-    });
+    await fecharContagem(contexto, contagemId, analise.data);
     revalidarConferencia(contagemId);
     revalidatePath("/estoque/cmv");
     revalidatePath("/estoque/movimentos");

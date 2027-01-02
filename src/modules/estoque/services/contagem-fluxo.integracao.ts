@@ -660,9 +660,14 @@ test("26 permissões: quem conta não aprova, não corrige e não recebe custo",
     "o saldo do sistema não vaza na contagem cega",
   );
 
-  // E a conferência vista por quem não tem `estoque.custos` vem sem dinheiro.
+  // Enviada, a conferência não abre para quem só conta: nela está o esperado.
+  await assert.rejects(obterConferencia(c.ana, contagem.id), /permissão/);
+
+  // Aprovada, abre — e para quem não vê custos vem sem dinheiro nenhum.
+  await fecharContagem(c.gerente, contagem.id);
   const semCustos = (await obterConferencia(c.ana, contagem.id))!;
   assert.equal(semCustos.podeVerCustos, false);
+  assert.equal(semCustos.podeVerValores, false);
   assert.ok(
     semCustos.linhas.every(
       (l) => l.impactoCentavos === null && l.custoExato === null,
@@ -676,6 +681,125 @@ test("26 permissões: quem conta não aprova, não corrige e não recebe custo",
     organizacao: { id: randomUUID(), nome: "Outra" },
   };
   await assert.rejects(fecharContagem(intruso, contagem.id), /permissão/);
+});
+
+test("a recontagem continua cega: o esperado não sai antes da aprovação", async () => {
+  const c = await cenario();
+  const contagem = await c.abrir(c.ana);
+  await registrarItem(c.ana, contagem.id, escrita(c.mussarela.id, 42));
+  await enviarContagem(c.ana, contagem.id);
+
+  // ENVIADA: nem a conferência, nem o número 48 na folha.
+  await assert.rejects(obterConferencia(c.ana, contagem.id), /permissão/);
+  assert.ok(
+    !JSON.stringify(await obterFolha(c.ana, contagem.id)).includes("48000"),
+  );
+
+  await pedirRecontagem(c.gerente, contagem.id, [
+    { insumoId: c.mussarela.id, motivo: "" },
+  ]);
+
+  // RECONTAGEM: é aqui que ver o esperado estragaria a conta.
+  await assert.rejects(obterConferencia(c.bia, contagem.id), /permissão/);
+  assert.ok(
+    !JSON.stringify(await obterFolha(c.ana, contagem.id)).includes("48000"),
+  );
+
+  // Quem confere continua vendo tudo.
+  const doGerente = (await obterConferencia(c.gerente, contagem.id))!;
+  const linha = doGerente.linhas.find((l) => l.insumoId === c.mussarela.id)!;
+  assert.equal(linha.esperadoMilesimos, 48_000);
+});
+
+test("quem confere sem ver custos recebe o impacto em R$, e não o custo unitário", async () => {
+  const c = await cenario();
+  const conferente: ContextoSessao = {
+    ...c.gerente,
+    permissoes: new Set(["estoque.ver", "estoque.contar", "estoque.conferir"]),
+  };
+  const contagem = await c.abrir(c.ana);
+  await registrarItem(c.ana, contagem.id, escrita(c.mussarela.id, 42));
+  await enviarContagem(c.ana, contagem.id);
+
+  const conferencia = (await obterConferencia(conferente, contagem.id))!;
+  assert.equal(conferencia.podeVerCustos, false);
+  assert.equal(conferencia.podeVerValores, true);
+  const linha = conferencia.linhas.find((l) => l.insumoId === c.mussarela.id)!;
+  // Faltaram 6 kg a R$ 34.
+  assert.equal(linha.impactoCentavos, -20_400);
+  assert.equal(conferencia.resumo.valorFaltando, 20_400);
+  assert.ok(conferencia.linhas.every((l) => l.custoExato === null));
+});
+
+test("aprovar a própria contagem pede o motivo, e ele fica no histórico", async () => {
+  const c = await cenario();
+  const contagem = await c.abrir(c.gerente);
+  await registrarItem(c.gerente, contagem.id, escrita(c.mussarela.id, 42));
+  await enviarContagem(c.gerente, contagem.id);
+
+  assert.equal(
+    (await obterConferencia(c.gerente, contagem.id))!.contouEAprova,
+    true,
+  );
+  await assert.rejects(
+    fecharContagem(c.gerente, contagem.id),
+    /própria contagem/,
+  );
+  await assert.rejects(
+    fecharContagem(c.gerente, contagem.id, { motivoDaPropriaContagem: "  " }),
+    /própria contagem/,
+  );
+  assert.equal(await c.saldo(c.mussarela.id), "48", "nada foi aplicado");
+
+  await fecharContagem(c.gerente, contagem.id, {
+    motivoDaPropriaContagem: "Sozinho no turno de domingo",
+  });
+  assert.equal(await c.saldo(c.mussarela.id), "42");
+  // Repetida sem motivo, continua sendo a mesma aprovação.
+  await fecharContagem(c.gerente, contagem.id);
+  assert.equal(await ajustes(contagem.id), 1);
+
+  const { historico } = (await obterConferencia(c.gerente, contagem.id))!;
+  assert.ok(
+    historico.some(
+      (e) =>
+        e.oQue === "Aprovou a própria contagem: Sozinho no turno de domingo",
+    ),
+  );
+});
+
+test("recontar um item e aprovar também é aprovar a própria contagem", async () => {
+  const c = await cenario();
+  const contagem = await c.abrir(c.ana);
+  await registrarItem(c.ana, contagem.id, escrita(c.mussarela.id, 42));
+  await registrarItem(c.ana, contagem.id, escrita(c.calabresa.id, 5));
+  await enviarContagem(c.ana, contagem.id);
+  assert.equal(
+    (await obterConferencia(c.gerente, contagem.id))!.contouEAprova,
+    false,
+  );
+
+  await pedirRecontagem(c.gerente, contagem.id, [
+    { insumoId: c.mussarela.id, motivo: "" },
+  ]);
+  await registrarItem(
+    c.gerente,
+    contagem.id,
+    escrita(c.mussarela.id, 47, {
+      base: { milesimos: 42_000, marcacao: null },
+    }),
+  );
+  // Quem reenvia é a Ana: o que conta é o item que o gerente contou.
+  await enviarContagem(c.ana, contagem.id);
+
+  await assert.rejects(
+    fecharContagem(c.gerente, contagem.id),
+    /própria contagem/,
+  );
+  await fecharContagem(c.gerente, contagem.id, {
+    motivoDaPropriaContagem: "Recontei a mussarela com a Ana",
+  });
+  assert.equal(await c.saldo(c.mussarela.id), "47");
 });
 
 test("recontagem que confirma o MESMO número vale como recontada", async () => {

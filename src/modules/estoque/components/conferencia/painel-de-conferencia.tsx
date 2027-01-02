@@ -23,6 +23,7 @@ import {
   ROTULO_DO_MOTIVO,
   type MotivoParaOlhar,
 } from "../../schemas/conferencia";
+import { LIMITE_DO_MOTIVO, motivoBasta } from "../../schemas/motivo";
 import { descreverTolerancia } from "../../schemas/tolerancia";
 import type { Conferencia, LinhaDaTela } from "../../services/conferencia";
 
@@ -34,8 +35,8 @@ import type { Conferencia, LinhaDaTela } from "../../services/conferencia";
  * decisão, depois o que tem algum motivo para olhar, e a maior diferença em
  * dinheiro no topo. As linhas que batem ficam recolhidas, um toque abaixo.
  *
- * Cada número de dinheiro só aparece para quem pode ver custo. A ordem e as
- * travas são as mesmas para todos.
+ * O impacto em R$ aparece para quem confere; o custo unitário, só para quem pode
+ * ver custo. A ordem e as travas são as mesmas para todos.
  *
  * E uma frase fica sempre na tela: DIVERGÊNCIA NÃO É PERDA. Pode ser consumo
  * sem baixa, nota atrasada, embalagem trocada. A tela mede; quem decide o que
@@ -122,6 +123,7 @@ export function PainelDeConferencia({
   const idAprovar = useId();
   const idRecontar = useId();
   const [motivoDaRecontagem, setMotivoDaRecontagem] = useState("");
+  const [motivoProprio, setMotivoProprio] = useState("");
 
   const visiveis = useMemo(() => {
     const base = recorte === "olhar" ? aOlhar : c.linhas;
@@ -193,17 +195,17 @@ export function PainelDeConferencia({
         />
         <Numero
           rotulo="Falta"
-          valor={c.podeVerCustos ? moeda(c.resumo.valorFaltando) : "—"}
+          valor={c.podeVerValores ? moeda(c.resumo.valorFaltando) : "—"}
           tom={
-            c.podeVerCustos && c.resumo.valorFaltando > 0 ? "ruim" : "neutro"
+            c.podeVerValores && c.resumo.valorFaltando > 0 ? "ruim" : "neutro"
           }
-          apoio={c.podeVerCustos ? undefined : "Seu perfil não vê valores"}
+          apoio={c.podeVerValores ? undefined : "Seu perfil não vê valores"}
         />
         <Numero
           rotulo="Sobra"
-          valor={c.podeVerCustos ? moeda(c.resumo.valorSobrando) : "—"}
+          valor={c.podeVerValores ? moeda(c.resumo.valorSobrando) : "—"}
           tom="neutro"
-          apoio={c.podeVerCustos ? undefined : "Seu perfil não vê valores"}
+          apoio={c.podeVerValores ? undefined : "Seu perfil não vê valores"}
         />
         <Numero
           rotulo="Não contados"
@@ -223,7 +225,7 @@ export function PainelDeConferencia({
 
       <p className="text-ink-3 mt-2 text-xs leading-[18px]">
         Saldo do sistema em {dataHora.format(new Date(c.corte))}
-        {c.podeVerCustos && c.resumo.semCusto > 0 && (
+        {c.podeVerValores && c.resumo.semCusto > 0 && (
           <span className="text-warn font-semibold">
             {" · "}
             {c.resumo.semCusto === 1
@@ -301,7 +303,7 @@ export function PainelDeConferencia({
             className="border-line-2 bg-surface text-ink h-11 rounded-md border px-2 text-base"
           >
             <option value="prioridade">O que pede decisão</option>
-            {c.podeVerCustos && (
+            {c.podeVerValores && (
               <option value="impacto">Maior valor em R$</option>
             )}
             <option value="percentual">Maior diferença em %</option>
@@ -338,6 +340,7 @@ export function PainelDeConferencia({
               key={linha.insumoId}
               linha={linha}
               podeVerCustos={c.podeVerCustos}
+              podeVerValores={c.podeVerValores}
               temTolerancia={linha.origemDaTolerancia !== null}
               emConferencia={emConferencia}
               selecionado={selecionados.has(linha.insumoId)}
@@ -458,7 +461,7 @@ export function PainelDeConferencia({
                 "Vale para o CMV; não altera o saldo das prateleiras."
               )}
             </li>
-            {c.podeVerCustos &&
+            {c.podeVerValores &&
               (c.resumo.valorFaltando > 0 || c.resumo.valorSobrando > 0) && (
                 <li>
                   Falta {moeda(c.resumo.valorFaltando)} e sobra{" "}
@@ -507,6 +510,27 @@ export function PainelDeConferencia({
               ))}
             </fieldset>
           )}
+
+          {c.contouEAprova && (
+            <div className="mt-4">
+              <label
+                htmlFor={`${idAprovar}-motivo`}
+                className="text-ink block text-sm leading-5 font-medium"
+              >
+                Você contou. Por que está aprovando?
+              </label>
+              <textarea
+                id={`${idAprovar}-motivo`}
+                value={motivoProprio}
+                onChange={(e) => setMotivoProprio(e.target.value)}
+                required
+                rows={2}
+                maxLength={LIMITE_DO_MOTIVO}
+                placeholder="Ex.: sozinho no turno de domingo"
+                className="border-line-2 bg-surface text-ink placeholder:text-ink-3 focus:border-accent mt-1 w-full rounded-md border px-3 py-2 text-base focus:shadow-[0_0_0_3px_var(--accent-sub)] focus:outline-none"
+              />
+            </div>
+          )}
         </div>
         <div className="border-line bg-surface-2 flex flex-wrap justify-end gap-2 border-t px-5 py-3">
           <Botao
@@ -522,9 +546,14 @@ export function PainelDeConferencia({
             type="button"
             className="h-11"
             carregando={ocupado}
+            disabled={c.contouEAprova && !motivoBasta(motivoProprio)}
             onClick={async () => {
               const ok = await executar(() =>
-                aprovarContagemAcao(c.id, [...comoZero]),
+                aprovarContagemAcao(
+                  c.id,
+                  [...comoZero],
+                  c.contouEAprova ? motivoProprio : undefined,
+                ),
               );
               // Com erro, a janela sai da frente para a mensagem aparecer.
               dialogo.current?.close();
@@ -647,6 +676,7 @@ function Numero({
 function Linha({
   linha,
   podeVerCustos,
+  podeVerValores,
   temTolerancia,
   emConferencia,
   selecionado,
@@ -661,6 +691,7 @@ function Linha({
 }: {
   linha: LinhaDaTela;
   podeVerCustos: boolean;
+  podeVerValores: boolean;
   /**
    * Sem tolerância que valha para ESTE item (nem do insumo, nem da categoria,
    * nem da contagem), diferença é informação — não alarme.
@@ -792,7 +823,7 @@ function Linha({
           <Medida
             rotulo="Em reais"
             valor={
-              !podeVerCustos
+              !podeVerValores
                 ? "—"
                 : linha.impactoCentavos === null
                   ? diferenca

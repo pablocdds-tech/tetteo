@@ -16,6 +16,11 @@ import {
   type Tolerancia,
 } from "../schemas/conferencia";
 import { memoriaDaConversao, unidadeBase } from "../schemas/conversao";
+import {
+  contouAContagem,
+  exigirMotivo,
+  LIMITE_DO_MOTIVO,
+} from "../schemas/motivo";
 
 import { conferirUnidade, exigirUnidade } from "./contagens";
 import { saldosNoCorte } from "./saldo-no-corte";
@@ -70,8 +75,13 @@ export type Conferencia = {
   aprovadaPor: string | null;
   aprovadaEm: string | null;
   tolerancia: Tolerancia;
+  /** O custo unitário e o que depende dele. */
   podeVerCustos: boolean;
+  /** O impacto de cada diferença em R$: quem vê custos, e quem confere. */
+  podeVerValores: boolean;
   podeConferir: boolean;
+  /** Quem está olhando contou algum item: aprovar vai pedir o motivo. */
+  contouEAprova: boolean;
   linhas: LinhaDaTela[];
   resumo: ResumoDaConferencia;
   historico: { quando: string; quem: string | null; oQue: string }[];
@@ -91,8 +101,15 @@ async function nomesDe(ids: (string | null | undefined)[]) {
  * A contagem como quem confere a vê: cada item com o esperado no corte, a
  * diferença, o impacto e os motivos para olhar — o que pede decisão primeiro.
  *
- * Quem não tem `estoque.custos` recebe a mesma ordem e as mesmas travas, mas
- * nenhum valor em dinheiro: o custo não sai daqui para quem não pode vê-lo.
+ * SÓ PARA QUEM CONFERE, ATÉ SER APROVADA. O esperado de uma contagem enviada
+ * não sai daqui para quem só conta: se o gerente pedir recontagem, ela precisa
+ * continuar cega. Quem contou vê o que enviou pela folha (`obterFolha`), que
+ * não compara nada. Depois de aprovada não há mais o que recontar, e o
+ * resultado abre para quem vê o estoque.
+ *
+ * O DINHEIRO tem dois níveis. Quem confere vê quanto vale cada diferença, para
+ * saber por onde começar; o custo unitário segue só com `estoque.custos`. Quem
+ * não tem nenhum dos dois não recebe valor nenhum.
  */
 export async function obterConferencia(
   contexto: ContextoSessao,
@@ -102,6 +119,7 @@ export async function obterConferencia(
   const unidade = exigirUnidade(contexto);
   const podeConferir = pode(contexto, "estoque.conferir");
   const podeVerCustos = pode(contexto, "estoque.custos");
+  const podeVerValores = podeVerCustos || podeConferir;
 
   const contagem = await db.contagem.findFirst({
     where: { id, unidadeId: unidade.id },
@@ -137,6 +155,10 @@ export async function obterConferencia(
   if (!contagem) return null;
 
   const fechada = contagem.status === "FECHADA";
+  // Antes de ler qualquer saldo: o que não foi lido não vaza.
+  if (!fechada && !podeConferir) {
+    throw new SemPermissao("ver a conferência antes da aprovação");
+  }
   const corte = contagem.corteEm ?? contagem.referencia;
   const insumoIds = contagem.itens.map((i) => i.insumoId);
 
@@ -276,7 +298,9 @@ export async function obterConferencia(
     aprovadaEm: contagem.fechadaEm?.toISOString() ?? null,
     tolerancia,
     podeVerCustos,
+    podeVerValores,
     podeConferir,
+    contouEAprova: contouAContagem(contexto.usuario.id, contagem),
     linhas: linhas.map((linha): LinhaDaTela => {
       const item = itemDe.get(linha.insumoId)!;
       const parcelas = item.lancamentos.map((l) => ({
@@ -307,7 +331,7 @@ export async function obterConferencia(
       return {
         ...resto,
         custoExato: podeVerCustos ? linha.custoExato : null,
-        impactoCentavos: podeVerCustos ? linha.impactoCentavos : null,
+        impactoCentavos: podeVerValores ? linha.impactoCentavos : null,
         memoria: temMemoria
           ? memoriaDaConversao(parcelas, somaDasParcelas, linha.unidade)
           : null,
@@ -330,7 +354,7 @@ export async function obterConferencia(
           saldos?.get(linha.insumoId)?.movimentosDepois ?? 0,
       };
     }),
-    resumo: podeVerCustos
+    resumo: podeVerValores
       ? resumo
       : { ...resumo, valorFaltando: 0, valorSobrando: 0, liquido: 0 },
     historico: eventos.map((e) => ({
@@ -353,23 +377,13 @@ function descreverEvento(entidade: string, acao: string, depois: unknown) {
   if (acao === "EXCLUIU") return "Cancelou a contagem";
   if (d.status === "ENVIADA") return "Enviou para conferência";
   if (d.status === "RECONTAGEM") return "Pediu recontagem";
-  if (d.status === "FECHADA") return "Aprovou e aplicou ao estoque";
+  if (d.status === "FECHADA") {
+    return typeof d.motivoDaPropriaContagem === "string"
+      ? `Aprovou a própria contagem: ${d.motivoDaPropriaContagem}`
+      : "Aprovou e aplicou ao estoque";
+  }
   if (d.evento === "DESISTIU_DA_RECONTAGEM") return "Desistiu da recontagem";
   return "Alterou a contagem";
-}
-
-const MINIMO_DO_MOTIVO = 5;
-const LIMITE_DO_TEXTO = 400;
-
-function exigirTexto(texto: string, oQue: string) {
-  const limpo = texto.trim();
-  if (limpo.length < MINIMO_DO_MOTIVO) {
-    throw new Error(`Escreva ${oQue} — umas poucas palavras bastam.`);
-  }
-  if (limpo.length > LIMITE_DO_TEXTO) {
-    throw new Error(`O texto passa de ${LIMITE_DO_TEXTO} letras.`);
-  }
-  return limpo;
 }
 
 /**
@@ -418,7 +432,7 @@ export async function pedirRecontagem(
         data: {
           recontar: true,
           motivoRecontagem:
-            pedido.motivo.trim().slice(0, LIMITE_DO_TEXTO) || null,
+            pedido.motivo.trim().slice(0, LIMITE_DO_MOTIVO) || null,
         },
       });
     }
@@ -534,7 +548,7 @@ export async function justificarItem(
   }
   const unidade = exigirUnidade(contexto);
   const texto = justificativa.trim()
-    ? exigirTexto(justificativa, "a justificativa")
+    ? exigirMotivo(justificativa, "a justificativa")
     : null;
 
   return transacaoSerializavel(async (tx) => {
@@ -589,7 +603,7 @@ export async function corrigirItem(
   if (!Number.isInteger(milesimos) || milesimos < 0) {
     throw new Error("Quantidade inválida.");
   }
-  const texto = exigirTexto(
+  const texto = exigirMotivo(
     justificativa,
     "por que o número está sendo corrigido",
   );
