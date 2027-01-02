@@ -58,7 +58,8 @@ export type VisaoGeralDoEstoque = {
   ultimaContagem: { referencia: string; local: string | null } | null;
   aRepor: {
     total: number;
-    itens: { nome: string; disponivel: string; minimo: string }[];
+    /** `disponivel` é `null` para quem conta e não confere. */
+    itens: { nome: string; disponivel: string | null; minimo: string }[];
   };
   nuncaContados: number;
   /** Os lotes com data: vencidos e vencendo em 7 dias. */
@@ -163,7 +164,7 @@ export async function visaoGeralDoEstoque(
     }
 
     dinheiro = {
-      valorEmEstoque: Math.round(despensa.valorTotal * 100),
+      valorEmEstoque: Math.round((despensa.valorTotal ?? 0) * 100),
       itensForaDoValor: despensa.semSaldo,
       perdasDaSemana: perdas,
       perdasRegistros: registros,
@@ -215,7 +216,10 @@ export async function visaoGeralDoEstoque(
       total: repor.length,
       itens: repor.slice(0, 6).map((i) => ({
         nome: i.nome,
-        disponivel: `${(i.disponivel ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${sigla(i.unidade)}`,
+        disponivel:
+          i.disponivel === null
+            ? null
+            : `${i.disponivel.toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${sigla(i.unidade)}`,
         minimo: `${(i.minimo ?? 0).toLocaleString("pt-BR", { maximumFractionDigits: 3 })} ${sigla(i.unidade)}`,
       })),
     },

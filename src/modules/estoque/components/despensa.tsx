@@ -93,6 +93,7 @@ export function Despensa({
   categorias,
   unidadeId,
   podeVerCustos,
+  saldoVisivel,
   podeCotar,
   situacaoInicial = "todas",
   acaoDeCotar,
@@ -102,6 +103,8 @@ export function Despensa({
   /** A chave do rascunho. Trocar de loja não pode herdar a lista da outra. */
   unidadeId: string;
   podeVerCustos: boolean;
+  /** Falso para quem conta e não confere: a contagem dele é cega. */
+  saldoVisivel: boolean;
   /** Sem `compras.cotar` a lista existe, mas não vira cotação. */
   podeCotar: boolean;
   /**
@@ -206,22 +209,30 @@ export function Despensa({
       celula: (i) =>
         i.categoria ?? <span className="text-ink-3">sem categoria</span>,
     },
-    {
-      chave: "disponivel",
-      titulo: "Disponível",
-      numerica: true,
-      celula: (i) =>
-        i.disponivel === null ? (
-          <span className="text-ink-3">—</span>
-        ) : (
-          <span
-            className={i.situacao === "repor" ? "text-warn font-semibold" : ""}
-          >
-            {formatarQuantidade(i.disponivel)}{" "}
-            <span className="text-ink-3 font-normal">{sigla(i.unidade)}</span>
-          </span>
-        ),
-    },
+    ...(saldoVisivel
+      ? [
+          {
+            chave: "disponivel",
+            titulo: "Disponível",
+            numerica: true,
+            celula: (i: ItemDaDespensa) =>
+              i.disponivel === null ? (
+                <span className="text-ink-3">—</span>
+              ) : (
+                <span
+                  className={
+                    i.situacao === "repor" ? "text-warn font-semibold" : ""
+                  }
+                >
+                  {formatarQuantidade(i.disponivel)}{" "}
+                  <span className="text-ink-3 font-normal">
+                    {sigla(i.unidade)}
+                  </span>
+                </span>
+              ),
+          },
+        ]
+      : []),
     {
       chave: "minimo",
       titulo: "Mínimo",
@@ -335,7 +346,11 @@ export function Despensa({
         />
 
         <Tabela
-          legenda="Insumos da despensa, com o disponível e o mínimo de cada um"
+          legenda={
+            saldoVisivel
+              ? "Insumos da despensa, com o disponível e o mínimo de cada um"
+              : "Insumos da despensa, com o mínimo e a situação de cada um"
+          }
           colunas={colunas}
           linhas={filtrados}
           chaveDaLinha={(i) => i.insumoId}
@@ -397,7 +412,11 @@ export function Despensa({
         }
       >
         {aberto && (
-          <DetalheDoInsumo item={aberto} podeVerCustos={podeVerCustos} />
+          <DetalheDoInsumo
+            item={aberto}
+            podeVerCustos={podeVerCustos}
+            saldoVisivel={saldoVisivel}
+          />
         )}
       </PainelLateral>
     </div>
@@ -415,9 +434,11 @@ export function Despensa({
 function DetalheDoInsumo({
   item,
   podeVerCustos,
+  saldoVisivel,
 }: {
   item: ItemDaDespensa;
   podeVerCustos: boolean;
+  saldoVisivel: boolean;
 }) {
   return (
     <>
@@ -425,15 +446,17 @@ function DetalheDoInsumo({
         Situação hoje
       </h3>
       <dl className="mt-1">
-        <LinhaDeDetalhe rotulo="Disponível">
-          {item.disponivel === null ? (
-            <span className="text-ink-3">nunca contado</span>
-          ) : (
-            <span className="font-semibold tabular-nums">
-              {comUnidade(item.disponivel, item.unidade)}
-            </span>
-          )}
-        </LinhaDeDetalhe>
+        {saldoVisivel && (
+          <LinhaDeDetalhe rotulo="Disponível">
+            {item.disponivel === null ? (
+              <span className="text-ink-3">nunca contado</span>
+            ) : (
+              <span className="font-semibold tabular-nums">
+                {comUnidade(item.disponivel, item.unidade)}
+              </span>
+            )}
+          </LinhaDeDetalhe>
+        )}
         <LinhaDeDetalhe rotulo="Mínimo">
           {item.minimo === null ? (
             <span className="text-ink-3">sem mínimo cadastrado</span>
@@ -509,17 +532,19 @@ function DetalheDoInsumo({
           <dl className="mt-1">
             <LinhaDeDetalhe rotulo="Custo médio">
               <span className="tabular-nums">
-                {formatarMoeda(item.custoMedio)} / {sigla(item.unidade)}
+                {formatarMoeda(item.custoMedio ?? 0)} / {sigla(item.unidade)}
               </span>
             </LinhaDeDetalhe>
             <LinhaDeDetalhe rotulo="Última compra">
               <span className="tabular-nums">
-                {formatarMoeda(item.custoUltimo)} / {sigla(item.unidade)}
+                {formatarMoeda(item.custoUltimo ?? 0)} / {sigla(item.unidade)}
               </span>
             </LinhaDeDetalhe>
             <LinhaDeDetalhe rotulo="Valor parado">
               {item.valor === null ? (
-                <span className="text-ink-3">sem saldo conhecido</span>
+                <span className="text-ink-3">
+                  {saldoVisivel ? "sem saldo conhecido" : "—"}
+                </span>
               ) : (
                 <span className="tabular-nums">
                   {formatarMoeda(item.valor)}
@@ -546,11 +571,17 @@ function DetalheDoInsumo({
             >
               <span className="text-ink text-sm leading-5">{l.local}</span>
               <span className="flex items-baseline gap-2 text-sm leading-5">
-                <span
-                  className={`tabular-nums ${l.faltando ? "text-warn font-semibold" : "text-ink-2"}`}
-                >
-                  {comUnidade(l.quantidade, item.unidade)}
-                </span>
+                {l.quantidade !== null ? (
+                  <span
+                    className={`tabular-nums ${l.faltando ? "text-warn font-semibold" : "text-ink-2"}`}
+                  >
+                    {comUnidade(l.quantidade, item.unidade)}
+                  </span>
+                ) : (
+                  l.faltando && (
+                    <span className="text-warn font-semibold">Repor</span>
+                  )
+                )}
                 <span className="text-ink-3 text-xs tabular-nums">
                   {l.minimo === null
                     ? "sem mínimo"
