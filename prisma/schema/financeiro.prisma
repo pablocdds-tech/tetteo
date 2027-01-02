@@ -554,6 +554,11 @@ model CartaoDeCredito {
   contaId       String
   conta         ContaFinanceira   @relation(fields: [unidadeId, empresaId, contaId], references: [unidadeId, empresaId, id])
   nome          String
+  /// PJ ou PF. O cartão pessoal usado pela loja mantém o titular dele.
+  titularTipo   String            @default("PJ") @db.VarChar(2)
+  titularNome   String?
+  emissor       String?
+  final         String?           @db.VarChar(4)
   /// Dia do mês (1–31). Em mês curto vale o último dia.
   diaFechamento Int
   diaVencimento Int
@@ -615,6 +620,15 @@ model CompraNoCartao {
   categoriaId    String
   categoria      CategoriaFinanceira @relation(fields: [categoriaId], references: [id])
   composeDre     Boolean             @default(true)
+  /// COMPRA, EM_ANDAMENTO (parcelada antes do controle), ENCARGO, ESTORNO ou
+  /// PAGO_ANTES. Os dois últimos abatem a fatura: valor negativo.
+  tipo           String              @default("COMPRA") @db.VarChar(20)
+  /// OPERACAO, PESSOAL (só a direção vê) ou A_IDENTIFICAR.
+  finalidade     String              @default("OPERACAO") @db.VarChar(20)
+  /// A compra a que o estorno se refere.
+  compraDeOrigemId String?
+  compraDeOrigem CompraNoCartao?     @relation("EstornoDaCompra", fields: [unidadeId, compraDeOrigemId], references: [unidadeId, id])
+  estornos       CompraNoCartao[]    @relation("EstornoDaCompra")
   observacao     String?
   chave          String
   assinatura     String
@@ -628,6 +642,7 @@ model CompraNoCartao {
   @@unique([unidadeId, chave])
   @@index([unidadeId, data])
   @@index([cartaoId])
+  @@index([unidadeId, compraDeOrigemId])
   @@map("compra_no_cartao")
 }
 

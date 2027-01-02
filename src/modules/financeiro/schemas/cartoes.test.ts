@@ -2,6 +2,9 @@ import { strict as assert } from "node:assert";
 import { test } from "node:test";
 
 import {
+  andamentoDaCompra,
+  calendarioDeCompromissos,
+  planejarParcelasRestantes,
   cicloDaReferencia,
   faturaDaCompra,
   planejarCompraNoCartao,
@@ -222,5 +225,62 @@ test("situação da fatura: aberta até o fechamento, fechada depois, paga quand
       pagoCentavos: 0,
     }),
     "FECHADA",
+  );
+});
+
+test("compra já em andamento: o exemplo do Notion (4 de 10, março de 2027)", () => {
+  const plano = planejarParcelasRestantes({
+    parcelaCentavos: 30_000,
+    parcelaAtual: 4,
+    vezes: 10,
+    referencia: "2027-03",
+    diaFechamento: 25,
+    diaVencimento: 5,
+  });
+  assert.equal(plano.length, 7);
+  assert.deepEqual(
+    [plano[0].numero, plano[0].referencia, plano.at(-1)!.referencia],
+    [4, "2027-03", "2027-09"],
+  );
+  // Depois de pagar março: seis parcelas, R$ 1.800, até setembro.
+  assert.deepEqual(
+    andamentoDaCompra(
+      plano.map((p) => ({ ...p, paga: p.referencia === "2027-03" })),
+    ),
+    { faltam: 6, centavos: 180_000, ultima: "2027-09" },
+  );
+  // Em outubro ela deixa de comprometer R$ 300.
+  const meses = calendarioDeCompromissos(
+    plano
+      .filter((p) => p.referencia !== "2027-03")
+      .map((p) => ({ referencia: p.referencia, saldoCentavos: p.centavos })),
+    plano.map((p) => ({ ...p, compraId: "a", vezes: 10 })),
+  );
+  assert.equal(meses.length, 7);
+  assert.deepEqual(meses.at(-1), {
+    referencia: "2027-10",
+    centavos: 0,
+    liberaCentavos: 30_000,
+  });
+  assert.ok(meses.slice(0, -1).every((m) => m.liberaCentavos === 0));
+});
+
+test("compra já em andamento: a parcela atual não passa do total; vira o ano", () => {
+  const base = {
+    parcelaCentavos: 100,
+    vezes: 3,
+    referencia: "2027-12",
+    diaFechamento: 31,
+    diaVencimento: 10,
+  };
+  assert.throws(
+    () => planejarParcelasRestantes({ ...base, parcelaAtual: 4 }),
+    /parcela atual/,
+  );
+  assert.deepEqual(
+    planejarParcelasRestantes({ ...base, parcelaAtual: 2 }).map(
+      (p) => p.referencia,
+    ),
+    ["2027-12", "2028-01"],
   );
 });

@@ -42,7 +42,7 @@ por links da visão geral, de Insumos, de Movimentos, da DRE e de Cadastros.
 ## O que não foi feito
 
 - Empréstimos, folha e tributos (aguardam decisão do dono nos cards FIN do Notion).
-- Cartões: importar fatura por arquivo, faturas já em andamento na data de início, juros e rotativo.
+- Cartões: importar fatura por arquivo; parcelamento da fatura e rotativo como contrato próprio.
   As telas antigas de resultado (`/financeiro/resultado` e os quadros antigos) não somam as compras
   no cartão; só `/financeiro/dre` soma.
 - Margem por canal: entrega, embalagem, taxa da maquininha e imposto ficam de fora.
@@ -61,7 +61,7 @@ por links da visão geral, de Insumos, de Movimentos, da DRE e de Cadastros.
 ## Antes de publicar
 
 1. Rodar a suíte com banco no ambiente de teste da VPS (aqui rodou em PostgreSQL descartável).
-2. Conceder `estoque.conferir` ao papel Gerente.
+2. (feito em 02/01/2027, por migração) `estoque.conferir` no papel Gerente.
 3. Aplicar as três migrações com `prisma migrate deploy` (só acrescentam; ver `REVERSAO.md`).
 4. Revisar `DECISIONS.md` e as decisões de negócio listadas no fim de `PROGRESS.md`.
 

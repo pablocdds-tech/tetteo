@@ -45,6 +45,7 @@ const PAPEIS = [
       "cardapio.custos",
       "estoque.ver",
       "estoque.contar",
+      "estoque.conferir",
       "compras.ver",
       "compras.cotar",
       "compras.pedir",

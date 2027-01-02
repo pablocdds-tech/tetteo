@@ -195,3 +195,20 @@ Decisões tomadas (revisar):
 Pendências: as telas novas não estão no menu (o manifesto fica em seis destinos) — chega-se por links; não há
 "desfazer baixa" de lote; o sistema não sabe quando um lote foi consumido; a precedência da tolerância é
 recalculada ao reabrir uma contagem já aprovada (a régua de hoje, não a do dia).
+
+## 02/01/2027 — Gerente confere contagens; cartões conforme o FIN-08
+
+Pedido do dono: implementar as duas pendências que estavam com ele.
+
+- **Gerente** ganha `estoque.conferir` pela migração `20270104090000_gerente_confere_contagens` (e no seed).
+  Com ela também estorna produção e cadastra tolerâncias e motivos de perda. Custos continuam ocultos.
+- **Cartões** (`20270104100000_financeiro_cartoes_pf_abertura`): titular PF ou PJ, banco e final; compra já em
+  andamento (só as parcelas que faltam) e pagamento anterior ao controle, ambos fora do resultado; gasto da
+  operação, pessoal ou a identificar, compra por compra; juros separados, em Financeiras, com a linha da fatura
+  obrigatória; estorno ligado à compra; calendário até a última parcela com o que deixa de vencer.
+- Gasto pessoal: só a direção lança, vê ou altera. A equipe vê a soma dentro da fatura.
+
+Decisões anteriores de cartões mantidas: nenhuma contraria o FIN-08.
+
+Ainda de fora do FIN-08: importar a fatura por arquivo (falta escolher o cartão e o formato), e parcelamento da
+fatura, rotativo e saldo transportado como contrato próprio (com o simulador, FIN-16). Juros podem ser lançados.

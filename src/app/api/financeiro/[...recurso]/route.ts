@@ -28,6 +28,7 @@ import {
 } from "@/modules/financeiro/services/parcelas";
 import {
   cancelarCompraNoCartao,
+  classificarNoCartao,
   lancarCompraNoCartao,
   pagarFatura,
   salvarCartao,
@@ -184,6 +185,8 @@ export async function POST(
         return resposta(await salvarCartao(ctx, d));
       case "compras-no-cartao":
         return resposta(await lancarCompraNoCartao(ctx, d));
+      case "classificar-no-cartao":
+        return resposta(await classificarNoCartao(ctx, d));
       case "cancelar-compra-no-cartao":
         return resposta(await cancelarCompraNoCartao(ctx, id()));
       case "pagar-fatura":
